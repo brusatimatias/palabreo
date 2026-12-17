@@ -12,6 +12,7 @@
     "e2e:seed": "tsx scripts/e2e-seed.ts"
   },
   "dependencies": {
+    "@fastify/helmet": "^13.2.1",
     "@fastify/secure-session": "^8.4.2",
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
