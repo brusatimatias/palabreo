@@ -16,7 +16,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 7 | Design system | `design-system` | ✅ |
 | 8 | Overlay | `overlay` | ✅ |
 | 9 | Dashboard | `dashboard` | ✅ |
-| 10 | Twitch | `twitch` | ⬜ |
+| 10 | Twitch | `twitch` | 🟨 |
 | 11 | Kick | `kick` | ⬜ |
 | 12 | Lifecycle and restarts | `lifecycle` | ⬜ |
 | 13 | Landing and sound | `landing` | ⬜ |
@@ -121,7 +121,7 @@ Spec: §3, §5.1, §8, §12. Check the current docs with `platform-docs` first.
 - Subscribe/unsubscribe to `chat.message.sent` via API.
 - Local testing through a tunnel (cloudflared/ngrok).
 - Notes from step 6: `/webhooks/` is exempt from the Origin check, so the signature check must be the very first thing the webhook route does.
-- Note from step 9: add Kick's avatar CDN to the CSP's `img-src` (see step 10).
+- Note from step 9: add Kick's avatar CDN to `AVATAR_HOSTS` in `apps/server/src/http/security-headers.ts` (the CSP's `img-src`).
 - Tests: signature fixtures (valid, tampered, wrong key, missing header), payload parsing.
 
 ## 12. Lifecycle and restarts

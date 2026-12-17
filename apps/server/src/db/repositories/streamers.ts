@@ -60,3 +60,34 @@ export async function rotateOverlayToken(db: Database, id: string): Promise<stri
   if (!row) throw new Error(`No streamer ${id}`);
   return row.overlayToken;
 }
+
+/** A streamer as the platform's login returns it, with its tokens already encrypted. */
+export type PlatformStreamer = {
+  platform: 'twitch' | 'kick';
+  platformUserId: string;
+  login: string;
+  displayName: string;
+  avatarUrl: string | null;
+  /** Encrypted with the token cipher (§8): never plaintext here. */
+  accessToken: string;
+  refreshToken: string;
+  tokenExpiresAt: Date;
+};
+
+/**
+ * Creates the streamer on its first login, or refreshes its profile and tokens on the next ones,
+ * keeping its id (the channel id) and overlay token.
+ */
+export async function upsertPlatformStreamer(
+  db: Database,
+  streamer: PlatformStreamer,
+): Promise<Streamer> {
+  const { platform, platformUserId, ...profile } = streamer;
+  const [row] = await db
+    .insert(streamers)
+    .values({ platform, platformUserId, ...profile, overlayToken: generateOverlayToken() })
+    .onConflictDoUpdate({ target: [streamers.platform, streamers.platformUserId], set: profile })
+    .returning();
+  if (!row) throw new Error('Upserting a platform streamer returned no row');
+  return row;
+}

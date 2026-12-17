@@ -171,7 +171,7 @@ type ChatMessage = {
 };
 ```
 
-- **Twitch**: una conexión EventSub WebSocket por instancia; suscripción a `channel.chat.message` para cada canal conectado, con el token del streamer. Maneja keepalive, reconexión y `session_reconnect`.
+- **Twitch**: una conexión EventSub WebSocket **por canal conectado**, con el token del streamer (scope `user:read:chat`) y una suscripción a `channel.chat.message`. Twitch no permite mezclar en una misma sesión suscripciones creadas con tokens de usuarios distintos, por eso no puede ser una conexión por instancia (decidido el 2026-12-17). Maneja keepalive, reconexión y `session_reconnect`. Con *shared chat*, los mensajes que vienen de otro canal (`source_broadcaster_user_id` distinto del canal) se ignoran: solo juega el chat propio (decidido el 2026-12-17).
 - **Kick**: endpoint `POST /webhooks/kick`. Verifica la firma de cada request con la clave pública de Kick y rechaza las inválidas. Al conectar un canal se suscribe al evento vía API y al desconectarlo se desuscribe. Deduplica por id de mensaje.
 - **Dev**: simulador de chat que recibe mensajes desde un panel del dashboard. Solo existe con `NODE_ENV=development`, junto con un login de desarrollo que crea un streamer de prueba (plataforma `dev`), para usar el dashboard sin OAuth.
 

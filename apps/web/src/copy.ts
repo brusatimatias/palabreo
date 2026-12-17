@@ -28,6 +28,12 @@ export const copy = {
       dev: 'Entrar como streamer de prueba',
       devHint: 'Solo en desarrollo',
       failed: 'No pudimos iniciar sesión. Probá de nuevo.',
+      /** Why a platform login came back without a session (`/dashboard?login=…`). */
+      failure: {
+        denied: 'Cancelaste el ingreso. Cuando quieras, probá de nuevo.',
+        failed: 'No pudimos completar el ingreso. Probá de nuevo.',
+        unavailable: 'El ingreso con esa plataforma no está configurado en este servidor.',
+      },
     },
     unavailable: {
       text: 'No pudimos conectar con el servidor. Puede estar despertándose 😴',

@@ -11,6 +11,9 @@ import { CAMINO } from '../engine/fixtures';
 
 export const ORIGIN = 'http://localhost:5173';
 
+/** A fixed, valid TOKEN_ENCRYPTION_KEY for tests (32 bytes in base64). */
+export const TEST_TOKEN_KEY = Buffer.alloc(32, 7).toString('base64');
+
 export async function buildTestApp(db: Database): Promise<FastifyInstance> {
   const env = loadEnv({
     NODE_ENV: 'test',

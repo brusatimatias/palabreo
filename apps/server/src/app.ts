@@ -7,6 +7,8 @@ import { ChatService } from './adapters/chat-service';
 import { DevChatAdapter } from './adapters/dev/dev-adapter';
 import { registerOriginCheck } from './auth/origin';
 import { registerSession } from './auth/session';
+import { createTokenCipher } from './auth/token-cipher';
+import { createTwitchOAuth } from './auth/twitch-oauth';
 import type { Env } from './config/env';
 import { createDb, type Database } from './db/client';
 import { registerSecurityHeaders } from './http/security-headers';
@@ -17,6 +19,7 @@ import { GameEngine, isGameRunning } from './engine';
 import { ChannelEvents } from './realtime/channel-events';
 import { RealtimeHub } from './realtime/hub';
 import { authRoutes } from './routes/auth';
+import { twitchAuthRoutes } from './routes/auth-twitch';
 import { devChatRoutes } from './routes/dev-chat';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
@@ -100,6 +103,21 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     });
     const devTools = devToolsEnabled(env);
     await app.register(authRoutes, { db, devLogin: devTools });
+
+    // Platform logins need somewhere to keep their tokens encrypted (§8).
+    const cipher = env.TOKEN_ENCRYPTION_KEY ? createTokenCipher(env.TOKEN_ENCRYPTION_KEY) : null;
+    const twitchOAuth =
+      cipher && env.TWITCH_CLIENT_ID && env.TWITCH_CLIENT_SECRET
+        ? createTwitchOAuth({
+            clientId: env.TWITCH_CLIENT_ID,
+            clientSecret: env.TWITCH_CLIENT_SECRET,
+            redirectUri: new URL('/auth/twitch/callback', env.PUBLIC_BASE_URL).toString(),
+          })
+        : null;
+    await app.register(twitchAuthRoutes, {
+      db,
+      twitch: twitchOAuth && cipher ? { oauth: twitchOAuth, cipher } : null,
+    });
     await app.register(meRoutes, { db, publicBaseUrl: env.PUBLIC_BASE_URL });
 
     const channelEvents = new ChannelEvents();
