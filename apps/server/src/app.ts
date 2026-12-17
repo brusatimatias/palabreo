@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ChatService } from './adapters/chat-service';
 import { DevChatAdapter } from './adapters/dev/dev-adapter';
+import { createKickSignatureVerifier } from './adapters/kick/webhook';
 import { createHelix } from './adapters/twitch/helix';
 import { TwitchTokens } from './adapters/twitch/tokens';
 import { TwitchChatAdapter } from './adapters/twitch/twitch-adapter';
@@ -34,6 +35,7 @@ import { meRoutes } from './routes/me';
 import { overlayTokenRoutes } from './routes/overlay-token';
 import { regionsRoutes } from './routes/regions';
 import { settingsRoutes } from './routes/settings';
+import { kickWebhookRoutes } from './routes/webhooks-kick';
 import { wsRoutes } from './routes/ws';
 
 /**
@@ -224,6 +226,15 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'chat error'),
     });
     if (devTools) await app.register(devChatRoutes, { devChat });
+    if (kickOAuth) {
+      await app.register(kickWebhookRoutes, {
+        verifier: createKickSignatureVerifier({ fetch: options.fetch }),
+        // The Kick adapter (step 11.4) routes each event to its connected channel; until then,
+        // verified events have nowhere to go.
+        onChatMessage: (event) =>
+          app.log.debug({ broadcaster: event.broadcaster.user_id }, 'kick chat: no channel'),
+      });
+    }
 
     await app.register(fastifyWebsocket, { options: { maxPayload: WS_MAX_PAYLOAD_BYTES } });
     await app.register(wsRoutes, {
