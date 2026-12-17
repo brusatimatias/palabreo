@@ -1,0 +1,56 @@
+# Abbreviations that RLA-ES lists without their period, so they look like words
+# (docs/SPEC.md §6.3, step 4). They are removed from the dictionary forms; this is a
+# list of abbreviations only, never a content filter (§6.3, step 7: no blacklist).
+#
+# One visible form per line, as it appears in the dictionary. A regional whitelist can
+# still add one of these back for its region.
+abc
+aprox
+art
+atte
+avda
+cap
+cfr
+cía
+cit
+cód
+cte
+depto
+dir
+dpto
+etc
+fig
+gob
+gral
+gta
+hab
+hna
+hno
+hnos
+imp
+ing
+lda
+máx
+mié
+mín
+nro
+núm
+pág
+prof
+profa
+pta
+pts
+reg
+rep
+rte
+sig
+sra
+sras
+sres
+srta
+sta
+sto
+tel
+tít
+trad
+vol

@@ -2,13 +2,20 @@
   "name": "@palabreo/dictionary",
   "private": true,
   "type": "module",
+  "exports": {
+    "./load": "./src/load.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "download": "tsx src/download-sources.ts",
     "load-words": "tsx --env-file-if-exists=../../.env src/load-words.ts",
     "build-boards": "tsx --env-file-if-exists=../../.env src/build-boards.ts"
   },
   "dependencies": {
-    "@palabreo/shared": "workspace:*"
+    "@palabreo/shared": "workspace:*",
+    "fflate": "^0.8.4",
+    "hunspell-reader": "^10.7.0",
+    "postgres": "^4.3.0"
   },
   "devDependencies": {
     "tsx": "^4.23.16"

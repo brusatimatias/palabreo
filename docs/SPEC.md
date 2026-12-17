@@ -235,7 +235,7 @@ Los tokens OAuth se guardan cifrados con AES-256-GCM, usando una clave de entorn
 No hay tabla de sesiones: la sesión del streamer viaja en una cookie firmada y cifrada con su `id` (§8).
 
 ### 6.2 Regiones
-Fuente: diccionarios Hunspell del proyecto **RLA-ES** (github.com/sbosio/rla-es), una variante por país. Licencia: LGPL-3.0+ / GPL-3.0+ / MPL-1.1, a elección. La atribución y la licencia deben quedar en `packages/dictionary/README.md`, en un archivo `NOTICE` del repo y en la landing.
+Fuente: diccionarios Hunspell del proyecto **RLA-ES** (github.com/sbosio/rla-es), una variante por país. Licencia: LGPL-3.0+ / GPL-3.0+ / MPL-1.1, a elección. Palabreo usa la versión v2.9 bajo **LGPL-3.0 o posterior**. La atribución y la licencia deben quedar en `packages/dictionary/README.md`, en un archivo `NOTICE` del repo y en la landing.
 
 Cada región es un bit del bitmask `regions` (definido en `shared/regions.ts`):
 
@@ -272,7 +272,7 @@ Pipeline offline, reproducible y con un comando por paso:
 1. **Descarga** de los diccionarios `.dic`/`.aff` de cada región de RLA-ES (versión fijada en la configuración).
 2. **Expansión** de cada diccionario a todas sus formas flexionadas con la librería `hunspell-reader` (proyecto cspell, MIT), que interpreta los `.aff` desde Node. Si alguna regla parece mal interpretada, se compara contra `unmunch` de Hunspell corrido en un contenedor Docker descartable.
 3. **Unión**: una entrada por palabra normalizada, con el bitmask de las regiones donde aparece. Si varias formas visibles colapsan en la misma normalizada (p. ej. "papa" y "papá"), se guarda como `display` la más frecuente.
-4. **Filtros**: se descartan nombres propios, siglas, palabras con caracteres fuera de `[a-zñáéíóúü]`, y palabras de menos de 3 o más de 9 letras.
+4. **Filtros**: se descartan nombres propios, siglas, palabras con caracteres fuera de `[a-zñáéíóúü]`, y palabras de menos de 3 o más de 9 letras. También las abreviaturas que RLA-ES trae sin punto y en minúscula (`pág`, `núm`, `etc`), listadas a mano en `packages/dictionary/abbreviations.txt`: es una lista de abreviaturas, no un filtro de contenido.
 5. **Frecuencia**: se asigna a cada palabra su frecuencia de uso en español, tomada de **FrequencyWords** (github.com/hermitdave/FrequencyWords, subtítulos de OpenSubtitles 2018; datos bajo CC-BY-SA 4.0, con la misma atribución que RLA-ES: `NOTICE`, README del paquete y landing). Las palabras por debajo de un umbral configurable se descartan, para que el juego use palabras que la gente conoce.
 6. **Agregados manuales por región**: `whitelist.<codigo>.txt` (p. ej. `whitelist.es_AR.txt`) para voseo, lunfardo y regionalismos que no estén en Hunspell o que el filtro de frecuencia haya descartado. Esas palabras se suman con el bit de su región y ignoran el umbral de frecuencia.
 7. **No hay lista negra**: no se filtran palabras por ser groseras, ofensivas o vulgares. Si existen en el diccionario y en el uso, son válidas.
@@ -496,7 +496,7 @@ Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡B
 2. Al apretar Iniciar en el dashboard arranca una ronda; los mensajes reales del chat de su canal se validan y los aciertos aparecen en el overlay en menos de 1 s.
 3. Las palabras con y sin tilde se aceptan igual, y la ñ se distingue de la n.
 4. Candados, meta, estrellas, progresión de niveles y fin de partida funcionan según §2, con todos los valores configurables desde el dashboard.
-5. Cambiar la región del diccionario modifica las respuestas válidas desde la siguiente partida (p. ej. una forma con voseo como "tenés" es válida en Rioplatense y no en España).
+5. Cambiar la región del diccionario modifica las respuestas válidas desde la siguiente partida (p. ej. una forma con voseo como "querés" es válida en Rioplatense y no en España). El ejemplo no puede ser una forma cuya versión sin tildes sea otra palabra válida en España: "tenés" se normaliza a "tenes", plural de "ten", y por eso es válida en todas las regiones.
 6. No hay ningún filtro de palabras por contenido: toda palabra presente en el diccionario de la región es válida.
 7. El overlay respeta la paleta, la tipografía, los componentes y las animaciones de §7, se ve bien en 1920×1080 y en 1280×720, y se lee bien con la compresión del stream.
 8. Los créditos y las licencias de RLA-ES y FrequencyWords figuran en el repo y en la landing.
