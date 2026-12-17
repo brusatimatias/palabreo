@@ -10,7 +10,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 1 | Shared core | `shared-core` | ✅ |
 | 2 | Data model | `data-model` | ✅ |
 | 3 | Dictionary: words | `dictionary-words` | ✅ |
-| 4 | Dictionary: boards | `dictionary-boards` | ⬜ |
+| 4 | Dictionary: boards | `dictionary-boards` | 🟨 |
 | 5 | Game engine | `game-engine` | ⬜ |
 | 6 | Realtime and dev adapter | `realtime` | ⬜ |
 | 7 | Design system | `design-system` | ⬜ |
