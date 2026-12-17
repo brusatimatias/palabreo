@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./load": "./src/load.ts"
+    "./load": "./src/load.ts",
+    "./load-boards": "./src/load-boards.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

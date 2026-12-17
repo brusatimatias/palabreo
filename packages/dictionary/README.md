@@ -62,7 +62,8 @@ Options: `--min-frequency=N` (default 20) and `--dry-run` (everything but the da
    a group is a set of anagrams.
 2. Every group of 6 to 9 letters with a word valid in the `general` profile gives one candidate
    board, seeded by the group's most frequent `general` word. Anagram seeds would be the same
-   board twice, so each set of letters gives one board.
+   board twice, so each set of letters gives one board. On a rebuild, a board keeps the seed it
+   already has while that word is still a `general` member of the group.
 3. A candidate's answers are the words of every sub-signature of 3 letters or more
    (`subSignatures`, at most 2^9 lookups per seed), each with its region bitmask, sorted in
    slot order. The candidate becomes a board when 15 to 40 of its answers are valid for
@@ -72,6 +73,7 @@ Options: `--min-frequency=N` (default 20) and `--dry-run` (everything but the da
 5. The `boards` table is updated in one transaction over `DATABASE_URL_UNPOOLED`
    (`src/load-boards.ts`): boards are upserted by seed, so the ones that survive a rebuild keep
    their id and the channels' 30-day history in `played_boards`, and boards that are no longer
-   generated are deleted.
+   generated are deleted. Deleting a board deletes its history too, so the load refuses an
+   empty result and one under half of the stored boards unless `--allow-shrink` is given.
 
-Option: `--dry-run` (build and report without writing).
+Options: `--dry-run` (build and report without writing) and `--allow-shrink`.

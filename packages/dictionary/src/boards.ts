@@ -45,16 +45,24 @@ function bySeedPreference(a: WordRecord, b: WordRecord): number {
  * Seeds that are anagrams of each other (`ramas`/`armas`) share their letters and therefore
  * their answers: they would be the same board twice, so each set of letters yields one board,
  * seeded by its most frequent `general` word.
+ *
+ * `storedSeeds` maps letters to the seed the database already has for them: it wins while it's
+ * still a `general` word of the group, so a rebuild doesn't move a board to another seed (and a
+ * new id) just because frequencies shifted, and the board keeps its play history.
  */
-export function buildBoards(words: readonly WordRecord[]): BoardRecord[] {
+export function buildBoards(
+  words: readonly WordRecord[],
+  storedSeeds: ReadonlyMap<string, string> = new Map(),
+): BoardRecord[] {
   const index = indexBySignature(words);
   const boards: BoardRecord[] = [];
 
   for (const [signature, group] of index) {
     if (signature.length < SEED_LENGTH.min || signature.length > SEED_LENGTH.max) continue;
-    const seed = group
-      .filter((word) => matchesProfile(word.regions, 'general'))
-      .sort(bySeedPreference)[0];
+    const candidates = group.filter((word) => matchesProfile(word.regions, 'general'));
+    const stored = storedSeeds.get(signature);
+    const seed =
+      candidates.find((word) => word.normalized === stored) ?? candidates.sort(bySeedPreference)[0];
     if (!seed) continue;
 
     const answers: BoardAnswer[] = [];

@@ -10,7 +10,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 1 | Shared core | `shared-core` | ✅ |
 | 2 | Data model | `data-model` | ✅ |
 | 3 | Dictionary: words | `dictionary-words` | ✅ |
-| 4 | Dictionary: boards | `dictionary-boards` | 🟨 |
+| 4 | Dictionary: boards | `dictionary-boards` | ✅ |
 | 5 | Game engine | `game-engine` | ⬜ |
 | 6 | Realtime and dev adapter | `realtime` | ⬜ |
 | 7 | Design system | `design-system` | ⬜ |
@@ -66,7 +66,7 @@ Spec: §6.4, §2 "Tablero".
 Spec: §2, §5.2.
 - Pure rules: start round (board choice with injected RNG, shuffled letters, sorted slots, goal rounded up), guess handling (first token, `!`, length bounds, normalization, repeats, locks), lock release by time and by 2 other distinct players, goal reached, round end (time or all found), stars, level progression and difficulty by level, game over, restart, pause/resume, shuffle, skip level, per-game ranking.
 - Rule helpers shared by the engine and the board builder, in `shared`: goal count and the 80 % star threshold (both rounded up), seed length by level, 8 s level end, 15–40 answers.
-- Board choice: walk `findBoardCandidates` until one fits the profile (15–40 answers); if the whole page fails, ask for more instead of giving up. Continue a saved game before calling `createGameSession`, which closes open games.
+- Board choice: walk `findBoardCandidates` until one fits the profile (15–40 answers); if the whole page fails, ask for more instead of giving up. Use `playableAnswers` from `shared`, parse `answers` with `boardAnswerSchema` once when a board is loaded, and keep the stored order (already slot order, `compareAnswers`) instead of re-sorting. Narrow profiles can run short of 9-letter boards (453 for `general`): plan a fallback. Continue a saved game before calling `createGameSession`, which closes open games.
 - `GameEngine` runtime: `Map<channelId, GameState>`, timers armed from state deadlines, level-end countdown (8 s), event forwarding, stats and per-level snapshot persistence at the allowed moments.
 - Tests: every rule listed in §10 with explicit `now` values, using fixture boards.
 

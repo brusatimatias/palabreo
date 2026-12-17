@@ -48,15 +48,47 @@ export async function readWords(databaseUrl: string): Promise<WordRecord[]> {
   }
 }
 
+/** Letters → seed of every stored board, so a rebuild can keep each board's seed (buildBoards). */
+export async function readBoardSeeds(databaseUrl: string): Promise<Map<string, string>> {
+  const sql = connect(databaseUrl);
+  try {
+    await assertTable(sql, 'boards');
+    const rows = await sql<{ displayLetters: string; seed: string }[]>`
+      select display_letters as "displayLetters", seed from boards
+    `;
+    return new Map(rows.map((row) => [row.displayLetters, row.seed]));
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+}
+
+export type LoadBoardsOptions = {
+  /**
+   * Allow the new set to be less than half of the stored one. Off by default: deleting boards
+   * also deletes their play history, so a thin result (a bad `load-words` run) must not wipe it.
+   */
+  allowShrink?: boolean;
+};
+
 export async function loadBoards(
   databaseUrl: string,
   boards: readonly BoardRecord[],
+  { allowShrink = false }: LoadBoardsOptions = {},
 ): Promise<BoardsLoadResult> {
+  if (boards.length === 0) throw new Error('No boards to load: refusing to empty the table.');
   const sql = connect(databaseUrl);
   try {
     await assertTable(sql, 'boards');
 
     const counts = await sql.begin(async (tx) => {
+      const [current] = await tx<{ rows: number }[]>`select count(*)::int as rows from boards`;
+      if (!allowShrink && current && boards.length < current.rows / 2) {
+        throw new Error(
+          `${boards.length} boards would replace ${current.rows}: run with --allow-shrink ` +
+            'if that is intended (deleted boards lose their play history).',
+        );
+      }
+
       await tx`
         create temp table new_boards (
           seed text primary key,
@@ -78,8 +110,9 @@ export async function loadBoards(
       const deleted = await tx`
         delete from boards where seed not in (select seed from new_boards)
       `;
-      // Unchanged boards are skipped (and not returned); xmax = 0 only on freshly inserted rows,
-      // which tells inserts from updates in one statement.
+      // Unchanged boards are skipped (and not returned). xmax = 0 only on freshly inserted rows,
+      // which tells inserts from updates in one statement; it relies on a Postgres internal
+      // (the system column xmax), covered by the contract test in apps/server.
       const upserted = await tx<{ inserted: boolean }[]>`
         insert into boards (seed, display_letters, length, answers)
         select seed, display_letters, length, answers from new_boards
