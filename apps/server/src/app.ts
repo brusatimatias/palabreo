@@ -5,6 +5,10 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ChatService } from './adapters/chat-service';
 import { DevChatAdapter } from './adapters/dev/dev-adapter';
+import { createHelix } from './adapters/twitch/helix';
+import { TwitchTokens } from './adapters/twitch/tokens';
+import { TwitchChatAdapter } from './adapters/twitch/twitch-adapter';
+import type { ChatAdapter } from './adapters/types';
 import { registerOriginCheck } from './auth/origin';
 import { registerSession } from './auth/session';
 import { createTokenCipher } from './auth/token-cipher';
@@ -14,6 +18,7 @@ import { createDb, type Database } from './db/client';
 import { registerSecurityHeaders } from './http/security-headers';
 import { createEngineStore } from './db/engine-store';
 import { findResumableGame } from './db/repositories/game-sessions';
+import { findStreamerTokens, updateStreamerTokens } from './db/repositories/streamers';
 import { getSettings } from './db/repositories/settings';
 import { GameEngine, isGameRunning } from './engine';
 import { ChannelEvents } from './realtime/channel-events';
@@ -153,9 +158,34 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     });
 
     const devChat = new DevChatAdapter();
+    const adapters: ChatAdapter[] = devTools ? [devChat] : [];
+    if (twitchOAuth && cipher && env.TWITCH_CLIENT_ID) {
+      const logChatError = (channelId: string, error: unknown) =>
+        app.log.warn({ err: error, channelId }, 'twitch chat');
+      const tokens = new TwitchTokens({
+        store: {
+          find: (channelId) => findStreamerTokens(db, channelId),
+          save: (channelId, stored) => updateStreamerTokens(db, channelId, stored),
+        },
+        cipher,
+        oauth: twitchOAuth,
+        onError: logChatError,
+      });
+      const twitchChat = new TwitchChatAdapter({
+        tokens,
+        helix: createHelix(env.TWITCH_CLIENT_ID),
+        onError: logChatError,
+      });
+      app.addHook('onClose', (_instance, done) => {
+        twitchChat.disconnectAll();
+        tokens.stopAll();
+        done();
+      });
+      adapters.push(twitchChat);
+    }
     const chat = new ChatService({
-      // Twitch and Kick join in steps 10 and 11; the dev chat never runs in production.
-      adapters: devTools ? [devChat] : [],
+      // Kick joins in step 11; the dev chat never runs in production.
+      adapters,
       onMessage: (message) => engine.handleChatMessage(message),
       onStatus: (channelId, status) => hub.setConnectionStatus(channelId, status),
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'chat error'),

@@ -17,6 +17,8 @@ export class ChatService {
   private readonly adapters = new Map<Platform, ChatAdapter>();
   private readonly limiter = new ChatRateLimiter();
   private readonly connected = new Set<string>();
+  /** Channels whose adapter is reconnecting on its own: a new connect must not report them up. */
+  private readonly recovering = new Set<string>();
   /** Connects in flight: a second dashboard opening meanwhile waits for the same one. */
   private readonly connecting = new Map<string, Promise<void>>();
   private readonly options: ChatServiceOptions;
@@ -29,7 +31,10 @@ export class ChatService {
       this.adapters.set(adapter.platform, adapter);
       adapter.onMessage((message) => this.receive(message));
       adapter.onStatusChange?.((channelId, status) => {
-        if (status !== 'connected') this.connected.delete(channelId);
+        this.connected.delete(channelId);
+        this.recovering.delete(channelId);
+        if (status === 'connected') this.connected.add(channelId);
+        if (status === 'connecting') this.recovering.add(channelId);
         options.onStatus(channelId, status);
       });
     }
@@ -44,7 +49,9 @@ export class ChatService {
    * share one connection (no duplicate platform subscriptions).
    */
   connect(channel: ConnectedChannel): Promise<void> {
-    if (this.connected.has(channel.channelId)) return Promise.resolve();
+    if (this.connected.has(channel.channelId) || this.recovering.has(channel.channelId)) {
+      return Promise.resolve();
+    }
     const inFlight = this.connecting.get(channel.channelId);
     if (inFlight) return inFlight;
     const attempt = this.open(channel).finally(() => this.connecting.delete(channel.channelId));
@@ -69,6 +76,7 @@ export class ChatService {
 
   async disconnect(channelId: string, platform: Platform): Promise<void> {
     this.connected.delete(channelId);
+    this.recovering.delete(channelId);
     await this.adapters.get(platform)?.disconnect(channelId);
     this.options.onStatus(channelId, 'disconnected');
   }
