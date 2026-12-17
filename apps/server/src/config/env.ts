@@ -27,16 +27,24 @@ const envSchema = z
     /** Twitch app (§3): both or neither. Without them "Entrar con Twitch" isn't offered. */
     TWITCH_CLIENT_ID: optional(z.string().min(1)),
     TWITCH_CLIENT_SECRET: optional(z.string().min(1)),
+    /** Kick app (§3): both or neither. Without them "Entrar con Kick" isn't offered. */
+    KICK_CLIENT_ID: optional(z.string().min(1)),
+    KICK_CLIENT_SECRET: optional(z.string().min(1)),
   })
   // The running app needs a database and sessions; unit tests may build it without them (the
   // routes that use them are then left out, see buildApp).
   .superRefine((env, ctx) => {
-    if (Boolean(env.TWITCH_CLIENT_ID) !== Boolean(env.TWITCH_CLIENT_SECRET)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: [env.TWITCH_CLIENT_ID ? 'TWITCH_CLIENT_SECRET' : 'TWITCH_CLIENT_ID'],
-        message: 'TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET go together',
-      });
+    for (const [id, secret] of [
+      ['TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET'],
+      ['KICK_CLIENT_ID', 'KICK_CLIENT_SECRET'],
+    ] as const) {
+      if (Boolean(env[id]) !== Boolean(env[secret])) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [env[id] ? secret : id],
+          message: `${id} and ${secret} go together`,
+        });
+      }
     }
     if (env.NODE_ENV === 'test') return;
     for (const key of ['DATABASE_URL', 'SESSION_SECRET', 'TOKEN_ENCRYPTION_KEY'] as const) {

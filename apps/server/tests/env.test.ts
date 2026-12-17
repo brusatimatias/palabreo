@@ -59,3 +59,17 @@ describe('loadEnv database and session', () => {
     expect(() => loadEnv({ NODE_ENV: 'test', SESSION_SECRET: short })).not.toThrow(short);
   });
 });
+
+describe('loadEnv platform apps', () => {
+  it.each([
+    ['TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET'],
+    ['KICK_CLIENT_ID', 'KICK_CLIENT_SECRET'],
+  ])('needs %s and %s together, without printing the secret', (id, secret) => {
+    expect(
+      loadEnv({ NODE_ENV: 'test', [id]: 'client', [secret]: 'shh-secret' })[id as 'KICK_CLIENT_ID'],
+    ).toBe('client');
+    expect(() => loadEnv({ NODE_ENV: 'test', [id]: 'client' })).toThrow(secret);
+    expect(() => loadEnv({ NODE_ENV: 'test', [secret]: 'shh-secret' })).toThrow(id);
+    expect(() => loadEnv({ NODE_ENV: 'test', [secret]: 'shh-secret' })).not.toThrow('shh-secret');
+  });
+});

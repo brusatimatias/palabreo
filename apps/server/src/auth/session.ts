@@ -2,17 +2,21 @@
 // so requests don't need a sessions table or a database query to know who is logged in.
 import secureSession from '@fastify/secure-session';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import type { Platform } from '@palabreo/shared';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 declare module '@fastify/secure-session' {
   interface SessionData {
     streamerId: string;
-    /** An OAuth login in progress: its `state` and when it started (§8). */
-    oauth: { state: string; startedAt: number };
+    /**
+     * An OAuth login in progress (§8): which platform, its `state`, the PKCE verifier (Kick's
+     * OAuth 2.1 requires PKCE; Twitch ignores it) and when it started.
+     */
+    oauth: { platform: Platform; state: string; codeVerifier: string; startedAt: number };
   }
 }
 
-/** Twitch's authorization codes last 10 minutes; a login older than that can't finish. */
+/** Authorization codes last about 10 minutes; a login older than that can't finish. */
 export const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 
 export const SESSION_COOKIE = 'palabreo_session';
@@ -40,29 +44,49 @@ export async function registerSession(
   });
 }
 
-/**
- * Starts an OAuth login: a random `state` kept in the (encrypted) session cookie. The callback
- * is a GET the Origin check doesn't cover, so this is what ties it to this browser (§8).
- */
-export function beginOAuth(request: FastifyRequest, now = Date.now()): string {
-  const state = randomBytes(32).toString('base64url');
-  request.session.set('oauth', { state, startedAt: now });
-  return state;
+/** PKCE S256 (RFC 7636): the challenge sent to the authorize URL for a verifier. */
+export function pkceChallenge(codeVerifier: string): string {
+  return createHash('sha256').update(codeVerifier).digest('base64url');
 }
 
-/** Whether `state` is the one this browser's login started with; usable once. */
+export type OAuthStart = { state: string; codeChallenge: string };
+
+/**
+ * Starts an OAuth login: a random `state` and PKCE verifier kept in the (encrypted) session
+ * cookie. The callback is a GET the Origin check doesn't cover, so the state is what ties it to
+ * this browser (§8); the verifier never leaves the server, only its challenge does.
+ */
+export function beginOAuth(
+  request: FastifyRequest,
+  platform: Platform,
+  now = Date.now(),
+): OAuthStart {
+  const state = randomBytes(32).toString('base64url');
+  // 43 characters, the minimum RFC 7636 allows, from 32 random bytes.
+  const codeVerifier = randomBytes(32).toString('base64url');
+  request.session.set('oauth', { platform, state, codeVerifier, startedAt: now });
+  return { state, codeChallenge: pkceChallenge(codeVerifier) };
+}
+
+/**
+ * The login this browser started on `platform`, if `state` is its state: its PKCE verifier.
+ * Usable once; null for a missing, expired, foreign or other-platform state.
+ */
 export function consumeOAuthState(
   request: FastifyRequest,
+  platform: Platform,
   state: unknown,
   now = Date.now(),
-): boolean {
+): { codeVerifier: string } | null {
   const pending = request.session.get('oauth');
   request.session.set('oauth', undefined);
-  if (!pending || typeof state !== 'string') return false;
-  if (now - pending.startedAt > OAUTH_STATE_TTL_MS) return false;
+  if (!pending || typeof state !== 'string') return null;
+  if (pending.platform !== platform) return null;
+  if (now - pending.startedAt > OAUTH_STATE_TTL_MS) return null;
   const expected = Buffer.from(pending.state);
   const received = Buffer.from(state);
-  return expected.length === received.length && timingSafeEqual(expected, received);
+  if (expected.length !== received.length || !timingSafeEqual(expected, received)) return null;
+  return { codeVerifier: pending.codeVerifier };
 }
 
 export function logIn(request: FastifyRequest, streamerId: string): void {

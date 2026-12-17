@@ -17,7 +17,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 8 | Overlay | `overlay` | ✅ |
 | 9 | Dashboard | `dashboard` | ✅ |
 | 10 | Twitch | `twitch` | ✅ |
-| 11 | Kick | `kick` | ⬜ |
+| 11 | Kick | `kick` | 🟨 |
 | 12 | Game page (replaces the overlay) | `game-page` | ⬜ |
 | 13 | Lifecycle and restarts | `lifecycle` | ⬜ |
 | 14 | Landing and sound | `landing` | ⬜ |
@@ -124,6 +124,8 @@ Spec: §3, §5.1, §8, §12. Check the current docs with `platform-docs` first.
 - Notes from step 6: `/webhooks/` is exempt from the Origin check, so the signature check must be the very first thing the webhook route does.
 - Note from step 9: add Kick's avatar CDN to `AVATAR_HOSTS` in `apps/server/src/http/security-headers.ts` (the CSP's `img-src`).
 - Tests: signature fixtures (valid, tampered, wrong key, missing header), payload parsing.
+- Done in code and tests (2026-12-17). Before merging, a manual smoke test against the real Kick through a tunnel: login, avatar shown (confirms `https://files.kick.com` in `AVATAR_HOSTS`), the dashboard creates the chat subscription, chat messages play. Confirm what the docs leave open: the public-key format and whether it needs auth, that the subscription list holds only this app's, what a duplicate subscribe does, and the `invalid_grant` body of a rejected refresh.
+- Left to step 13: on-demand unsubscribe when idle, orphan subscription cleanup on boot, and reporting a subscription Kick drops later (it unsubscribes apps whose webhook keeps failing for a day).
 
 ## 12. Game page (replaces the overlay) — `apps/web/src/features`, `apps/server`
 Spec: §7.13 (decided 2026-12-17), then every section it lists.

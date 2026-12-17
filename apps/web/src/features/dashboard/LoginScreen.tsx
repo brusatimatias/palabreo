@@ -14,7 +14,7 @@ export type LoginScreenProps = {
 };
 
 /**
- * `/dashboard` without a session (§7.9): Twitch, Kick (disabled until step 11) and, in
+ * `/dashboard` without a session (§7.9): Twitch, Kick and, in
  * development only, the dev login with its fake streamer (§3). A platform login that failed
  * comes back as `?login=<reason>`.
  */
@@ -44,17 +44,13 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
         <p className={styles.subtitle}>{copy.dashboard.login.subtitle}</p>
 
         <div className={styles.actions}>
-          {/* A plain navigation: the server sends the browser on to Twitch. */}
+          {/* Plain navigations: the server sends the browser on to the platform. */}
           <a className={buttonClassName('primary', 'lg')} href="/auth/twitch/login">
             {copy.dashboard.login.twitch}
           </a>
-          {/* Step 11 turns this into a link to the Kick login. */}
-          <Button size="lg" disabled aria-describedby="login-soon">
+          <a className={buttonClassName('primary', 'lg')} href="/auth/kick/login">
             {copy.dashboard.login.kick}
-          </Button>
-          <p id="login-soon" className={styles.hint}>
-            {copy.dashboard.login.soon}
-          </p>
+          </a>
         </div>
 
         {import.meta.env.DEV && (

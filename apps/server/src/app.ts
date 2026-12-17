@@ -5,6 +5,10 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ChatService } from './adapters/chat-service';
 import { DevChatAdapter } from './adapters/dev/dev-adapter';
+import { createKickApi } from './adapters/kick/api';
+import { KickChatAdapter } from './adapters/kick/kick-adapter';
+import { KickTokens } from './adapters/kick/tokens';
+import { createKickSignatureVerifier } from './adapters/kick/webhook';
 import { createHelix } from './adapters/twitch/helix';
 import { TwitchTokens } from './adapters/twitch/tokens';
 import { TwitchChatAdapter } from './adapters/twitch/twitch-adapter';
@@ -12,6 +16,7 @@ import type { ChatAdapter } from './adapters/types';
 import { registerOriginCheck } from './auth/origin';
 import { registerSession } from './auth/session';
 import { createTokenCipher } from './auth/token-cipher';
+import { createKickOAuth } from './auth/kick-oauth';
 import { createTwitchOAuth } from './auth/twitch-oauth';
 import type { Env } from './config/env';
 import { createDb, type Database } from './db/client';
@@ -25,6 +30,7 @@ import { GameEngine, isGameRunning } from './engine';
 import { ChannelEvents } from './realtime/channel-events';
 import { RealtimeHub } from './realtime/hub';
 import { authRoutes } from './routes/auth';
+import { kickAuthRoutes } from './routes/auth-kick';
 import { twitchAuthRoutes } from './routes/auth-twitch';
 import { devChatRoutes } from './routes/dev-chat';
 import { healthRoutes } from './routes/health';
@@ -32,6 +38,7 @@ import { meRoutes } from './routes/me';
 import { overlayTokenRoutes } from './routes/overlay-token';
 import { regionsRoutes } from './routes/regions';
 import { settingsRoutes } from './routes/settings';
+import { kickWebhookRoutes } from './routes/webhooks-kick';
 import { wsRoutes } from './routes/ws';
 
 /**
@@ -68,7 +75,7 @@ const API_PREFIXES = ['/api/', '/auth/', '/ws/', '/webhooks/'];
 export type AppOptions = {
   /** Database client; built from DATABASE_URL when not given (tests pass their own). */
   db?: Database;
-  /** HTTP client for Twitch's APIs; tests answer for Twitch with a fake. */
+  /** HTTP client for Twitch's and Kick's APIs; tests answer for them with a fake. */
   fetch?: typeof fetch;
 };
 
@@ -138,6 +145,22 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       rateLimit: rateLimits.auth,
       twitch: twitchOAuth && cipher ? { oauth: twitchOAuth, cipher } : null,
     });
+    const kickOAuth =
+      cipher && env.KICK_CLIENT_ID && env.KICK_CLIENT_SECRET
+        ? createKickOAuth(
+            {
+              clientId: env.KICK_CLIENT_ID,
+              clientSecret: env.KICK_CLIENT_SECRET,
+              redirectUri: new URL('/auth/kick/callback', env.PUBLIC_BASE_URL).toString(),
+            },
+            { fetch: options.fetch },
+          )
+        : null;
+    await app.register(kickAuthRoutes, {
+      db,
+      rateLimit: rateLimits.auth,
+      kick: kickOAuth && cipher ? { oauth: kickOAuth, cipher } : null,
+    });
     await app.register(meRoutes, { db, publicBaseUrl: env.PUBLIC_BASE_URL });
 
     const channelEvents = new ChannelEvents();
@@ -198,14 +221,42 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       });
       adapters.push(twitchChat);
     }
+    let kickChat: KickChatAdapter | null = null;
+    if (kickOAuth && cipher) {
+      const kickAdapter = new KickChatAdapter({
+        tokens: new KickTokens({
+          store: {
+            find: (channelId) => findStreamerTokens(db, channelId),
+            save: (channelId, stored) => updateStreamerTokens(db, channelId, stored),
+          },
+          cipher,
+          oauth: kickOAuth,
+        }),
+        api: createKickApi(options.fetch),
+        onError: (channelId, error) => app.log.warn({ err: error, channelId }, 'kick chat'),
+      });
+      app.addHook('onClose', (_instance, done) => {
+        kickAdapter.disconnectAll();
+        done();
+      });
+      adapters.push(kickAdapter);
+      kickChat = kickAdapter;
+    }
     const chat = new ChatService({
-      // Kick joins in step 11; the dev chat never runs in production.
+      // The dev chat never runs in production.
       adapters,
       onMessage: (message) => engine.handleChatMessage(message),
       onStatus: (channelId, status) => hub.setConnectionStatus(channelId, status),
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'chat error'),
     });
     if (devTools) await app.register(devChatRoutes, { devChat });
+    if (kickChat) {
+      const kick = kickChat;
+      await app.register(kickWebhookRoutes, {
+        verifier: createKickSignatureVerifier({ fetch: options.fetch }),
+        onChatMessage: (event, receivedAt) => kick.handleChatEvent(event, receivedAt),
+      });
+    }
 
     await app.register(fastifyWebsocket, { options: { maxPayload: WS_MAX_PAYLOAD_BYTES } });
     await app.register(wsRoutes, {
