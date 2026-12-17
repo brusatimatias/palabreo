@@ -9,8 +9,9 @@ Palabreo es un juego para streamers de habla hispana. El streamer agrega un over
 **Todo el producto está en español**: palabras, interfaz, textos del juego, mensajes y documentación para el usuario. El diccionario abarca el español de España y de toda Latinoamérica, y el streamer elige con qué variante regional jugar.
 
 ### Público
-- **Streamer**: se loguea, conecta su canal, copia la URL del overlay a OBS, configura la partida y la arranca.
-- **Espectador**: no se registra. Juega escribiendo en el chat.
+- **Streamer**: se loguea con su cuenta de Twitch o de Kick (OAuth), copia la URL del overlay a OBS, configura la partida y la arranca. El juego lee el chat de **su propio canal**, el de la cuenta con la que se logueó; no se puede elegir otro canal escribiendo su nombre.
+- **Espectador**: no se registra. Juega escribiendo en el chat del canal; cualquiera que acierte pasa a ser jugador, identificado por su id de usuario en la plataforma y mostrado con su nombre visible.
+- Si una misma persona se loguea con Twitch y con Kick, son dos streamers distintos, cada uno con su configuración, su overlay y sus partidas. No hay vinculación de cuentas.
 
 ### Alcance del MVP
 - Plataformas: Twitch y Kick.
@@ -91,11 +92,12 @@ Todos los valores marcados como *configurable* se editan desde el dashboard (§7
 | Animaciones | CSS (keyframes/transitions); Framer Motion solo si hace falta orquestar secuencias |
 | Twitch | OAuth + EventSub WebSocket (`channel.chat.message`) |
 | Kick | OAuth 2.1 con PKCE + webhooks `chat.message.sent`, con verificación de firma |
-| Diccionario | Diccionarios Hunspell de RLA-ES + scripts offline en `packages/dictionary` |
+| Diccionario | Diccionarios Hunspell de RLA-ES, expandidos con `hunspell-reader`, + frecuencias de FrequencyWords + scripts offline en `packages/dictionary` |
 | Tests | Vitest (unit e integración) y Playwright (smoke test del overlay) |
 | Lint/format | ESLint + Prettier |
 | Logs | pino (JSON estructurado) |
-| Deploy | Un único servicio (Railway, Render o Fly.io) + Postgres administrado + HTTPS |
+| Sesiones | Cookie firmada y cifrada (`@fastify/secure-session`), sin tabla de sesiones |
+| Deploy | Render (Web Service para la app + Static Site para la landing) + Neon Postgres, todo en planes gratuitos (§12) |
 
 > Antes de implementar cada integración, el agente debe **consultar la documentación oficial vigente** de Twitch (dev.twitch.tv) y Kick (docs.kick.com), porque los scopes, endpoints y formatos de evento pueden haber cambiado.
 
@@ -128,7 +130,8 @@ palabreo/
 ```
 
 ### Despliegue
-- **Un único proceso** en producción: Fastify sirve la API, el WebSocket, los webhooks de Kick y el build estático de `apps/web` (landing, dashboard y overlay bajo el mismo dominio).
+- **La app es un único proceso** en producción: Fastify sirve la API, el WebSocket, los webhooks de Kick y el build estático del dashboard y el overlay, bajo el mismo dominio.
+- **La landing es un sitio estático aparte** (build `build:landing` de `apps/web`), para que esté siempre disponible aunque el servidor de la app esté dormido (§12).
 - `packages/dictionary` **no se despliega**: se ejecuta en local para generar los datos y cargarlos en la base con un comando.
 - La estructura permite, más adelante, mover el frontend a un CDN o separar el motor en otro servicio sin reorganizar el repo.
 
@@ -167,16 +170,16 @@ type ChatMessage = {
 
 - **Twitch**: una conexión EventSub WebSocket por instancia; suscripción a `channel.chat.message` para cada canal conectado, con el token del streamer. Maneja keepalive, reconexión y `session_reconnect`.
 - **Kick**: endpoint `POST /webhooks/kick`. Verifica la firma de cada request con la clave pública de Kick y rechaza las inválidas. Al conectar un canal se suscribe al evento vía API y al desconectarlo se desuscribe. Deduplica por id de mensaje.
-- **Dev**: simulador de chat que recibe mensajes desde un panel del dashboard. Solo existe con `NODE_ENV=development`.
+- **Dev**: simulador de chat que recibe mensajes desde un panel del dashboard. Solo existe con `NODE_ENV=development`, junto con un login de desarrollo que crea un streamer de prueba (plataforma `dev`), para usar el dashboard sin OAuth.
 
 ### 5.2 Motor del juego
 - `GameEngine` mantiene un `Map<channelId, GameState>` en memoria.
 - Cada partida tiene su propio timer en el servidor, que es la fuente de verdad. Los clientes solo muestran el estado que reciben.
-- Al iniciar cada ronda, el motor elige un tablero apto para la región configurada y calcula el set de respuestas filtrado (§6.3). Ese set queda fijo durante la ronda.
+- Al iniciar cada ronda, el motor elige un tablero apto para la región configurada y calcula el set de respuestas filtrado (§6.4). Ese set queda fijo durante la ronda.
 - Las reglas se implementan como **funciones puras** (`applyGuess(state, msg, now) → { state, events }`, `tick(state, now)`, etc.), testeables sin I/O.
 - Cada cambio relevante emite eventos al hub de WebSocket del canal.
-- Al terminar cada partida se guardan estadísticas básicas.
-- Si el servidor se reinicia, las partidas en curso se pierden (aceptable en el MVP); el overlay pasa a "esperando partida".
+- Al terminar cada partida se guardan estadísticas básicas, y al terminar cada nivel, un snapshot de la partida.
+- Si el servidor se reinicia, la ronda en curso se pierde, pero la partida se puede continuar desde el último nivel guardado (ver "Tolerancia a reinicios" en §12). Mientras tanto, el overlay pasa a "esperando partida".
 
 ### 5.3 Tiempo real
 - Overlay: `wss://…/ws/overlay?token=<overlayToken>`. El token es largo, aleatorio y regenerable desde el dashboard, y no requiere login. Solo da acceso de lectura al estado del juego de ese canal.
@@ -217,17 +220,19 @@ type ChatMessage = {
 ## 6. Datos y diccionario
 
 ### 6.1 Modelo de datos (Drizzle/Postgres)
-- **streamers**: `id`, `platform`, `platform_user_id`, `login`, `display_name`, `avatar_url`, `access_token` (cifrado), `refresh_token` (cifrado), `token_expires_at`, `overlay_token`, `created_at`. Único por (`platform`, `platform_user_id`).
+- **streamers**: `id`, `platform` (`twitch` | `kick` | `dev`), `platform_user_id`, `login`, `display_name`, `avatar_url`, `access_token` (cifrado), `refresh_token` (cifrado), `token_expires_at`, `overlay_token`, `created_at`. Único por (`platform`, `platform_user_id`).
 - **settings**: `streamer_id`, `round_seconds` (120), `goal_percent` (60), `lock_seconds` (15), `dictionary_region` (`general`), `overlay_layout` (`full` | `compact`), `sound_enabled` (true).
 - **words**: `id`, `normalized` (única), `display` (forma con tildes para mostrar), `regions` (integer, bitmask), `frequency` (número).
 - **boards**: `id`, `seed` (normalizada), `display_letters`, `length`, `answers` (jsonb: `[{ normalized, display, regions }]`), `difficulty`.
-- **game_sessions**: `id`, `streamer_id`, `region`, `started_at`, `ended_at`, `max_level`, `total_words`, `players_count`.
+- **game_sessions**: `id`, `streamer_id`, `region`, `started_at`, `ended_at`, `max_level`, `total_words`, `players_count`, `snapshot` (jsonb: nivel actual, ranking, región y configuración al terminar el último nivel; se usa para continuar después de un reinicio, §12).
 - **played_boards**: `streamer_id`, `board_id`, `played_at`.
 
 Los tokens OAuth se guardan cifrados con AES-256-GCM, usando una clave de entorno.
 
+No hay tabla de sesiones: la sesión del streamer viaja en una cookie firmada y cifrada con su `id` (§8).
+
 ### 6.2 Regiones
-Fuente: diccionarios Hunspell del proyecto **RLA-ES** (github.com/sbosio/rla-es), una variante por país. Licencia: LGPL-3.0+ / GPL-3.0+ / MPL-1.1, a elección. La atribución y la licencia deben quedar en `packages/dictionary/README.md` y en un archivo `NOTICE` del repo.
+Fuente: diccionarios Hunspell del proyecto **RLA-ES** (github.com/sbosio/rla-es), una variante por país. Licencia: LGPL-3.0+ / GPL-3.0+ / MPL-1.1, a elección. La atribución y la licencia deben quedar en `packages/dictionary/README.md`, en un archivo `NOTICE` del repo y en la landing.
 
 Cada región es un bit del bitmask `regions` (definido en `shared/regions.ts`):
 
@@ -262,13 +267,13 @@ Una palabra es válida para un perfil si `(word.regions & perfil.mask) != 0`. El
 Pipeline offline, reproducible y con un comando por paso:
 
 1. **Descarga** de los diccionarios `.dic`/`.aff` de cada región de RLA-ES (versión fijada en la configuración).
-2. **Expansión** de cada diccionario a todas sus formas flexionadas (con `unmunch` de Hunspell o una librería equivalente que interprete `.aff`).
+2. **Expansión** de cada diccionario a todas sus formas flexionadas con la librería `hunspell-reader` (proyecto cspell, MIT), que interpreta los `.aff` desde Node. Si alguna regla parece mal interpretada, se compara contra `unmunch` de Hunspell corrido en un contenedor Docker descartable.
 3. **Unión**: una entrada por palabra normalizada, con el bitmask de las regiones donde aparece. Si varias formas visibles colapsan en la misma normalizada (p. ej. "papa" y "papá"), se guarda como `display` la más frecuente.
 4. **Filtros**: se descartan nombres propios, siglas, palabras con caracteres fuera de `[a-zñáéíóúü]`, y palabras de menos de 3 o más de 9 letras.
-5. **Frecuencia**: se asigna a cada palabra su frecuencia de uso en español (con una lista de frecuencias de licencia libre). Las palabras por debajo de un umbral configurable se descartan, para que el juego use palabras que la gente conoce.
+5. **Frecuencia**: se asigna a cada palabra su frecuencia de uso en español, tomada de **FrequencyWords** (github.com/hermitdave/FrequencyWords, subtítulos de OpenSubtitles 2018; datos bajo CC-BY-SA 4.0, con la misma atribución que RLA-ES: `NOTICE`, README del paquete y landing). Las palabras por debajo de un umbral configurable se descartan, para que el juego use palabras que la gente conoce.
 6. **Agregados manuales por región**: `whitelist.<codigo>.txt` (p. ej. `whitelist.es_AR.txt`) para voseo, lunfardo y regionalismos que no estén en Hunspell o que el filtro de frecuencia haya descartado. Esas palabras se suman con el bit de su región y ignoran el umbral de frecuencia.
 7. **No hay lista negra**: no se filtran palabras por ser groseras, ofensivas o vulgares. Si existen en el diccionario y en el uso, son válidas.
-8. **Salida**: carga de la tabla `words` (`pnpm dictionary:load-words`).
+8. **Salida**: carga de la tabla `words` (`pnpm dictionary:load-words`), por la conexión directa `DATABASE_URL_UNPOOLED` (§12).
 
 ### 6.4 Generación de tableros
 - Las **semillas** se eligen **solo entre palabras del perfil `general`**, de 6 a 9 letras, para que un mismo tablero sirva en cualquier región.
@@ -452,7 +457,7 @@ Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos fina
 - **Cómo se juega**: 4 bloques (Letras, Palabras escondidas, Candados, Niveles), cada uno ilustrado con un componente real del juego en miniatura.
 - **Tu español, tus palabras**: bloque que explica la selección de región.
 - **Para streamers**: 2 pasos (conectá tu cuenta → pegá el overlay en OBS y arrancá).
-- **Footer**: contacto, privacidad, términos y créditos del diccionario (RLA-ES).
+- **Footer**: contacto, privacidad, términos y créditos del diccionario (RLA-ES y FrequencyWords, con sus licencias).
 - Responsive mobile first. El overlay no necesita ser responsive porque se escala.
 
 ### 7.11 Logo
@@ -467,20 +472,20 @@ Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡B
 - Verificación de firma en todos los webhooks de Kick y deduplicación de eventos.
 - Validación con Zod de todo input externo (webhooks, eventos de Twitch, comandos y configuración del dashboard).
 - Tokens OAuth cifrados en la base, con refresco automático antes de que venzan. Si el refresco falla, el dashboard avisa que hay que reconectar la cuenta.
-- Cookie de sesión `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado.
+- Sesión en una cookie firmada y cifrada (`SESSION_SECRET`) con el id del streamer, sin tabla de sesiones, para no consultar la base en cada request: `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado.
 - Rate limit por usuario de chat (se ignoran más de 5 mensajes por segundo de un mismo usuario) y por canal.
 - El overlay token da acceso solo de lectura al estado del juego de ese canal.
 - Logs estructurados sin tokens ni datos sensibles.
 
 ## 9. Variables de entorno
-`DATABASE_URL`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `PUBLIC_BASE_URL`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `NODE_ENV`, `LOG_LEVEL`. Todas documentadas en `.env.example`.
+`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `PUBLIC_BASE_URL`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `NODE_ENV`, `LOG_LEVEL`, `PORT`. Solo para desarrollo local: `TEST_DATABASE_URL` y `DB_PORT`. Todas documentadas en `.env.example`.
 
 ## 10. Testing
 - **Unit** (Vitest): normalización, puntajes, bitmask y perfiles de región, cálculo de subanagramas, filtrado de respuestas por región, y todas las reglas del motor: acierto, repetido, candado, liberación por tiempo y por aciertos ajenos, meta, fin de ronda, estrellas, progresión de dificultad y pausa/reanudación.
 - **Diccionario**: tests sobre un mini-diccionario fixture con 3 regiones para verificar la unión, los bitmasks, los whitelists y la selección de `display`.
 - **Integración**: adaptador `dev` → motor → hub WS → un cliente de prueba que recibe los eventos esperados. Verificación de firma de Kick con fixtures válidos e inválidos.
 - **E2E smoke** (Playwright): abrir el overlay con un token de prueba, simular una ronda con el adaptador `dev` y comprobar que se renderizan las fichas, los slots, el toast, los candados y la pantalla de fin de nivel.
-- CI (GitHub Actions): lint, typecheck y tests en cada push.
+- CI (GitHub Actions): lint, formato, typecheck, tests y build en cada push; el smoke test se suma cuando exista el overlay.
 
 ## 11. Criterios de aceptación del MVP
 1. Un streamer puede loguearse con Twitch o con Kick, copiar la URL del overlay, pegarla en OBS y ver "Esperando que arranque la partida…".
@@ -490,7 +495,7 @@ Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡B
 5. Cambiar la región del diccionario modifica las respuestas válidas desde la siguiente partida (p. ej. una forma con voseo como "tenés" es válida en Rioplatense y no en España).
 6. No hay ningún filtro de palabras por contenido: toda palabra presente en el diccionario de la región es válida.
 7. El overlay respeta la paleta, la tipografía, los componentes y las animaciones de §7, se ve bien en 1920×1080 y en 1280×720, y se lee bien con la compresión del stream.
-8. Los créditos y la licencia de RLA-ES figuran en el repo y en la landing.
+8. Los créditos y las licencias de RLA-ES y FrequencyWords figuran en el repo y en la landing.
 9. Todos los tests pasan en CI.
 
 ## 12. Infraestructura y despliegue (costo cero)
@@ -530,7 +535,8 @@ Todo corre en planes gratuitos y **solo consume recursos mientras alguien está 
 - Ante `SIGTERM`: avisar a los clientes (`connection.status: restarting`), guardar los snapshots pendientes y cerrar en menos de 10 s.
 
 ### Base de datos (Neon)
-- Conexión con `DATABASE_URL` usando el endpoint con pooling de Neon y SSL.
+- Proyecto de Neon con **Postgres 16**, igual que en desarrollo.
+- Dos URLs, ambas con SSL: `DATABASE_URL` es el endpoint **con pooling** (PgBouncer en modo transacción) y la usa la app; `DATABASE_URL_UNPOOLED` es el endpoint **directo** y la usan las migraciones y el pipeline del diccionario, porque necesitan una sesión real (locks y transacciones largas).
 - El servidor tolera la primera consulta lenta después de la suspensión (timeout de conexión de 10 s y un reintento).
 - Las consultas a la base se concentran en momentos puntuales (login, configuración, inicio y fin de ronda); nunca en cada mensaje del chat.
 - Las tablas `words` y `boards` deben entrar holgadas en el límite de 1 GB del plan. El pipeline del diccionario informa el tamaño final.
@@ -542,15 +548,20 @@ Todo corre en planes gratuitos y **solo consume recursos mientras alguien está 
 
 ### Build y arranque (Render)
 - Landing (Static Site): `pnpm install --frozen-lockfile && pnpm --filter web build:landing`, publicando `apps/web/dist-landing`.
-- App (Web Service): build con `pnpm install --frozen-lockfile && pnpm build`; pre-deploy con `pnpm --filter server db:migrate`; start con `node apps/server/dist/index.js`; health check en `GET /health`.
-- Despliegue automático desde `main` cuando pasa CI (GitHub Actions: lint, typecheck, tests y smoke test).
+- App (Web Service): build con `pnpm install --frozen-lockfile && pnpm build && pnpm --filter server db:migrate`; start con `pnpm start` (que fija `NODE_ENV=production`); health check en `GET /health`.
+  - Las migraciones corren al final del build porque el pre-deploy command de Render es solo para planes pagos. Si el build falla, no se migra nada.
+  - `NODE_ENV` **no** se define en Render: durante el build haría que pnpm omita las devDependencies que el build necesita.
+  - Las migraciones se aplican antes de que el código nuevo esté activo, así que los cambios destructivos de esquema se hacen en dos deploys (expand/contract).
+- Ramas: `main` es la rama de despliegue y `develop` la de integración; cada paso del plan (`docs/PLAN.md`) es una rama que sale de `develop` y entra por PR.
+- Despliegue automático desde `main` cuando pasa CI (GitHub Actions: lint, formato, typecheck, tests, build y smoke test).
 
 ### Datos del diccionario en producción
-Los comandos `dictionary:load-words` y `dictionary:build-boards` se ejecutan en local contra la base de Neon (vía `DATABASE_URL`). No corren en cada deploy.
+Los comandos `dictionary:load-words` y `dictionary:build-boards` se ejecutan en local contra la base de Neon (vía `DATABASE_URL_UNPOOLED`), después de que el primer deploy creó las tablas. No corren en cada deploy.
 
 ### Desarrollo local
-- `docker-compose.yml` con Postgres 16.
-- `pnpm dev` levanta server y web con recarga automática; Vite hace de proxy de `/api`, `/auth`, `/ws` y `/webhooks`.
+- Esquema mixto: **solo Postgres corre en Docker** (`docker-compose.yml`, Postgres 16 en el puerto 5433 del host, configurable con `DB_PORT`); server y web corren directo en la máquina. La app no se dockeriza, porque producción tampoco usa Docker.
+- Al crear el volumen se crea también la base `palabreo_test` para los tests de integración (`TEST_DATABASE_URL`).
+- `pnpm dev` levanta server y web con recarga automática; Vite hace de proxy de `/api`, `/auth`, `/ws`, `/webhooks` y `/health`.
 - Webhooks de Kick en local: túnel HTTPS (`cloudflared` o `ngrok`) con una app OAuth de Kick de desarrollo.
 - Simulador de chat (adaptador `dev`) para desarrollar sin plataformas.
 

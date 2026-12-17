@@ -1,0 +1,137 @@
+# Palabreo — implementation plan
+
+Step-by-step plan to build the MVP described in [`SPEC.md`](SPEC.md). Each step is a feature branch off `develop`, merged by PR. Within a step: functional code first, tests last, then a `palabreo-reviewer` pass where it applies. Ambiguities in the spec were settled with the user and written into `SPEC.md` itself (2026-12-16).
+
+Status: ⬜ pending · 🟨 in progress · ✅ done
+
+| # | Step | Branch | Status |
+|---|---|---|---|
+| 0 | Monorepo base and Claude Code tooling | — (on `main`) | ✅ |
+| 1 | Shared core | `shared-core` | ⬜ |
+| 2 | Data model | `data-model` | ⬜ |
+| 3 | Dictionary: words | `dictionary-words` | ⬜ |
+| 4 | Dictionary: boards | `dictionary-boards` | ⬜ |
+| 5 | Game engine | `game-engine` | ⬜ |
+| 6 | Realtime and dev adapter | `realtime` | ⬜ |
+| 7 | Design system | `design-system` | ⬜ |
+| 8 | Overlay | `overlay` | ⬜ |
+| 9 | Dashboard | `dashboard` | ⬜ |
+| 10 | Twitch | `twitch` | ⬜ |
+| 11 | Kick | `kick` | ⬜ |
+| 12 | Lifecycle and restarts | `lifecycle` | ⬜ |
+| 13 | Landing and sound | `landing` | ⬜ |
+| 14 | Deploy and acceptance | `deploy` | ⬜ |
+
+Order rationale: rules and data first, because everything depends on them. The engine is tested with fixture boards, so it doesn't wait for the real dictionary. With the dev adapter (step 6) the game is playable end to end without platforms, so Twitch and Kick come once the game works.
+
+---
+
+## 1. Shared core — `packages/shared`
+Spec: §2, §5.1, §5.4, §5.5, §6.2, §6.5.
+- `normalize()` exactly as §6.5.
+- Letter scores table and word scoring (×2 for full-seed words).
+- Regions: bit per country (`regions.ts`), selectable profiles (`general`, `todo`, `rioplatense`, `espana`, `mexico`, each country) with labels and help text, and `matchesProfile(regions, profile)` (`general` requires all bits).
+- `ChatMessage` type/schema and `Platform`.
+- Settings schema with defaults and ranges (round 60–300 s, goal 30–100 %, lock 0–60 s, region, layout, sound).
+- Zod schemas for every server→client event (§5.4), including `state.snapshot`, and every dashboard→server command (§5.5), plus `ping`/`pong`.
+- Tests: the mandatory normalization cases, scoring, bitmask/profiles, schema round trips.
+
+## 2. Data model — `apps/server/src/db`
+Spec: §6.1, §12.
+- Drizzle schema: `streamers`, `settings`, `words`, `boards`, `game_sessions` (with the extra `snapshot` jsonb column), `played_boards`; indexes and unique constraints.
+- First migration, applied locally.
+- Minimal repositories for what the next steps need (settings get/update, boards picking with the 30-day exclusion, game session insert/update).
+- AES-256-GCM helpers for tokens (`TOKEN_ENCRYPTION_KEY`), so the schema's encrypted columns have their format fixed from the start.
+- Tests: repositories against `palabreo_test` (decide here how the test database gets migrated), encryption round trip and tamper detection.
+
+## 3. Dictionary: words — `packages/dictionary`
+Spec: §6.2, §6.3.
+- Pinned RLA-ES version; download of every country's `.dic`/`.aff` into `data/`.
+- Expansion with `hunspell-reader`; merge into one entry per normalized word with the region bitmask; `display` = most frequent visible form.
+- Filters: proper nouns, acronyms, characters outside `[a-zñáéíóúü]`, length 3–9. No blacklist.
+- Frequencies from FrequencyWords (Spanish), configurable threshold.
+- Regional whitelists `whitelist.<code>.txt` (bypass the threshold).
+- `pnpm dictionary:load-words`: bulk load into `words` over `DATABASE_URL_UNPOOLED`, reporting counts and table size.
+- Credits for FrequencyWords (CC-BY-SA 4.0) in `NOTICE` and the package README.
+- Tests: mini fixture dictionary with 3 regions (merge, bitmasks, whitelists, `display` choice).
+
+## 4. Dictionary: boards
+Spec: §6.4, §2 "Tablero".
+- Sub-anagram computation by letter multiset (in `shared`, reused at runtime).
+- `pnpm dictionary:build-boards`: seeds from the `general` profile, 6–9 letters, 15–40 answers for `general`; answers stored with their bitmask; target ≥ 300 boards per length; size report.
+- Runtime helper: filter a board's answers by profile and check the 15–40 range.
+- Tests: sub-anagrams with repeated letters and ñ, region filtering, board eligibility.
+
+## 5. Game engine — `apps/server/src/engine`
+Spec: §2, §5.2.
+- Pure rules: start round (board choice with injected RNG, shuffled letters, sorted slots, goal rounded up), guess handling (first token, `!`, length bounds, normalization, repeats, locks), lock release by time and by 2 other distinct players, goal reached, round end (time or all found), stars, level progression and difficulty by level, game over, restart, pause/resume, shuffle, skip level, per-game ranking.
+- `GameEngine` runtime: `Map<channelId, GameState>`, timers armed from state deadlines, level-end countdown (8 s), event forwarding, stats and per-level snapshot persistence at the allowed moments.
+- Tests: every rule listed in §10 with explicit `now` values, using fixture boards.
+
+## 6. Realtime and dev adapter — `apps/server/src/realtime`, `adapters/dev`, `auth`
+Spec: §5.1, §5.3, §5.5, §8, §12.
+- Sessions with the encrypted cookie; CSRF protection on mutating routes. A dev-only login (`NODE_ENV=development`) that creates/uses a fake `dev` streamer, so the dashboard works before OAuth exists.
+- `/ws/overlay?token=` (read-only) and `/ws/dashboard` (session); `state.snapshot` on connect, then incremental events; `endsAt` + `serverNow`; `ping`/`pong`.
+- Commands from the dashboard: owner-only, Zod-validated, routed to the engine.
+- Dev adapter fed by a simulator endpoint/command.
+- Rate limits: 5 msg/s per chat user, plus a per-channel cap.
+- REST: `/api/me`, `/api/settings` (GET/PATCH, region and duration locked mid-round), `/api/regions`, `/api/overlay-token/rotate`.
+- Tests: integration dev adapter → engine → hub → test WebSocket client; command authorization; settings validation.
+
+## 7. Design system — `apps/web/src/design`
+Spec: §7.1–7.5, §7.11.
+- Fonts loading, `Tile` (L/M/S with point values), `Button` variants and states, `AnswerSlot` states, badges, lock chip, panel, logo (full, icon, monochrome).
+- A dev-only preview page to see every component.
+- Tests: rendering of the component states.
+
+## 8. Overlay — `apps/web/src/routes/Overlay.tsx`, `src/features`
+Spec: §5.3, §7.5–7.7.
+- WebSocket client with exponential backoff (1 s → 30 s), Zod parsing, client state reducer, server-clock offset.
+- 1920×1080 canvas scaling; `full` and `compact` layouts; slots in 2–4 columns, never scrolling.
+- HUD, letters, slots, lock bar (max 6 + "+N"), toast queue (max 3), level-end and game-over screens, paused veil, waiting and offline states.
+- Every animation in §7.7 with its reduced-motion fade.
+- Tests: reducer unit tests; Playwright smoke test (§10) driving a round through the dev adapter; added to CI.
+
+## 9. Dashboard — `apps/web/src/routes/Dashboard.tsx`
+Spec: §7.9.
+- Layout with sidebar (Partida, Configuración, Overlay, Cuenta).
+- Partida: chat connection status, big controls, live overlay preview (scaled iframe), game ranking; "Conectando…" until the snapshot arrives.
+- Configuración: sliders, region selector (profiles first, then countries, with help lines), layout and sound; autosave with "Guardado ✓"; locked controls mid-round.
+- Overlay: hidden URL with show/copy, OBS step-by-step instructions (dashboard first, then OBS), regenerate with confirmation.
+- Chat simulator (development only).
+- Tests: settings form behavior, command buttons per game state.
+
+## 10. Twitch — `adapters/twitch`, `auth`
+Spec: §3, §5.1, §8. Check the current docs with `platform-docs` first.
+- OAuth login and callback, streamer upsert, encrypted tokens, automatic refresh, "reconnect your account" on failure.
+- EventSub WebSocket: welcome, keepalive, reconnect, `session_reconnect`, revocation; `channel.chat.message` subscription per channel.
+- Tests: payload fixtures from the docs, session handling with a fake WebSocket server, token refresh.
+
+## 11. Kick — `adapters/kick`, `auth`
+Spec: §3, §5.1, §8, §12. Check the current docs with `platform-docs` first.
+- OAuth 2.1 + PKCE login and callback.
+- `POST /webhooks/kick`: signature verification over the raw body, rejection of invalid requests, dedup by message id.
+- Subscribe/unsubscribe to `chat.message.sent` via API.
+- Local testing through a tunnel (cloudflared/ngrok).
+- Tests: signature fixtures (valid, tampered, wrong key, missing header), payload parsing.
+
+## 12. Lifecycle and restarts
+Spec: §12.
+- On-demand subscription manager: subscribe when the dashboard opens or a game starts; unsubscribe after 5 min with no game and no dashboard; orphan Kick subscriptions cleaned on boot.
+- "Continuar desde el nivel X" / "Empezar de nuevo" from the saved snapshot.
+- SIGTERM: `connection.status: restarting`, save pending snapshots, close in < 10 s.
+- Tests: subscription manager timing, restore from snapshot.
+
+## 13. Landing and sound
+Spec: §7.8, §7.10.
+- Hero with floating tiles and login CTAs (with the "despertando el servidor" notice), "Cómo se juega" with real mini components, region section, streamer steps, footer with RLA-ES and FrequencyWords credits.
+- Mobile first; `build:landing` output checked.
+- Sound effects (royalty-free, licenses documented), muted when `sound_enabled` is false.
+
+## 14. Deploy and acceptance
+Spec: §11, §12.
+- Neon project (Postgres 16), Render Web Service and Static Site, environment variables, OAuth apps' production redirect URLs, Kick webhook URL.
+- Load the dictionary and boards into Neon.
+- Sentry (free plan, no sensitive data).
+- CI: smoke test included; Render auto-deploys from `main`.
+- Walk through the 9 acceptance criteria of §11.
