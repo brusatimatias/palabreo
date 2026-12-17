@@ -21,6 +21,7 @@ import { applyGuess } from './guess';
 import { endGameWithoutBoards, startRound } from './round';
 import {
   createGameState,
+  isGameRunning,
   type EngineEvent,
   type GameSettings,
   type GameState,
@@ -98,11 +99,6 @@ const defaultSetTimer = (callback: () => void, delayMs: number): Timer => {
 function gameSettings(settings: Settings): GameSettings {
   const { roundSeconds, goalPercent, lockSeconds, dictionaryRegion } = settings;
   return { roundSeconds, goalPercent, lockSeconds, dictionaryRegion };
-}
-
-/** A round in progress (playing or paused) or the level-end screen before the next one. */
-function isRunning(state: GameState): boolean {
-  return state.phase === 'playing' || state.phase === 'paused' || state.phase === 'levelEnd';
 }
 
 function statsOf(state: GameState): GameStats {
@@ -197,7 +193,7 @@ export class GameEngine {
 
   private async startGame(channelId: string, from: 'new' | 'saved'): Promise<void> {
     const previous = this.games.get(channelId);
-    if (from === 'saved' && previous && isRunning(previous.state)) {
+    if (from === 'saved' && previous && isGameRunning(previous.state)) {
       throw new Error("A game is running: it can't be continued from a saved level");
     }
     // A saved game is looked up before createGameSession, which would close it.
@@ -286,7 +282,7 @@ export class GameEngine {
     const current = game.state;
     if (
       this.games.get(channelId) !== game ||
-      !isRunning(current) ||
+      !isGameRunning(current) ||
       current.phase === 'levelEnd' ||
       current.round?.level !== round.level
     ) {

@@ -1,6 +1,7 @@
 // REST payloads shared by the server and the dashboard (§5.6).
 import { z } from 'zod';
 import { platformSchema } from './chat';
+import { regionProfileIdSchema } from './regions';
 
 /** Error body of every non-2xx JSON response. */
 export const apiErrorSchema = z.object({
@@ -22,3 +23,18 @@ export const meResponseSchema = z.object({
 });
 
 export type MeResponse = z.infer<typeof meResponseSchema>;
+
+/** `GET /api/regions`: the selector's options, in display order (§7.9). */
+export const regionsResponseSchema = z.array(
+  z.object({ id: regionProfileIdSchema, label: z.string().min(1), help: z.string().min(1) }),
+);
+
+export type RegionsResponse = z.infer<typeof regionsResponseSchema>;
+
+/** `POST /api/overlay-token/rotate`: the new overlay URL; the old one stops working. */
+export const overlayTokenRotateResponseSchema = z.object({ overlayUrl: z.url() });
+
+export type OverlayTokenRotateResponse = z.infer<typeof overlayTokenRotateResponseSchema>;
+
+/** 409 of `PATCH /api/settings` while a game is running (§7.9). */
+export const SETTINGS_LOCKED_ERROR = 'SETTINGS_LOCKED_DURING_GAME';
