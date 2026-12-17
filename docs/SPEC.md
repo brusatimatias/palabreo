@@ -480,9 +480,9 @@ Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡B
 - Verificación de firma en todos los webhooks de Kick y deduplicación de eventos.
 - Validación con Zod de todo input externo (webhooks, eventos de Twitch, comandos y configuración del dashboard).
 - Tokens OAuth cifrados en la base, con refresco automático antes de que venzan. Si el refresco falla, el dashboard avisa que hay que reconectar la cuenta.
-- Sesión en una cookie firmada y cifrada (`SESSION_SECRET`) con el id del streamer, sin tabla de sesiones, para no consultar la base en cada request: `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado.
-- Rate limit por usuario de chat (se ignoran más de 5 mensajes por segundo de un mismo usuario) y por canal.
-- El overlay token da acceso solo de lectura al estado del juego de ese canal.
+- Sesión en una cookie firmada y cifrada (`SESSION_SECRET`) con el id del streamer, sin tabla de sesiones, para no consultar la base en cada request: `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado: el header `Origin` tiene que coincidir con `PUBLIC_BASE_URL` (también al abrir el WebSocket del dashboard).
+- Rate limit por usuario de chat (se ignoran más de 5 mensajes por segundo de un mismo usuario) y por canal (se ignoran más de 30 mensajes por segundo de un mismo canal), en silencio.
+- El overlay token da acceso solo de lectura al estado del juego de ese canal. Al regenerarlo, las conexiones abiertas con el token anterior se cierran en el acto.
 - Logs estructurados sin tokens ni datos sensibles.
 
 ## 9. Variables de entorno

@@ -4,18 +4,43 @@ import { loadEnv } from '../src/config/env';
 
 describe('loadEnv TOKEN_ENCRYPTION_KEY', () => {
   it('is optional, and an empty value counts as unset', () => {
-    expect(loadEnv({}).TOKEN_ENCRYPTION_KEY).toBeUndefined();
-    expect(loadEnv({ TOKEN_ENCRYPTION_KEY: '' }).TOKEN_ENCRYPTION_KEY).toBeUndefined();
+    expect(loadEnv({ NODE_ENV: 'test' }).TOKEN_ENCRYPTION_KEY).toBeUndefined();
+    expect(
+      loadEnv({ NODE_ENV: 'test', TOKEN_ENCRYPTION_KEY: '' }).TOKEN_ENCRYPTION_KEY,
+    ).toBeUndefined();
   });
 
   it('accepts a 32-byte base64 key', () => {
     const key = randomBytes(32).toString('base64');
-    expect(loadEnv({ TOKEN_ENCRYPTION_KEY: key }).TOKEN_ENCRYPTION_KEY).toBe(key);
+    expect(loadEnv({ NODE_ENV: 'test', TOKEN_ENCRYPTION_KEY: key }).TOKEN_ENCRYPTION_KEY).toBe(key);
   });
 
   it('rejects an invalid key without printing it', () => {
     const key = 'not-a-valid-key';
-    expect(() => loadEnv({ TOKEN_ENCRYPTION_KEY: key })).toThrow(/TOKEN_ENCRYPTION_KEY/);
-    expect(() => loadEnv({ TOKEN_ENCRYPTION_KEY: key })).not.toThrow(key);
+    expect(() => loadEnv({ NODE_ENV: 'test', TOKEN_ENCRYPTION_KEY: key })).toThrow(
+      /TOKEN_ENCRYPTION_KEY/,
+    );
+    expect(() => loadEnv({ NODE_ENV: 'test', TOKEN_ENCRYPTION_KEY: key })).not.toThrow(key);
+  });
+});
+
+describe('loadEnv database and session', () => {
+  const secret = 'x'.repeat(32);
+
+  it('requires DATABASE_URL and SESSION_SECRET outside tests', () => {
+    expect(() => loadEnv({ NODE_ENV: 'development' })).toThrow(/DATABASE_URL[\s\S]*SESSION_SECRET/);
+    expect(() =>
+      loadEnv({ NODE_ENV: 'production', DATABASE_URL: 'postgres://db', SESSION_SECRET: '' }),
+    ).toThrow(/SESSION_SECRET/);
+    expect(
+      loadEnv({ NODE_ENV: 'development', DATABASE_URL: 'postgres://db', SESSION_SECRET: secret })
+        .SESSION_SECRET,
+    ).toBe(secret);
+  });
+
+  it('rejects a short session secret without printing it', () => {
+    const short = 'too-short-secret';
+    expect(() => loadEnv({ NODE_ENV: 'test', SESSION_SECRET: short })).toThrow(/32 characters/);
+    expect(() => loadEnv({ NODE_ENV: 'test', SESSION_SECRET: short })).not.toThrow(short);
   });
 });
