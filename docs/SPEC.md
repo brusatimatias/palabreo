@@ -226,7 +226,7 @@ type ChatMessage = {
 - **streamers**: `id`, `platform` (`twitch` | `kick` | `dev`), `platform_user_id`, `login`, `display_name`, `avatar_url`, `access_token` (cifrado), `refresh_token` (cifrado), `token_expires_at`, `overlay_token`, `created_at`. Único por (`platform`, `platform_user_id`).
 - **settings**: `streamer_id`, `round_seconds` (120), `goal_percent` (60), `lock_seconds` (15), `dictionary_region` (`general`), `overlay_layout` (`full` | `compact`), `sound_enabled` (true).
 - **words**: `id`, `normalized` (única), `display` (forma con tildes para mostrar), `regions` (integer, bitmask), `frequency` (número).
-- **boards**: `id`, `seed` (normalizada), `display_letters`, `length`, `answers` (jsonb: `[{ normalized, display, regions }]`), `difficulty`.
+- **boards**: `id`, `seed` (normalizada), `display_letters` (las letras de la semilla normalizada, ordenadas; el motor las mezcla al empezar cada ronda), `length`, `answers` (jsonb: `[{ normalized, display, regions }]`). La dificultad de un tablero es el largo de su semilla (§2), así que no hay columna aparte.
 - **game_sessions**: `id`, `streamer_id`, `region`, `started_at`, `ended_at`, `max_level`, `total_words`, `players_count`, `snapshot` (jsonb: nivel actual, ranking, región y configuración al terminar el último nivel; se usa para continuar después de un reinicio, §12).
 - **played_boards**: `streamer_id`, `board_id`, `played_at`.
 
@@ -282,6 +282,7 @@ Pipeline offline, reproducible y con un comando por paso:
 - Las **semillas** se eligen **solo entre palabras del perfil `general`**, de 6 a 9 letras, para que un mismo tablero sirva en cualquier región.
 - Para cada semilla se calculan sus subanagramas (comparando multiconjuntos de letras) contra **toda** la tabla `words`, y cada respuesta se guarda con su bitmask.
 - Una semilla se guarda como tablero si, para el perfil `general`, tiene entre 15 y 40 respuestas.
+- Las semillas que son anagramas entre sí ("ramas"/"armas") tienen las mismas letras y las mismas respuestas: se guarda un solo tablero por conjunto de letras, con la palabra `general` más frecuente como semilla. Al regenerar, cada tablero conserva la semilla que ya tenía mientras siga siendo una palabra `general` del grupo, para no perder su id ni el historial de partidas (`played_boards`).
 - En tiempo de juego, las respuestas se filtran por el perfil del canal; si un tablero queda fuera del rango 15–40 para ese perfil, se descarta y se elige otro.
 - Objetivo: al menos 300 tableros por cada largo de semilla.
 - Comando: `pnpm dictionary:build-boards`.

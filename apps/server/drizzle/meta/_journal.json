@@ -15,6 +15,13 @@
       "when": 1797479673935,
       "tag": "0001_open_game_index_and_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797484961689,
+      "tag": "0002_drop_board_difficulty",
+      "breakpoints": true
     }
   ]
 }
