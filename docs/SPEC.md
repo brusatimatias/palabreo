@@ -483,7 +483,7 @@ Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡B
 ## 8. Seguridad y robustez
 - Verificación de firma en todos los webhooks de Kick y deduplicación de eventos.
 - Validación con Zod de todo input externo (webhooks, eventos de Twitch, comandos y configuración del dashboard).
-- Tokens OAuth cifrados en la base, con refresco automático antes de que venzan. Si el refresco falla, el dashboard avisa que hay que reconectar la cuenta.
+- Tokens OAuth cifrados en la base, con refresco automático antes de que venzan. Los tokens de Twitch en uso se validan al conectar y cada hora, como exige Twitch. Si el refresco falla, la conexión pasa a `connection.status: authError` y el dashboard avisa que hay que reconectar la cuenta, con un botón que vuelve a iniciar el login de la plataforma (decidido el 2026-12-17).
 - Sesión en una cookie firmada y cifrada (`SESSION_SECRET`) con el id del streamer, sin tabla de sesiones, para no consultar la base en cada request: `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado: el header `Origin` tiene que coincidir con `PUBLIC_BASE_URL` (también al abrir el WebSocket del dashboard).
 - Rate limit por usuario de chat (se ignoran más de 5 mensajes por segundo de un mismo usuario) y por canal (se ignoran más de 30 mensajes por segundo de un mismo canal), en silencio.
 - El overlay token da acceso solo de lectura al estado del juego de ese canal. Al regenerarlo, las conexiones abiertas con el token anterior se cierran en el acto (código `4001`); una conexión con un token inválido se cierra con `4004` (§7.6). Los tokens con formato inválido se descartan sin consultar la base.

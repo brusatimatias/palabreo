@@ -3,7 +3,7 @@
 // memory only: no database access per chat message (§12).
 import type { ChatMessage, ConnectionStatus, Platform } from '@palabreo/shared';
 import { ChatRateLimiter } from './rate-limit';
-import type { ChatAdapter, ConnectedChannel } from './types';
+import { type ChatAdapter, ChatAuthError, type ConnectedChannel } from './types';
 
 export type ChatServiceOptions = {
   adapters: ChatAdapter[];
@@ -61,7 +61,8 @@ export class ChatService {
       this.connected.add(channel.channelId);
       this.options.onStatus(channel.channelId, 'connected');
     } catch (error) {
-      this.options.onStatus(channel.channelId, 'error');
+      const auth = error instanceof ChatAuthError;
+      this.options.onStatus(channel.channelId, auth ? 'authError' : 'error');
       this.options.onError(channel.channelId, error);
     }
   }

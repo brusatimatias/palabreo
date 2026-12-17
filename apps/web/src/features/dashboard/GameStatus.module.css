@@ -57,3 +57,7 @@
   margin: 0;
   color: var(--text-secondary);
 }
+
+.reconnect {
+  justify-self: start;
+}

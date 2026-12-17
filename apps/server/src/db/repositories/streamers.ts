@@ -91,3 +91,33 @@ export async function upsertPlatformStreamer(
   if (!row) throw new Error('Upserting a platform streamer returned no row');
   return row;
 }
+
+/** A streamer's stored OAuth tokens, still encrypted. Null when it has none (`dev`). */
+export async function findStreamerTokens(
+  db: Database,
+  id: string,
+): Promise<{ accessToken: string; refreshToken: string; tokenExpiresAt: Date } | null> {
+  const [row] = await db
+    .select({
+      accessToken: streamers.accessToken,
+      refreshToken: streamers.refreshToken,
+      tokenExpiresAt: streamers.tokenExpiresAt,
+    })
+    .from(streamers)
+    .where(eq(streamers.id, id));
+  if (!row?.accessToken || !row.refreshToken || !row.tokenExpiresAt) return null;
+  return {
+    accessToken: row.accessToken,
+    refreshToken: row.refreshToken,
+    tokenExpiresAt: row.tokenExpiresAt,
+  };
+}
+
+/** Stores refreshed tokens (encrypted by the caller); the refresh token may have changed. */
+export async function updateStreamerTokens(
+  db: Database,
+  id: string,
+  tokens: { accessToken: string; refreshToken: string; tokenExpiresAt: Date },
+): Promise<void> {
+  await db.update(streamers).set(tokens).where(eq(streamers.id, id));
+}

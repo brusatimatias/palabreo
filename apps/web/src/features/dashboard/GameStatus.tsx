@@ -1,5 +1,6 @@
-import type { ConnectionStatus } from '@palabreo/shared';
+import type { ConnectionStatus, Platform } from '@palabreo/shared';
 import { copy } from '../../copy';
+import { buttonClassName } from '../../design/Button';
 import { cx } from '../../design/cx';
 import { Panel } from '../../design/Panel';
 import { msUntil } from '../overlay/clock';
@@ -13,14 +14,18 @@ const text = copy.dashboard.game;
 /** Mustard dot when connected, coral on error, neutral otherwise (§7.9). */
 function dotClass(chat: ConnectionStatus): string | undefined {
   if (chat === 'connected') return styles.connected;
-  if (chat === 'error') return styles.error;
+  if (chat === 'error' || chat === 'authError') return styles.error;
   return undefined;
 }
 
-export type GameStatusProps = { game: OverlayState };
+export type GameStatusProps = {
+  game: OverlayState;
+  /** The streamer's platform: where "Reconectar" logs in again after an `authError`. */
+  platform: Platform;
+};
 
 /** Chat connection status and where the game is: phase, level, progress and time left. */
-export function GameStatus({ game }: GameStatusProps) {
+export function GameStatus({ game, platform }: GameStatusProps) {
   const round = game.phase === 'idle' ? null : game.round;
   const found = round?.slots.filter((slot) => slot.found !== null).length ?? 0;
 
@@ -30,6 +35,15 @@ export function GameStatus({ game }: GameStatusProps) {
         <span className={cx(styles.dot, dotClass(game.chat))} aria-hidden="true" />
         {text.chat[game.chat]}
       </p>
+      {game.chat === 'authError' && platform !== 'dev' && (
+        // A full navigation: the server sends the browser on to the platform's login (§8).
+        <a
+          className={cx(buttonClassName('primary'), styles.reconnect)}
+          href={`/auth/${platform}/login`}
+        >
+          {text.reconnect(copy.dashboard.account.platform[platform])}
+        </a>
+      )}
       <ul className={styles.facts}>
         <li className={styles.phase}>{text.phase[game.phase]}</li>
         {round && <li>{text.level(round.level)}</li>}

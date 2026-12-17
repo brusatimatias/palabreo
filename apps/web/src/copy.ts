@@ -46,7 +46,9 @@ export const copy = {
         disconnected: 'Chat desconectado',
         error: 'No pudimos conectarnos al chat',
         restarting: 'Reiniciando el servidor…',
+        authError: 'Tu cuenta se desconectó: volvé a conectarla para que tu chat juegue',
       },
+      reconnect: (platform: string) => `Reconectar ${platform}`,
       phase: {
         idle: 'Sin partida',
         playing: 'En juego',
