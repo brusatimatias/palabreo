@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Logo icon (docs/SPEC.md §7.11): a cream tile with the "P". Static asset, so the
+       token colors are written out: cream-300 edge, cream-100 face, navy-900 letter. -->
+  <rect x="4" y="8" width="56" height="52" rx="10" fill="#E8D9B5"/>
+  <rect x="4" y="4" width="56" height="52" rx="10" fill="#FFF4DC"/>
+  <path fill="#0B1426" fill-rule="evenodd" d="M20 13h13a10 10 0 0 1 0 20h-4v14h-9z M29 20v6h3.5a3 3 0 0 0 0-6z"/>
+</svg>
