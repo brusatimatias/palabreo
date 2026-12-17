@@ -5,6 +5,9 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ChatService } from './adapters/chat-service';
 import { DevChatAdapter } from './adapters/dev/dev-adapter';
+import { createKickApi } from './adapters/kick/api';
+import { KickChatAdapter } from './adapters/kick/kick-adapter';
+import { KickTokens } from './adapters/kick/tokens';
 import { createKickSignatureVerifier } from './adapters/kick/webhook';
 import { createHelix } from './adapters/twitch/helix';
 import { TwitchTokens } from './adapters/twitch/tokens';
@@ -218,21 +221,40 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       });
       adapters.push(twitchChat);
     }
+    let kickChat: KickChatAdapter | null = null;
+    if (kickOAuth && cipher) {
+      const kickAdapter = new KickChatAdapter({
+        tokens: new KickTokens({
+          store: {
+            find: (channelId) => findStreamerTokens(db, channelId),
+            save: (channelId, stored) => updateStreamerTokens(db, channelId, stored),
+          },
+          cipher,
+          oauth: kickOAuth,
+        }),
+        api: createKickApi(options.fetch),
+        onError: (channelId, error) => app.log.warn({ err: error, channelId }, 'kick chat'),
+      });
+      app.addHook('onClose', (_instance, done) => {
+        kickAdapter.disconnectAll();
+        done();
+      });
+      adapters.push(kickAdapter);
+      kickChat = kickAdapter;
+    }
     const chat = new ChatService({
-      // Kick joins in step 11; the dev chat never runs in production.
+      // The dev chat never runs in production.
       adapters,
       onMessage: (message) => engine.handleChatMessage(message),
       onStatus: (channelId, status) => hub.setConnectionStatus(channelId, status),
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'chat error'),
     });
     if (devTools) await app.register(devChatRoutes, { devChat });
-    if (kickOAuth) {
+    if (kickChat) {
+      const kick = kickChat;
       await app.register(kickWebhookRoutes, {
         verifier: createKickSignatureVerifier({ fetch: options.fetch }),
-        // The Kick adapter (step 11.4) routes each event to its connected channel; until then,
-        // verified events have nowhere to go.
-        onChatMessage: (event) =>
-          app.log.debug({ broadcaster: event.broadcaster.user_id }, 'kick chat: no channel'),
+        onChatMessage: (event, receivedAt) => kick.handleChatEvent(event, receivedAt),
       });
     }
 
