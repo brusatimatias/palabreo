@@ -15,7 +15,7 @@ effort: low
 - **Color semantics are fixed:** mustard = success/progress/primary, coral = urgency/locks/errors/low time. Coral never marks a success, mustard never an error. Neutral states use the navy scale; no new brand colors.
 - **Contrast:** WCAG AA (4.5:1) for all text; coral text on navy only at ≥ 18 px or bold.
 - **Hard board-game shadows** on tiles and buttons: `0 4px 0 <element's -600 tone>` (no blur); pressed = `translateY(2px)` + 2 px shadow. Panels use `var(--shadow-panel)`.
-- Fonts: `var(--font-display)` (Fredoka 600–700) for tiles, numbers, titles and the timer (with `font-variant-numeric: tabular-nums` on numbers that change); `var(--font-ui)` (Nunito) for everything else.
+- Fonts: `var(--font-display)` (Fredoka 600–700) for tiles, numbers, titles and the timer (with `font-variant-numeric: tabular-nums` on numbers that change); `var(--font-ui)` (Nunito) for everything else. Both are self-hosted through `@fontsource` (latin subset) in `src/design/fonts.ts`; never link Google Fonts or another font CDN.
 
 ## Components
 

@@ -350,7 +350,8 @@ Reglas:
 - El coral **nunca** se usa para aciertos y el mostaza **nunca** para errores.
 - No se agregan colores de marca nuevos; los estados neutros usan la escala navy.
 
-### 7.3 Tipografía (Google Fonts)
+### 7.3 Tipografía (Google Fonts, servidas desde nuestro dominio)
+- Las fuentes se sirven desde el propio dominio con los paquetes `@fontsource` (los mismos archivos de Google Fonts, solo el subconjunto `latin`, que cubre ñ, tildes, ü, ¡ y ¿): el overlay no depende de un servidor externo dentro de OBS, la CSP queda en el mismo origen y los visitantes no le pasan su IP a Google.
 - **Display, fichas y números**: `Fredoka` (600–700).
 - **UI y texto**: `Nunito` (400, 600, 800).
 - Timer y contadores: `Fredoka` con `font-variant-numeric: tabular-nums`.

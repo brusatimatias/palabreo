@@ -13,7 +13,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 4 | Dictionary: boards | `dictionary-boards` | ✅ |
 | 5 | Game engine | `game-engine` | ✅ |
 | 6 | Realtime and dev adapter | `realtime` | ✅ |
-| 7 | Design system | `design-system` | ⬜ |
+| 7 | Design system | `design-system` | 🟨 |
 | 8 | Overlay | `overlay` | ⬜ |
 | 9 | Dashboard | `dashboard` | ⬜ |
 | 10 | Twitch | `twitch` | ⬜ |
