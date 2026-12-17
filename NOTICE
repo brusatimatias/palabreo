@@ -7,3 +7,13 @@ https://github.com/sbosio/rla-es
 
 RLA-ES is distributed under a triple license, at the user's choice:
 LGPL-3.0-or-later, GPL-3.0-or-later or MPL-1.1.
+
+This product includes word frequency data derived from FrequencyWords
+by Hermit Dave, built from the OpenSubtitles 2018 corpus:
+https://github.com/hermitdave/FrequencyWords
+
+FrequencyWords data is licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International license (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/
+The frequencies are used to select which dictionary words the game uses
+and are stored, adapted, in the `words.frequency` column.

@@ -25,3 +25,26 @@ Abiertos del Español), https://github.com/sbosio/rla-es, one variant per countr
 RLA-ES is distributed under a triple license, at the user's choice: **LGPL-3.0-or-later**,
 **GPL-3.0-or-later** or **MPL-1.1**. Palabreo uses the derived data under those terms; see also the
 `NOTICE` file at the repository root.
+
+Word frequencies come from **FrequencyWords** by Hermit Dave (https://github.com/hermitdave/FrequencyWords),
+built from the OpenSubtitles 2018 corpus. The data is licensed under **CC BY-SA 4.0**
+(https://creativecommons.org/licenses/by-sa/4.0/). Palabreo uses it to drop rare words (the
+frequency threshold) and to pick each word's visible form, and stores the adapted counts in
+`words.frequency`.
+
+## Pipeline
+
+`pnpm dictionary:load-words` runs every step (§6.3):
+
+1. Download the pinned sources (`src/download.ts`).
+2. Expand each country's dictionary with `hunspell-reader` (`src/expand.ts`).
+3. Keep lowercase Spanish words of 3 to 9 letters, which drops proper nouns and acronyms, and
+   merge them by normalized form with a region bitmask (`src/words.ts`).
+4. Apply the frequency threshold, add the regional whitelists and pick each word's `display`,
+   the most frequent visible form (`src/frequency.ts`, `src/whitelists.ts`, `src/select.ts`).
+5. Print a report by profile, country and length (`src/report.ts`).
+6. Replace the `words` table with TRUNCATE + COPY in one transaction, over
+   `DATABASE_URL_UNPOOLED` (`src/load.ts`). Run the server migrations first.
+
+Options: `--min-frequency=N` (default 20) and `--dry-run` (everything but the database load), e.g.
+`pnpm dictionary:load-words --dry-run --min-frequency=50`.

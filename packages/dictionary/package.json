@@ -11,7 +11,8 @@
   "dependencies": {
     "@palabreo/shared": "workspace:*",
     "fflate": "^0.8.4",
-    "hunspell-reader": "^10.7.0"
+    "hunspell-reader": "^10.7.0",
+    "postgres": "^4.3.0"
   },
   "devDependencies": {
     "tsx": "^4.23.16"
