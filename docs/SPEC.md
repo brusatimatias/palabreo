@@ -461,7 +461,7 @@ Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos fina
 ### 7.9 Dashboard
 > **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: el dashboard deja de tener secciones y pasa a ser la página del juego; la sección Overlay y la vista previa en iframe desaparecen.
 
-- Layout: barra lateral `--navy-800` (Partida, Configuración, Overlay, Cuenta) y contenido sobre `--navy-900`. Cada sección tiene su URL (`/dashboard`, `/dashboard/configuracion`, `/dashboard/overlay`, `/dashboard/cuenta`), así sobrevive a una recarga. Sin sesión, `/dashboard` muestra la pantalla de ingreso: los botones de Twitch y Kick (deshabilitados hasta que exista cada integración) y, solo en desarrollo, el login de desarrollo (decidido el 2026-12-17).
+- Layout: barra lateral `--navy-800` (Partida, Configuración, Overlay, Cuenta) y contenido sobre `--navy-900`. Cada sección tiene su URL (`/dashboard`, `/dashboard/configuracion`, `/dashboard/overlay`, `/dashboard/cuenta`), así sobrevive a una recarga. Sin sesión, `/dashboard` muestra la pantalla de ingreso: los botones de Twitch y Kick (cada uno avisa "no disponible" si el servidor no tiene configurada esa app) y, solo en desarrollo, el login de desarrollo (decidido el 2026-12-17).
 - **Partida**: estado de la conexión con el chat (punto mostaza = conectado, coral = error, con texto), botones grandes Iniciar / Pausar / Reanudar / Mezclar / Saltar nivel / Terminar, vista previa en vivo del overlay (iframe escalado) y ranking de la partida.
 - **Configuración**:
   - Duración de la ronda (slider, 60–300 s).
@@ -511,7 +511,7 @@ Reemplaza al overlay de OBS (§7.6) y al dashboard por secciones (§7.9), siguie
 ---
 
 ## 8. Seguridad y robustez
-- Verificación de firma en todos los webhooks de Kick y deduplicación de eventos.
+- Verificación de firma en todos los webhooks de Kick y deduplicación de eventos. La firma se verifica antes que cualquier otra cosa, sobre el body crudo, con la clave pública que Kick publica (se descarga en runtime porque puede rotar); sin clave disponible se responde `503` para que Kick reintente. Los eventos con más de 10 minutos de antigüedad (o más de 1 minuto en el futuro) se descartan, lo que también acota la repetición de un request capturado. Como Kick firma los eventos de todas las apps con la misma clave, una firma válida no alcanza: solo se aceptan mensajes de canales conectados en este servidor (decidido el 2026-12-17).
 - Validación con Zod de todo input externo (webhooks, eventos de Twitch, comandos y configuración del dashboard).
 - Tokens OAuth cifrados en la base, con refresco automático antes de que venzan. Los tokens de Twitch en uso se validan al conectar y cada hora, como exige Twitch. Si el refresco falla, la conexión pasa a `connection.status: authError` y el dashboard avisa que hay que reconectar la cuenta, con un botón que vuelve a iniciar el login de la plataforma (decidido el 2026-12-17).
 - Sesión en una cookie firmada y cifrada (`SESSION_SECRET`) con el id del streamer, sin tabla de sesiones, para no consultar la base en cada request: `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado: el header `Origin` tiene que coincidir con `PUBLIC_BASE_URL` (también al abrir el WebSocket del dashboard).

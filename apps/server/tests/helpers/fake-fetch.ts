@@ -104,3 +104,37 @@ export const VALIDATE_BODY = {
   user_id: '141981764',
   expires_in: 5520838,
 };
+
+// Kick's answers, shaped as documented on docs.kick.com.
+
+export const KICK_TOKEN_URL = 'POST https://id.kick.com/oauth/token';
+export const KICK_INTROSPECT_URL = 'POST https://id.kick.com/oauth/token/introspect';
+export const KICK_USERS_URL = 'GET https://api.kick.com/public/v1/users';
+export const KICK_PUBLIC_KEY_URL = 'GET https://api.kick.com/public/v1/public-key';
+export const KICK_SUBSCRIPTIONS = 'https://api.kick.com/public/v1/events/subscriptions';
+
+export function kickTokenBody(
+  access = 'kick-access-1',
+  refresh = 'kick-refresh-1',
+  { expiresIn = 7200, scope = 'user:read events:subscribe' } = {},
+) {
+  return {
+    access_token: access,
+    refresh_token: refresh,
+    expires_in: expiresIn,
+    scope,
+    token_type: 'Bearer',
+  };
+}
+
+export const KICK_USER_BODY = {
+  data: [
+    {
+      user_id: 123456789,
+      name: 'kickstreamer',
+      email: 'streamer@example.com',
+      profile_picture: 'https://files.kick.com/images/user/123456789/profile_image/avatar.webp',
+    },
+  ],
+  message: 'OK',
+};

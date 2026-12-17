@@ -28,6 +28,19 @@ pnpm dev                # server on :3000 + web on :5173
 Open http://localhost:5173. Vite proxies `/api`, `/auth`, `/ws`, `/webhooks` and `/health` to the
 server.
 
+### Kick locally
+
+Kick delivers chat through webhooks, so it needs a public HTTPS URL even in development:
+
+1. Create a Kick app at https://kick.com/settings/developer with the redirect URL
+   `http://localhost:5173/auth/kick/callback` and put its id and secret in `.env`.
+2. Start a tunnel to the local server, e.g. `ngrok http --url=<your-static-domain> 3000`
+   (or `cloudflared tunnel`).
+3. In the app's settings turn on "Enable Webhooks" with `https://<tunnel>/webhooks/kick`.
+4. Keep `PUBLIC_BASE_URL` at `http://localhost:5173`: only the webhooks go through the tunnel.
+
+Without the tunnel the login works, but no chat message arrives.
+
 ### Local database
 
 - Postgres 16 listens on **`localhost:5433`** (not 5432, so it doesn't clash with a Postgres

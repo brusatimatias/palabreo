@@ -11,6 +11,13 @@ import { CAMINO } from '../engine/fixtures';
 
 export const ORIGIN = 'http://localhost:5173';
 
+/** The Cookie header that carries a response's session cookie. */
+export function cookieOf(response: { cookies: { name: string; value: string }[] }): string {
+  const cookie = response.cookies[0];
+  if (!cookie) throw new Error('No cookie set');
+  return `${cookie.name}=${encodeURIComponent(cookie.value)}`;
+}
+
 /** A fixed, valid TOKEN_ENCRYPTION_KEY for tests (32 bytes in base64). */
 export const TEST_TOKEN_KEY = Buffer.alloc(32, 7).toString('base64');
 
