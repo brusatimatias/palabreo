@@ -97,11 +97,11 @@ export const boards = pgTable(
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     /** Normalized seed word. */
     seed: text().notNull().unique(),
+    /** The seed's letters sorted (`letterSignature`); the engine shuffles them per round. */
     displayLetters: text().notNull(),
     length: smallint().notNull(),
     /** Every sub-anagram with its region bitmask; filtered by profile at play time (§6.4). */
     answers: jsonb().$type<BoardAnswer[]>().notNull(),
-    difficulty: smallint().notNull(),
   },
   (t) => [
     index().on(t.length),

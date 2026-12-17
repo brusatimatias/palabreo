@@ -23,7 +23,6 @@ async function insertBoards(db: Database, seeds: string[]): Promise<(seed: strin
         displayLetters: seed,
         length: seed.length,
         answers: [{ normalized: seed, display: seed, regions: 1 }],
-        difficulty: seed.length,
       })),
     )
     .returning({ id: boards.id, seed: boards.seed });
