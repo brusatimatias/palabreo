@@ -7,6 +7,7 @@
 import {
   type Command,
   dashboardClientMessageSchema,
+  OVERLAY_CLOSE_CODES,
   overlayClientMessageSchema,
 } from '@palabreo/shared';
 import type { WebSocket } from '@fastify/websocket';
@@ -43,6 +44,9 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
   // The channel each authorized upgrade request belongs to, and when it was checked; set
   // before the upgrade.
   const channels = new WeakMap<FastifyRequest, { channelId: string; authorizedAt: number }>();
+  // Overlay upgrades whose token matched no channel: accepted only to be closed with a code the
+  // browser can read (a refused upgrade looks like a server that is down, §7.6).
+  const rejectedOverlays = new WeakSet<FastifyRequest>();
 
   const channelOf = (request: FastifyRequest) => {
     const channel = channels.get(request);
@@ -83,19 +87,24 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
     '/ws/overlay',
     {
       websocket: true,
-      preValidation: async (request: FastifyRequest, reply: FastifyReply) => {
+      preValidation: async (request: FastifyRequest) => {
         const { token } = request.query as { token?: unknown };
         const authorizedAt = Date.now();
-        // Malformed tokens are refused without a database query.
+        // Malformed tokens are rejected without a database query.
         const streamer =
           typeof token === 'string' && OVERLAY_TOKEN_PATTERN.test(token)
             ? await findStreamerByOverlayToken(db, token)
             : null;
-        if (!streamer) return reply.code(401).send({ error: 'INVALID_OVERLAY_TOKEN' });
-        channels.set(request, { channelId: streamer.id, authorizedAt });
+        if (streamer) channels.set(request, { channelId: streamer.id, authorizedAt });
+        else rejectedOverlays.add(request);
       },
     },
     (socket, request) => {
+      if (rejectedOverlays.has(request)) {
+        // The overlay stops reconnecting and tells the streamer to copy the new URL.
+        socket.close(OVERLAY_CLOSE_CODES.invalidToken, 'invalid overlay token');
+        return;
+      }
       start(socket, request, 'overlay');
       onMessages(socket, overlayClientMessageSchema, () => {
         hub.reply(socket, { type: 'pong', serverNow: Date.now() });

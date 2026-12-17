@@ -26,6 +26,14 @@
   font-weight: var(--weight-extrabold);
 }
 
+.success {
+  padding: var(--space-1) var(--space-3);
+  background: var(--mustard-500);
+  color: var(--text-on-light);
+  font-size: var(--text-14);
+  font-weight: var(--weight-extrabold);
+}
+
 .alert {
   padding: var(--space-1) var(--space-3);
   background: var(--coral-500);

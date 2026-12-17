@@ -320,6 +320,22 @@ export const commandRejectedMessageSchema = z.object({
 export type CommandRejectedMessage = z.infer<typeof commandRejectedMessageSchema>;
 
 // ---------------------------------------------------------------------------
+// Overlay close codes (§7.6): the overlay stops reconnecting and asks for the new URL
+// ---------------------------------------------------------------------------
+
+export const OVERLAY_CLOSE_CODES = {
+  /** The streamer regenerated the overlay URL while this overlay was open. */
+  tokenRotated: 4001,
+  /** The URL's token is malformed or belongs to no channel. */
+  invalidToken: 4004,
+} as const;
+
+/** Close codes after which reconnecting with the same URL can never work. */
+export function isOverlayUrlRejected(code: number): boolean {
+  return code === OVERLAY_CLOSE_CODES.tokenRotated || code === OVERLAY_CLOSE_CODES.invalidToken;
+}
+
+// ---------------------------------------------------------------------------
 // Messages per socket
 // ---------------------------------------------------------------------------
 

@@ -1,0 +1,194 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OVERLAY_CLOSE_CODES, PING_INTERVAL_MS } from '@palabreo/shared';
+import {
+  OverlaySocket,
+  overlaySocketUrl,
+  RECONNECT_MAX_MS,
+  reconnectDelay,
+  SILENCE_LIMIT_MS,
+  type SocketStatus,
+} from '../../src/features/overlay/socket';
+import { snapshot } from './messages';
+
+/** A WebSocket stand-in the test drives by hand. */
+class FakeSocket {
+  readyState: WebSocket['readyState'] = WebSocket.CONNECTING;
+  sent: string[] = [];
+  closedWith: number | null = null;
+  onopen: ((event: Event) => void) | null = null;
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onclose: ((event: CloseEvent) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+
+  send(data: string) {
+    this.sent.push(data);
+  }
+  close(code = 1000) {
+    this.closedWith = code;
+  }
+  open() {
+    this.readyState = WebSocket.OPEN;
+    this.onopen?.(new Event('open'));
+  }
+  receive(data: unknown) {
+    this.onmessage?.({
+      data: typeof data === 'string' ? data : JSON.stringify(data),
+    } as MessageEvent);
+  }
+  drop(code: number) {
+    this.readyState = WebSocket.CLOSED;
+    this.onclose?.({ code } as CloseEvent);
+  }
+}
+
+describe('reconnectDelay', () => {
+  it('doubles from 1 s up to 30 s, with ±20 % jitter', () => {
+    const middle = () => 0.5;
+    expect([0, 1, 2, 3, 4, 5, 6].map((attempt) => reconnectDelay(attempt, middle))).toEqual([
+      1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000,
+    ]);
+    expect(reconnectDelay(0, () => 0)).toBe(800);
+    expect(reconnectDelay(0, () => 1)).toBe(1_200);
+    expect(reconnectDelay(10, () => 1)).toBe(RECONNECT_MAX_MS);
+  });
+});
+
+describe('overlaySocketUrl', () => {
+  it('uses the page origin and escapes the token', () => {
+    expect(overlaySocketUrl('a b', { protocol: 'https:', host: 'palabreo.app' })).toBe(
+      'wss://palabreo.app/ws/overlay?token=a%20b',
+    );
+    expect(overlaySocketUrl('tok', { protocol: 'http:', host: 'localhost:5173' })).toBe(
+      'ws://localhost:5173/ws/overlay?token=tok',
+    );
+  });
+});
+
+describe('OverlaySocket', () => {
+  let sockets: FakeSocket[];
+  let statuses: SocketStatus[];
+  let received: string[];
+  let socket: OverlaySocket;
+
+  const current = () => sockets.at(-1)!;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sockets = [];
+    statuses = [];
+    received = [];
+    socket = new OverlaySocket({
+      url: 'ws://test/ws/overlay?token=t',
+      onMessage: (message) => received.push(message.type),
+      onStatus: (status) => statuses.push(status),
+      createSocket: () => {
+        const fake = new FakeSocket();
+        sockets.push(fake);
+        return fake;
+      },
+      now: () => Date.now(),
+      random: () => 0.5,
+    });
+    socket.start();
+  });
+
+  afterEach(() => {
+    socket.stop();
+    vi.useRealTimers();
+  });
+
+  it('is open only once the server sends a valid message', () => {
+    expect(statuses).toEqual(['connecting']);
+    current().open();
+    expect(statuses).toEqual(['connecting']);
+    current().receive(snapshot());
+    expect(statuses).toEqual(['connecting', 'open']);
+    expect(received).toEqual(['state.snapshot']);
+  });
+
+  it('drops anything that is not a valid server message', () => {
+    current().open();
+    current().receive('not json');
+    current().receive({ type: 'nope' });
+    current().receive({ type: 'word.found', slotIndex: -1 });
+    expect(received).toEqual([]);
+    expect(statuses).toEqual(['connecting']);
+  });
+
+  it('reconnects with backoff after a lost connection', () => {
+    current().open();
+    current().receive(snapshot());
+    current().drop(1006);
+    expect(statuses.at(-1)).toBe('offline');
+    expect(sockets).toHaveLength(1);
+
+    vi.advanceTimersByTime(999);
+    expect(sockets).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(sockets).toHaveLength(2);
+
+    // Refused again: the wait doubles.
+    current().drop(1006);
+    vi.advanceTimersByTime(1_999);
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(sockets).toHaveLength(3);
+  });
+
+  it('resets the backoff only after the server answers', () => {
+    current().drop(1006);
+    vi.advanceTimersByTime(1_000);
+    // Accepted and dropped without a message: still backing off.
+    current().open();
+    current().drop(1013);
+    vi.advanceTimersByTime(1_999);
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(sockets).toHaveLength(3);
+
+    current().open();
+    current().receive(snapshot());
+    expect(statuses.at(-1)).toBe('open');
+    current().drop(1006);
+    vi.advanceTimersByTime(1_000);
+    expect(sockets).toHaveLength(4);
+  });
+
+  it.each([OVERLAY_CLOSE_CODES.invalidToken, OVERLAY_CLOSE_CODES.tokenRotated])(
+    'stops for good when the URL is rejected (%i)',
+    (code) => {
+      current().open();
+      current().drop(code);
+      expect(statuses.at(-1)).toBe('rejected');
+      vi.advanceTimersByTime(RECONNECT_MAX_MS * 2);
+      expect(sockets).toHaveLength(1);
+    },
+  );
+
+  it('pings while the server keeps talking', () => {
+    current().open();
+    current().receive(snapshot());
+    vi.advanceTimersByTime(PING_INTERVAL_MS);
+    expect(current().sent).toEqual([JSON.stringify({ type: 'ping' })]);
+  });
+
+  it('replaces a silent connection', () => {
+    current().open();
+    current().receive(snapshot());
+    vi.advanceTimersByTime(SILENCE_LIMIT_MS + PING_INTERVAL_MS);
+    expect(sockets[0]!.closedWith).toBe(4000);
+    expect(statuses.at(-1)).toBe('offline');
+    vi.advanceTimersByTime(1_000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it('never reconnects after stop', () => {
+    const first = current();
+    first.open();
+    socket.stop();
+    expect(first.closedWith).toBe(1000);
+    first.drop(1006);
+    vi.advanceTimersByTime(RECONNECT_MAX_MS * 2);
+    expect(sockets).toHaveLength(1);
+  });
+});

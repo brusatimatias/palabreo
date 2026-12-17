@@ -1,10 +1,23 @@
 // REST API against the test database (§5.6, §8): session, CSRF by Origin, settings, regions,
 // overlay token rotation and the dev chat simulator.
-import { meResponseSchema, regionsResponseSchema, SETTINGS_LOCKED_ERROR } from '@palabreo/shared';
+import {
+  meResponseSchema,
+  OVERLAY_CLOSE_CODES,
+  regionsResponseSchema,
+  SETTINGS_LOCKED_ERROR,
+} from '@palabreo/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { describeWithDb } from '../helpers/db';
-import { ORIGIN, buildTestApp, devLogin, insertPlayableBoards, listen, send } from '../helpers/app';
+import {
+  ORIGIN,
+  buildTestApp,
+  closeCodeOf,
+  devLogin,
+  insertPlayableBoards,
+  listen,
+  send,
+} from '../helpers/app';
 
 describeWithDb('REST API', (db) => {
   let app: FastifyInstance;
@@ -158,8 +171,10 @@ describeWithDb('REST API', (db) => {
     });
     expect(response.statusCode).toBe(200);
     expect(response.json<{ overlayUrl: string }>().overlayUrl).not.toBe(before.overlayUrl);
-    expect(await closed).toBe(4001);
-    await expect(app.injectWS(`/ws/overlay?token=${oldToken}`)).rejects.toThrow(/401/);
+    expect(await closed).toBe(OVERLAY_CLOSE_CODES.tokenRotated);
+    expect(await closeCodeOf(app, `/ws/overlay?token=${oldToken}`)).toBe(
+      OVERLAY_CLOSE_CODES.invalidToken,
+    );
   });
 
   it('accepts simulated chat only for a connected dev channel, with a valid body', async () => {

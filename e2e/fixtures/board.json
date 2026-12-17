@@ -1,0 +1,21 @@
+{
+  "comment": "Playable 6-letter boards for the E2E round: both seeds share CAMINO's 15 answers, in slot order (length, then alphabetical). Valid in every region.",
+  "seeds": ["camino", "camion"],
+  "answers": [
+    { "normalized": "ano", "display": "ano" },
+    { "normalized": "can", "display": "can" },
+    { "normalized": "con", "display": "con" },
+    { "normalized": "mia", "display": "mía" },
+    { "normalized": "mio", "display": "mío" },
+    { "normalized": "cian", "display": "cián" },
+    { "normalized": "cima", "display": "cima" },
+    { "normalized": "coma", "display": "coma" },
+    { "normalized": "mano", "display": "mano" },
+    { "normalized": "mico", "display": "mico" },
+    { "normalized": "mina", "display": "mina" },
+    { "normalized": "mona", "display": "mona" },
+    { "normalized": "manco", "display": "manco" },
+    { "normalized": "camino", "display": "camino" },
+    { "normalized": "camion", "display": "camión" }
+  ]
+}

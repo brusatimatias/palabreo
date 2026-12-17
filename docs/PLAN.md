@@ -14,7 +14,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 5 | Game engine | `game-engine` | ✅ |
 | 6 | Realtime and dev adapter | `realtime` | ✅ |
 | 7 | Design system | `design-system` | ✅ |
-| 8 | Overlay | `overlay` | ⬜ |
+| 8 | Overlay | `overlay` | ✅ |
 | 9 | Dashboard | `dashboard` | ⬜ |
 | 10 | Twitch | `twitch` | ⬜ |
 | 11 | Kick | `kick` | ⬜ |

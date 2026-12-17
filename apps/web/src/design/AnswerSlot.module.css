@@ -40,9 +40,62 @@
 }
 
 .player {
+  min-inline-size: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--mustard-400);
   font-size: var(--text-20);
   font-weight: var(--weight-extrabold);
   white-space: nowrap;
+}
+
+/* Found just now (§7.7): each tile flips in on Y, 40 ms apart, while the slot flashes mustard. */
+.flip {
+  animation: flip-in 350ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+.flash {
+  border-radius: var(--radius-sm);
+  animation: flash 350ms ease-out;
+}
+
+@keyframes flip-in {
+  from {
+    transform: perspective(200px) rotateY(90deg);
+  }
+
+  to {
+    transform: perspective(200px) rotateY(0);
+  }
+}
+
+@keyframes flash {
+  from {
+    background: color-mix(in srgb, var(--mustard-500) 45%, transparent);
+  }
+
+  to {
+    background: transparent;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip {
+    animation: fade-in 150ms ease-out both;
+  }
+
+  .flash {
+    animation: none;
+  }
 }

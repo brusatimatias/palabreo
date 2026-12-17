@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const SERVER = 'http://localhost:3000';
+// The E2E run points the proxy at its own server (e2e/playwright.config.ts).
+const SERVER = process.env.PALABREO_SERVER_URL ?? 'http://localhost:3000';
 
 // App build (dashboard + overlay), served by Fastify in production.
 // In development Vite proxies the server routes, so everything is same-origin.

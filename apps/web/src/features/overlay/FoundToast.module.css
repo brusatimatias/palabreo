@@ -1,0 +1,92 @@
+/* Found toast (docs/SPEC.md §7.5): mustard with navy text and a hard mustard-600 shadow. */
+.toast {
+  position: absolute;
+
+  /* Enters from below with a bounce (§7.7). */
+  animation: toast-in 250ms var(--ease-bounce) both;
+  transition: opacity 200ms ease-out;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-8);
+  border: 3px solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--mustard-500);
+  box-shadow: var(--shadow-hard-mustard);
+  color: var(--text-on-light);
+  text-align: center;
+}
+
+/* Centered in the free space under the full panel. */
+.full {
+  inset-block-end: var(--space-16);
+  inset-inline: 0;
+  inline-size: fit-content;
+  max-inline-size: 1400px;
+  margin-inline: auto;
+}
+
+/* At the bottom of the 640 px column. */
+.compact {
+  inset-block-end: var(--space-16);
+  inset-inline-end: calc(var(--space-8) + var(--space-4));
+  inline-size: calc(640px - var(--space-8));
+}
+
+.fullWord {
+  /* Cream, not coral: coral never marks a success (§7.1, §7.5). */
+  border-color: var(--cream-100);
+}
+
+.badge {
+  font-family: var(--font-display);
+  font-size: var(--text-24);
+  font-weight: var(--weight-bold);
+}
+
+.text {
+  font-size: var(--text-32);
+  font-weight: var(--weight-extrabold);
+}
+
+.compact .text {
+  font-size: var(--text-24);
+}
+
+.word {
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+}
+
+.leaving {
+  opacity: 0;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-12));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: fade-in 150ms ease-out both;
+    transition-duration: 150ms;
+  }
+}
