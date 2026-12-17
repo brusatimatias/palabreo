@@ -10,8 +10,36 @@ export const copy = {
     wakingServer: 'Estamos despertando el servidor, puede tardar hasta un minuto 😴',
   },
   dashboard: {
-    title: 'Tu partida',
     connecting: 'Conectando…',
+    offline: 'Se cortó la conexión con el juego, reconectando…',
+    nav: {
+      label: 'Secciones',
+      game: 'Partida',
+      settings: 'Configuración',
+      overlay: 'Overlay',
+      account: 'Cuenta',
+    },
+    login: {
+      title: 'Entrá a tu dashboard',
+      subtitle: 'Conectá tu cuenta y jugá con tu chat.',
+      twitch: 'Entrar con Twitch',
+      kick: 'Entrar con Kick',
+      soon: 'Muy pronto',
+      dev: 'Entrar como streamer de prueba',
+      devHint: 'Solo en desarrollo',
+      failed: 'No pudimos iniciar sesión. Probá de nuevo.',
+    },
+    unavailable: {
+      text: 'No pudimos conectar con el servidor. Puede estar despertándose 😴',
+      retry: 'Reintentar',
+    },
+    account: {
+      title: 'Cuenta',
+      platform: { twitch: 'Twitch', kick: 'Kick', dev: 'Desarrollo' },
+      connectedWith: (platform: string) => `Conectado con ${platform}`,
+      logOut: 'Cerrar sesión',
+      logOutFailed: 'No pudimos cerrar la sesión. Probá de nuevo.',
+    },
   },
   overlay: {
     waiting: 'Esperando que arranque la partida…',

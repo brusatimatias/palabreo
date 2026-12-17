@@ -1,8 +1,9 @@
-// Overlay WebSocket (§5.3): connects, validates every message with Zod, pings, and reconnects
-// with exponential backoff (1 s → 30 s, with jitter so many overlays don't return at once).
-// A rejected URL (invalid or regenerated token, §7.6) stops it for good.
+// Game WebSocket client for the overlay and the dashboard (§5.3): connects, validates every
+// message with Zod, pings, and reconnects with exponential backoff (1 s → 30 s, with jitter so
+// many clients don't return at once). A close code the caller marks as final (the overlay's
+// invalid or regenerated token, §7.6) stops it for good.
 import {
-  isOverlayUrlRejected,
+  type DashboardClientMessage,
   PING_INTERVAL_MS,
   serverMessageSchema,
   type ServerMessage,
@@ -25,10 +26,21 @@ export function reconnectDelay(attempt: number, random: () => number = Math.rand
   return Math.round(Math.min(RECONNECT_MAX_MS, base * (0.8 + 0.4 * random())));
 }
 
-/** The overlay socket URL on the page's own origin. */
-export function overlaySocketUrl(token: string, location: Pick<Location, 'protocol' | 'host'>) {
+type PageLocation = Pick<Location, 'protocol' | 'host'>;
+
+function socketUrl(path: string, location: PageLocation): string {
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-  return `${scheme}://${location.host}/ws/overlay?token=${encodeURIComponent(token)}`;
+  return `${scheme}://${location.host}${path}`;
+}
+
+/** The overlay socket URL on the page's own origin. */
+export function overlaySocketUrl(token: string, location: PageLocation): string {
+  return socketUrl(`/ws/overlay?token=${encodeURIComponent(token)}`, location);
+}
+
+/** The dashboard socket URL on the page's own origin (authorized by the session cookie). */
+export function dashboardSocketUrl(location: PageLocation): string {
+  return socketUrl('/ws/dashboard', location);
 }
 
 type SocketLike = Pick<WebSocket, 'send' | 'close' | 'readyState'> & {
@@ -38,16 +50,18 @@ type SocketLike = Pick<WebSocket, 'send' | 'close' | 'readyState'> & {
   onerror: ((event: Event) => void) | null;
 };
 
-export type OverlaySocketOptions = {
+export type GameSocketOptions = {
   url: string;
   onMessage: (message: ServerMessage, receivedAt: number) => void;
   onStatus: (status: SocketStatus) => void;
+  /** Close codes after which reconnecting can never work: the socket stops as `rejected`. */
+  isFinalClose?: (code: number) => boolean;
   createSocket?: (url: string) => SocketLike;
   now?: () => number;
   random?: () => number;
 };
 
-export class OverlaySocket {
+export class GameSocket {
   private socket: SocketLike | null = null;
   private attempt = 0;
   private stopped = false;
@@ -60,7 +74,7 @@ export class OverlaySocket {
   private readonly now: () => number;
   private readonly random: () => number;
 
-  constructor(private readonly options: OverlaySocketOptions) {
+  constructor(private readonly options: GameSocketOptions) {
     this.createSocket = options.createSocket ?? ((url) => new WebSocket(url));
     this.now = options.now ?? Date.now;
     this.random = options.random ?? Math.random;
@@ -75,7 +89,14 @@ export class OverlaySocket {
   stop(): void {
     this.stopped = true;
     this.clearTimers();
-    this.detach()?.close(1000, 'overlay closed');
+    this.detach()?.close(1000, 'client closed');
+  }
+
+  /** Sends a dashboard command; false when the socket isn't open (the command is dropped). */
+  send(message: DashboardClientMessage): boolean {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false;
+    this.socket.send(JSON.stringify(message));
+    return true;
   }
 
   private connect(): void {
@@ -115,7 +136,7 @@ export class OverlaySocket {
       this.detach();
       this.clearTimers();
       if (this.stopped) return;
-      if (isOverlayUrlRejected(event.code)) {
+      if (this.options.isFinalClose?.(event.code)) {
         this.stopped = true;
         this.options.onStatus('rejected');
         return;

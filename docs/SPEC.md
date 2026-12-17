@@ -451,7 +451,7 @@ Con `prefers-reduced-motion`, todas las animaciones se reemplazan por fades de 1
 Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos finales y fin de nivel. Volumen bajo por defecto; se silencian con `sound_enabled = false`. Solo efectos libres de derechos, con su licencia documentada.
 
 ### 7.9 Dashboard
-- Layout: barra lateral `--navy-800` (Partida, Configuración, Overlay, Cuenta) y contenido sobre `--navy-900`.
+- Layout: barra lateral `--navy-800` (Partida, Configuración, Overlay, Cuenta) y contenido sobre `--navy-900`. Cada sección tiene su URL (`/dashboard`, `/dashboard/configuracion`, `/dashboard/overlay`, `/dashboard/cuenta`), así sobrevive a una recarga. Sin sesión, `/dashboard` muestra la pantalla de ingreso: los botones de Twitch y Kick (deshabilitados hasta que exista cada integración) y, solo en desarrollo, el login de desarrollo (decidido el 2026-12-17).
 - **Partida**: estado de la conexión con el chat (punto mostaza = conectado, coral = error, con texto), botones grandes Iniciar / Pausar / Reanudar / Mezclar / Saltar nivel / Terminar, vista previa en vivo del overlay (iframe escalado) y ranking de la partida.
 - **Configuración**:
   - Duración de la ronda (slider, 60–300 s).
@@ -461,6 +461,7 @@ Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos fina
   - Layout del overlay (`full` / `compact`) y sonido (on/off).
   - Los cambios se guardan solos, con una confirmación visual ("Guardado ✓"). La región y la duración no se pueden cambiar con una ronda en curso: el control queda deshabilitado con el texto "Se aplica en la próxima partida".
 - **Overlay**: URL oculta por defecto (botón "Mostrar") con botón de copiar, instrucciones paso a paso para OBS (Browser Source, 1920×1080) y botón "Regenerar URL" con confirmación.
+- **Cuenta**: avatar, nombre y plataforma del streamer, y botón "Cerrar sesión" (decidido el 2026-12-17). El aviso de reconectar la cuenta (§8) llega con las integraciones.
 - **Simulador de chat** (solo en desarrollo): input para mandar mensajes como un usuario ficticio, con un selector de nombre.
 
 ### 7.10 Landing

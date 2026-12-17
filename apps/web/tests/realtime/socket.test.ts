@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OVERLAY_CLOSE_CODES, PING_INTERVAL_MS } from '@palabreo/shared';
+import { isOverlayUrlRejected, OVERLAY_CLOSE_CODES, PING_INTERVAL_MS } from '@palabreo/shared';
 import {
-  OverlaySocket,
+  GameSocket,
   overlaySocketUrl,
   RECONNECT_MAX_MS,
   reconnectDelay,
   SILENCE_LIMIT_MS,
   type SocketStatus,
-} from '../../src/features/overlay/socket';
-import { snapshot } from './messages';
+} from '../../src/realtime/socket';
+import { snapshot } from '../overlay/messages';
 
 /** A WebSocket stand-in the test drives by hand. */
 class FakeSocket {
@@ -64,11 +64,11 @@ describe('overlaySocketUrl', () => {
   });
 });
 
-describe('OverlaySocket', () => {
+describe('GameSocket', () => {
   let sockets: FakeSocket[];
   let statuses: SocketStatus[];
   let received: string[];
-  let socket: OverlaySocket;
+  let socket: GameSocket;
 
   const current = () => sockets.at(-1)!;
 
@@ -77,8 +77,9 @@ describe('OverlaySocket', () => {
     sockets = [];
     statuses = [];
     received = [];
-    socket = new OverlaySocket({
+    socket = new GameSocket({
       url: 'ws://test/ws/overlay?token=t',
+      isFinalClose: isOverlayUrlRejected,
       onMessage: (message) => received.push(message.type),
       onStatus: (status) => statuses.push(status),
       createSocket: () => {
