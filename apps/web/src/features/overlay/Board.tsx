@@ -20,10 +20,12 @@ export type BoardProps = {
   paused: boolean;
   /** The round is over (level end or game over): the timer stays at 0:00. */
   ended: boolean;
+  /** Changes per round shown, so the letters remount and enter again. */
+  roundKey: number;
 };
 
 /** The game panel: HUD, letters, answer slots and locks (§7.6). */
-export function Board({ round, layout, now, clockOffset, paused, ended }: BoardProps) {
+export function Board({ round, layout, now, clockOffset, paused, ended, roundKey }: BoardProps) {
   const timeLeftMs = ended
     ? 0
     : round.endsAt !== null
@@ -41,9 +43,10 @@ export function Board({ round, layout, now, clockOffset, paused, ended }: BoardP
         found={found}
         total={round.slots.length}
         goal={round.goal}
+        goalReached={round.goalReached}
       />
-      <Letters letters={round.letters} layout={layout} />
-      <Slots slots={round.slots} layout={layout} />
+      <Letters key={roundKey} tiles={round.tiles} layout={layout} />
+      <Slots slots={round.slots} layout={layout} liveFound={round.liveFound} />
       <LocksBar locks={round.locks} now={now} clockOffset={clockOffset} />
       {paused && (
         <div className={styles.veil} role="status">

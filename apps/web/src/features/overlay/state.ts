@@ -29,10 +29,15 @@ export type OverlayLock = {
   durationMs: number;
 };
 
+/** A seed letter with an id that survives shuffles, so its tile can slide to its new place. */
+export type LetterTile = { id: number; letter: string };
+
 export type OverlayRound = {
   level: number;
   region: RegionProfileId;
-  letters: string[];
+  tiles: LetterTile[];
+  /** Slots found by a live `word.found` (not from a snapshot): only these play the flip. */
+  liveFound: number[];
   slots: SlotState[];
   goal: number;
   goalReached: boolean;
@@ -65,6 +70,8 @@ export type Toast = FoundWord & { id: number };
 export type OverlayState = {
   /** False until the first snapshot: the overlay shows its waiting state meanwhile. */
   synced: boolean;
+  /** Changes with every new round shown (round start or snapshot): tiles enter again. */
+  roundKey: number;
   /** serverNow − local now, from the latest server timestamp. */
   clockOffset: number;
   phase: GamePhase;
@@ -84,6 +91,7 @@ export type OverlayAction =
 
 export const initialOverlayState: OverlayState = {
   synced: false,
+  roundKey: 0,
   clockOffset: 0,
   phase: 'idle',
   chat: 'disconnected',
@@ -117,7 +125,15 @@ function applyMessage(
   switch (message.type) {
     case 'state.snapshot': {
       const round: OverlayRound | null = message.round && {
-        ...message.round,
+        level: message.round.level,
+        region: message.round.region,
+        tiles: newTiles(message.round.letters),
+        liveFound: [],
+        slots: message.round.slots,
+        goal: message.round.goal,
+        goalReached: message.round.goalReached,
+        endsAt: message.round.endsAt,
+        remainingMs: message.round.remainingMs,
         locks: message.round.locks.map((lock) => ({
           ...lock,
           durationMs: lockLeft(lock, message.serverNow),
@@ -126,6 +142,7 @@ function applyMessage(
       return {
         ...state,
         synced: true,
+        roundKey: state.roundKey + 1,
         phase: message.phase,
         chat: message.connection,
         layout: message.overlay.layout,
@@ -142,10 +159,12 @@ function applyMessage(
       return {
         ...state,
         phase: 'playing',
+        roundKey: state.roundKey + 1,
         round: {
           level: message.level,
           region: message.region,
-          letters: message.letters,
+          tiles: newTiles(message.letters),
+          liveFound: [],
           slots: message.slots.map((slot) => ({ ...slot, found: null, revealed: null })),
           goal: message.goal,
           goalReached: false,
@@ -159,7 +178,10 @@ function applyMessage(
 
     case 'letters.shuffled':
       return state.round
-        ? { ...state, round: { ...state.round, letters: message.letters } }
+        ? {
+            ...state,
+            round: { ...state.round, tiles: shuffledTiles(state.round.tiles, message.letters) },
+          }
         : state;
 
     case 'word.found': {
@@ -176,7 +198,7 @@ function applyMessage(
       const toasts = [...state.toasts, { ...found, id: state.nextToastId }].slice(-TOAST_QUEUE_MAX);
       return {
         ...state,
-        round: { ...state.round, slots },
+        round: { ...state.round, slots, liveFound: [...state.round.liveFound, message.slotIndex] },
         toasts,
         nextToastId: state.nextToastId + 1,
       };
@@ -302,4 +324,26 @@ function withoutMissed(levelEnd: OverlayLevelEnd & { missed?: unknown }): Overla
     levelTop: levelEnd.levelTop,
     nextRoundAt: levelEnd.nextRoundAt,
   };
+}
+
+function newTiles(letters: readonly string[]): LetterTile[] {
+  return letters.map((letter, id) => ({ id, letter }));
+}
+
+/**
+ * The tiles in the shuffled order, each letter keeping the id of a tile with that letter (the
+ * seed can repeat letters, so the first unused match is taken).
+ */
+export function shuffledTiles(
+  tiles: readonly LetterTile[],
+  letters: readonly string[],
+): LetterTile[] {
+  const unused = [...tiles];
+  let nextId = Math.max(-1, ...tiles.map((tile) => tile.id)) + 1;
+  return letters.map((letter) => {
+    const index = unused.findIndex((tile) => tile.letter === letter);
+    if (index === -1) return { id: nextId++, letter };
+    const [tile] = unused.splice(index, 1);
+    return tile!;
+  });
 }

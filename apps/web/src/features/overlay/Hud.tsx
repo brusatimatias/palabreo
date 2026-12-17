@@ -14,10 +14,20 @@ export type HudProps = {
   found: number;
   total: number;
   goal: number;
+  goalReached: boolean;
 };
 
 /** Top bar (§7.5): level, region, timer and progress towards the goal. */
-export function Hud({ layout, level, region, timeLeftMs, found, total, goal }: HudProps) {
+export function Hud({
+  layout,
+  level,
+  region,
+  timeLeftMs,
+  found,
+  total,
+  goal,
+  goalReached,
+}: HudProps) {
   const low = timeLeftMs > 0 && timeLeftMs < LOW_TIME_MS;
   const share = (value: number) => (total > 0 ? Math.min(100, (value / total) * 100) : 0);
 
@@ -38,9 +48,14 @@ export function Hud({ layout, level, region, timeLeftMs, found, total, goal }: H
       </div>
 
       <div className={styles.progress}>
+        {goalReached && (
+          <Badge variant="success" className={styles.goalBadge}>
+            {copy.hud.goalReached}
+          </Badge>
+        )}
         <span className={styles.count}>{copy.hud.progress(found, total)}</span>
         <div
-          className={styles.bar}
+          className={cx(styles.bar, goalReached && styles.reached)}
           role="progressbar"
           aria-label={copy.hud.progressLabel(goal)}
           aria-valuemin={0}

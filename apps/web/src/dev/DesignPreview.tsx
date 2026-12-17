@@ -154,7 +154,8 @@ export function DesignPreview() {
         <Row>
           <Badge variant="level">Nivel 3</Badge>
           <Badge variant="region">Rioplatense</Badge>
-          <Badge variant="alert">¡Meta!</Badge>
+          <Badge variant="success">¡Meta!</Badge>
+          <Badge variant="alert">Sin conexión</Badge>
         </Row>
       </Section>
 

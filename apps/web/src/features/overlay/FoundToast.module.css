@@ -1,6 +1,10 @@
 /* Found toast (docs/SPEC.md §7.5): mustard with navy text and a hard mustard-600 shadow. */
 .toast {
   position: absolute;
+
+  /* Enters from below with a bounce (§7.7). */
+  animation: toast-in 250ms var(--ease-bounce) both;
+  transition: opacity 200ms ease-out;
   display: grid;
   justify-items: center;
   gap: var(--space-1);
@@ -16,9 +20,10 @@
 /* Centered in the free space under the full panel. */
 .full {
   inset-block-end: var(--space-16);
-  inset-inline-start: 50%;
+  inset-inline: 0;
+  inline-size: fit-content;
   max-inline-size: 1400px;
-  transform: translateX(-50%);
+  margin-inline: auto;
 }
 
 /* At the bottom of the 640 px column. */
@@ -54,4 +59,33 @@
 
 .leaving {
   opacity: 0;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-12));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: fade-in 150ms ease-out both;
+    transition-duration: 150ms;
+  }
 }

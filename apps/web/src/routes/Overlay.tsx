@@ -55,6 +55,7 @@ export function Overlay() {
                 clockOffset={state.clockOffset}
                 paused={state.phase === 'paused'}
                 ended={ended}
+                roundKey={state.roundKey}
               />
             )}
             {ended && (

@@ -5,6 +5,9 @@
 }
 
 .star {
+  /* After the panel lands (400 ms), each star pops 200 ms after the previous one (§7.7). */
+  animation: star-pop 200ms var(--ease-bounce) both;
+  animation-delay: calc(400ms + var(--i, 0) * 200ms);
   inline-size: var(--star-size, var(--space-16));
   block-size: var(--star-size, var(--space-16));
   fill: none;
@@ -16,4 +19,32 @@
 .filled {
   fill: var(--mustard-500);
   stroke: var(--mustard-500);
+}
+
+@keyframes star-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star {
+    animation: fade-in 150ms ease-out both;
+  }
 }

@@ -6,10 +6,15 @@ import { cx } from '../../design/cx';
 import { slotColumns, slotRows } from './layout';
 import styles from './Slots.module.css';
 
-export type SlotsProps = { slots: SlotState[]; layout: OverlayLayout };
+export type SlotsProps = {
+  slots: SlotState[];
+  layout: OverlayLayout;
+  /** Slots found live in this round: only they animate. */
+  liveFound: readonly number[];
+};
 
 /** Every answer of the board, sorted by length, in 2–4 columns that never scroll (§7.6). */
-export function Slots({ slots, layout }: SlotsProps) {
+export function Slots({ slots, layout, liveFound }: SlotsProps) {
   const sorted = [...slots].sort((a, b) => a.index - b.index);
   const columns = slotColumns(sorted.length, layout);
   const rows = slotRows(sorted.length, columns);
@@ -30,6 +35,7 @@ export function Slots({ slots, layout }: SlotsProps) {
               status="found"
               word={slot.found.word}
               player={slot.found.player.username}
+              animate={liveFound.includes(slot.index)}
             />
           ) : slot.revealed ? (
             <AnswerSlot length={slot.length} status="revealed" word={slot.revealed} />

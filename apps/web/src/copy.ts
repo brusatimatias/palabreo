@@ -23,6 +23,7 @@ export const copy = {
     timeLeft: 'Tiempo restante',
     progress: (found: number, total: number) => `${found} / ${total}`,
     progressLabel: (goal: number) => `Palabras encontradas (meta: ${goal})`,
+    goalReached: '¡Meta!',
   },
   board: {
     letters: 'Letras de la ronda',

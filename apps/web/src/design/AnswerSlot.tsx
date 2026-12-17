@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { copy } from '../copy';
 import { cx } from './cx';
 import { tileLetters, truncateName } from './letters';
@@ -7,7 +8,13 @@ import styles from './AnswerSlot.module.css';
 export type AnswerSlotProps = { length: number; className?: string } & (
   | { status: 'empty' }
   /** `word` is the visible form, with accents; `player` the finder's display name. */
-  | { status: 'found'; word: string; player: string }
+  | {
+      status: 'found';
+      word: string;
+      player: string;
+      /** Found just now: the tiles flip in and the slot flashes mustard (§7.7). */
+      animate?: boolean;
+    }
   /** An answer nobody found, shown when the round ends. */
   | { status: 'revealed'; word: string }
 );
@@ -58,12 +65,20 @@ export function AnswerSlot(props: AnswerSlotProps) {
     <div
       role="group"
       aria-label={copy.slots.found(props.word, props.player)}
-      className={cx(styles.slot, className)}
+      className={cx(styles.slot, props.animate && styles.flash, className)}
       data-status="found"
+      data-animate={props.animate ?? false}
     >
       <span className={styles.boxes} aria-hidden="true">
         {letters.map((letter, index) => (
-          <Tile key={index} letter={letter} size="s" showPoints={false} />
+          <Tile
+            key={index}
+            letter={letter}
+            size="s"
+            showPoints={false}
+            className={props.animate ? styles.flip : undefined}
+            style={props.animate ? ({ '--i': index } as CSSProperties) : undefined}
+          />
         ))}
       </span>
       <span className={styles.player} aria-hidden="true">

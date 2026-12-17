@@ -2,10 +2,13 @@ import type { ReactNode } from 'react';
 import { cx } from './cx';
 import styles from './Badge.module.css';
 
-export type BadgeVariant = 'level' | 'region' | 'alert';
+export type BadgeVariant = 'level' | 'region' | 'success' | 'alert';
 
 export type BadgeProps = {
-  /** `level` mustard with navy text, `region` small navy-400 outline, `alert` coral (§7.5). */
+  /**
+   * `level` mustard with navy text, `region` small navy-400 outline, `success` small mustard
+   * ("¡Meta!"), `alert` coral (§7.5).
+   */
   variant: BadgeVariant;
   children: ReactNode;
   className?: string;
