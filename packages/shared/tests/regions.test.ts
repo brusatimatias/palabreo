@@ -68,9 +68,9 @@ describe('matchesProfile', () => {
   });
 
   it('a voseo form is valid in Rioplatense and not in Spain (§11.5)', () => {
-    const tenes = rioplatenseOnly;
-    expect(matchesProfile(tenes, 'rioplatense')).toBe(true);
-    expect(matchesProfile(tenes, 'espana')).toBe(false);
+    const queres = rioplatenseOnly;
+    expect(matchesProfile(queres, 'rioplatense')).toBe(true);
+    expect(matchesProfile(queres, 'espana')).toBe(false);
   });
 });
 

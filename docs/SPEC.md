@@ -496,7 +496,7 @@ Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡B
 2. Al apretar Iniciar en el dashboard arranca una ronda; los mensajes reales del chat de su canal se validan y los aciertos aparecen en el overlay en menos de 1 s.
 3. Las palabras con y sin tilde se aceptan igual, y la ñ se distingue de la n.
 4. Candados, meta, estrellas, progresión de niveles y fin de partida funcionan según §2, con todos los valores configurables desde el dashboard.
-5. Cambiar la región del diccionario modifica las respuestas válidas desde la siguiente partida (p. ej. una forma con voseo como "tenés" es válida en Rioplatense y no en España).
+5. Cambiar la región del diccionario modifica las respuestas válidas desde la siguiente partida (p. ej. una forma con voseo como "querés" es válida en Rioplatense y no en España). El ejemplo no puede ser una forma cuya versión sin tildes sea otra palabra válida en España: "tenés" se normaliza a "tenes", plural de "ten", y por eso es válida en todas las regiones.
 6. No hay ningún filtro de palabras por contenido: toda palabra presente en el diccionario de la región es válida.
 7. El overlay respeta la paleta, la tipografía, los componentes y las animaciones de §7, se ve bien en 1920×1080 y en 1280×720, y se lee bien con la compresión del stream.
 8. Los créditos y las licencias de RLA-ES y FrequencyWords figuran en el repo y en la landing.
