@@ -7,6 +7,7 @@
 import {
   type ChatMessage,
   type Command,
+  type CommandRejectionReason,
   type RegionProfileId,
   type RankingEntry,
   SEED_LENGTH,
@@ -21,6 +22,7 @@ import { applyGuess } from './guess';
 import { endGameWithoutBoards, startRound } from './round';
 import {
   createGameState,
+  isGameRunning,
   type EngineEvent,
   type GameSettings,
   type GameState,
@@ -29,6 +31,17 @@ import {
   type Transition,
 } from './state';
 import { isNextRoundDue, nextDeadline, tick } from './tick';
+
+/** A command refused by the rules, with the reason the dashboard is told (§5.5). */
+export class CommandRejectedError extends Error {
+  constructor(
+    readonly reason: Exclude<CommandRejectionReason, 'internal'>,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'CommandRejectedError';
+  }
+}
 
 /** A stored board as the database returns it; `answers` is parsed before use. */
 export type StoredBoard = { id: number; seed: string; answers: unknown };
@@ -98,11 +111,6 @@ const defaultSetTimer = (callback: () => void, delayMs: number): Timer => {
 function gameSettings(settings: Settings): GameSettings {
   const { roundSeconds, goalPercent, lockSeconds, dictionaryRegion } = settings;
   return { roundSeconds, goalPercent, lockSeconds, dictionaryRegion };
-}
-
-/** A round in progress (playing or paused) or the level-end screen before the next one. */
-function isRunning(state: GameState): boolean {
-  return state.phase === 'playing' || state.phase === 'paused' || state.phase === 'levelEnd';
 }
 
 function statsOf(state: GameState): GameStats {
@@ -197,12 +205,14 @@ export class GameEngine {
 
   private async startGame(channelId: string, from: 'new' | 'saved'): Promise<void> {
     const previous = this.games.get(channelId);
-    if (from === 'saved' && previous && isRunning(previous.state)) {
-      throw new Error("A game is running: it can't be continued from a saved level");
+    if (from === 'saved' && previous && isGameRunning(previous.state)) {
+      throw new CommandRejectedError('gameRunning', "A game is running: it can't be continued");
     }
     // A saved game is looked up before createGameSession, which would close it.
     const resumable = from === 'saved' ? await this.store.findResumableGame(channelId) : null;
-    if (from === 'saved' && !resumable) throw new Error('There is no saved game to continue');
+    if (from === 'saved' && !resumable) {
+      throw new CommandRejectedError('noSavedGame', 'There is no saved game to continue');
+    }
 
     // Detach the previous game before any other await: chat stops reaching it, its timer
     // stops, and its session is closed exactly once. If a write below fails, the channel is
@@ -286,7 +296,7 @@ export class GameEngine {
     const current = game.state;
     if (
       this.games.get(channelId) !== game ||
-      !isRunning(current) ||
+      !isGameRunning(current) ||
       current.phase === 'levelEnd' ||
       current.round?.level !== round.level
     ) {

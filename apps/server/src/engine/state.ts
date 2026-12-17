@@ -102,3 +102,11 @@ export function createGameState(
 ): GameState {
   return { phase: 'idle', settings, level, round: null, levelEnd: null, gameOver: null, ranking };
 }
+
+/**
+ * A game under way: a round in progress (playing or paused) or the level-end screen before the
+ * next one. Region and round length can't change then (§7.9).
+ */
+export function isGameRunning(state: GameState): boolean {
+  return state.phase === 'playing' || state.phase === 'paused' || state.phase === 'levelEnd';
+}

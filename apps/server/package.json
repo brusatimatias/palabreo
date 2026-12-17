@@ -11,7 +11,9 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@fastify/secure-session": "^8.4.2",
     "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.8",
     "@palabreo/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
@@ -21,6 +23,7 @@
   },
   "devDependencies": {
     "@palabreo/dictionary": "workspace:*",
+    "@types/ws": "^8.18.2",
     "drizzle-kit": "^0.31.11",
     "esbuild": "^0.28.2",
     "pino-pretty": "^13.2.0",

@@ -1,20 +1,73 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
+import fastifyWebsocket from '@fastify/websocket';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { ChatService } from './adapters/chat-service';
+import { DevChatAdapter } from './adapters/dev/dev-adapter';
+import { registerOriginCheck } from './auth/origin';
+import { registerSession } from './auth/session';
 import type { Env } from './config/env';
+import { createDb, type Database } from './db/client';
+import { createEngineStore } from './db/engine-store';
+import { findResumableGame } from './db/repositories/game-sessions';
+import { getSettings } from './db/repositories/settings';
+import { GameEngine, isGameRunning } from './engine';
+import { ChannelEvents } from './realtime/channel-events';
+import { RealtimeHub } from './realtime/hub';
+import { authRoutes } from './routes/auth';
+import { devChatRoutes } from './routes/dev-chat';
 import { healthRoutes } from './routes/health';
+import { meRoutes } from './routes/me';
+import { overlayTokenRoutes } from './routes/overlay-token';
+import { regionsRoutes } from './routes/regions';
+import { settingsRoutes } from './routes/settings';
+import { wsRoutes } from './routes/ws';
+
+/**
+ * Request log line without the query string: `/ws/overlay?token=…` carries the overlay's only
+ * credential, which must never reach the logs (§8).
+ */
+export function serializeRequest(request: FastifyRequest) {
+  return {
+    method: request.method,
+    url: request.url.split('?')[0],
+    remoteAddress: request.ip,
+  };
+}
+
+/**
+ * The development login and chat simulator. They fail closed: only with NODE_ENV development
+ * or test *and* a localhost PUBLIC_BASE_URL, so a production box that misses NODE_ENV (it
+ * defaults to development) still never exposes them.
+ */
+export function devToolsEnabled(env: Env): boolean {
+  const { hostname } = new URL(env.PUBLIC_BASE_URL);
+  return (
+    (env.NODE_ENV === 'development' || env.NODE_ENV === 'test') &&
+    (hostname === 'localhost' || hostname === '127.0.0.1')
+  );
+}
+
+/** Largest WebSocket frame accepted: clients only send small JSON commands and pings. */
+export const WS_MAX_PAYLOAD_BYTES = 4096;
 
 // Server-side prefixes: never answered with the SPA's index.html.
 const API_PREFIXES = ['/api/', '/auth/', '/ws/', '/webhooks/'];
 
-export async function buildApp(env: Env): Promise<FastifyInstance> {
+export type AppOptions = {
+  /** Database client; built from DATABASE_URL when not given (tests pass their own). */
+  db?: Database;
+};
+
+export async function buildApp(env: Env, options: AppOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger:
       env.NODE_ENV === 'test'
         ? false
         : {
             level: env.LOG_LEVEL,
+            serializers: { req: serializeRequest },
             // Never log secrets: cookies, auth headers or OAuth tokens.
             redact: [
               'req.headers.authorization',
@@ -27,6 +80,80 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
   });
 
   await app.register(healthRoutes);
+  await app.register(regionsRoutes);
+  registerOriginCheck(app, env.PUBLIC_BASE_URL);
+
+  // Outside unit tests both are guaranteed by loadEnv; without them only /health is served.
+  const db = options.db ?? (env.DATABASE_URL ? createDb(env.DATABASE_URL) : undefined);
+  if (db && !options.db) app.addHook('onClose', () => db.$client.end({ timeout: 5 }));
+  if (db && env.SESSION_SECRET) {
+    await registerSession(app, {
+      secret: env.SESSION_SECRET,
+      secure: env.NODE_ENV === 'production',
+    });
+    const devTools = devToolsEnabled(env);
+    await app.register(authRoutes, { db, devLogin: devTools });
+    await app.register(meRoutes, { db, publicBaseUrl: env.PUBLIC_BASE_URL });
+
+    const channelEvents = new ChannelEvents();
+    const engine = new GameEngine({
+      store: createEngineStore(db),
+      emit: (channelId, events) => channelEvents.publishEvents(channelId, events),
+      onError: (channelId, error) => app.log.error({ err: error, channelId }, 'game engine error'),
+    });
+    app.addHook('onClose', (_instance, done) => {
+      engine.shutdown();
+      done();
+    });
+
+    const hub = new RealtimeHub({
+      channelEvents,
+      getState: (channelId) => engine.getState(channelId),
+      // Read on connect and on settings changes or game resets: never per chat message (§12).
+      loadContext: async (channelId, state) => {
+        const settings = await getSettings(db, channelId);
+        const saved = state && isGameRunning(state) ? null : await findResumableGame(db, channelId);
+        return {
+          overlay: { layout: settings.overlayLayout, soundEnabled: settings.soundEnabled },
+          resumable: saved ? { level: saved.snapshot.level } : null,
+        };
+      },
+      now: Date.now,
+      onError: (channelId, error) => app.log.error({ err: error, channelId }, 'realtime error'),
+    });
+    hub.startHeartbeat();
+    app.addHook('preClose', (done) => {
+      hub.closeAll();
+      done();
+    });
+
+    const devChat = new DevChatAdapter();
+    const chat = new ChatService({
+      // Twitch and Kick join in steps 10 and 11; the dev chat never runs in production.
+      adapters: devTools ? [devChat] : [],
+      onMessage: (message) => engine.handleChatMessage(message),
+      onStatus: (channelId, status) => hub.setConnectionStatus(channelId, status),
+      onError: (channelId, error) => app.log.error({ err: error, channelId }, 'chat error'),
+    });
+    if (devTools) await app.register(devChatRoutes, { devChat });
+
+    await app.register(fastifyWebsocket, { options: { maxPayload: WS_MAX_PAYLOAD_BYTES } });
+    await app.register(wsRoutes, {
+      db,
+      engine,
+      hub,
+      channelEvents,
+      chat,
+      publicBaseUrl: env.PUBLIC_BASE_URL,
+    });
+
+    await app.register(settingsRoutes, { db, engine, channelEvents });
+    await app.register(overlayTokenRoutes, {
+      db,
+      publicBaseUrl: env.PUBLIC_BASE_URL,
+      channelEvents,
+    });
+  }
 
   // In production the same process serves the web build (dashboard + overlay).
   // In development Vite serves it and proxies the API to this server.
