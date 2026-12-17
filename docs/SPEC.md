@@ -51,6 +51,9 @@ Todos los valores marcados como *configurable* se editan desde el dashboard (§7
 - **Estrellas**: 1 ★ si se llegó a la meta, 2 ★ con el 80 % de las respuestas (redondeado hacia arriba, como la meta), 3 ★ con el 100 %.
 - Si no se llega a la meta: "Fin de la partida". El streamer puede reiniciar desde el nivel 1.
 - Dificultad por nivel: niveles 1–3 con semillas de 6 letras, 4–6 con 7, 7–9 con 8, y del 10 en adelante con 9.
+- Si no hay ningún tablero apto para el largo del nivel y la región (incluso permitiendo repetidos), se prueba con el largo anterior (9 → 8 → 7 → 6). Si no hay ninguno en ningún largo, la partida termina y el dashboard muestra el aviso.
+- **Saltar nivel**: termina la ronda sin pantalla de fin de nivel y arranca enseguida el nivel siguiente con otro tablero. El nivel saltado no da estrellas, los puntos ya ganados se mantienen y no cuenta como fin de partida.
+- **Terminar**: cierra la partida y guarda sus estadísticas; no queda como "Continuar desde el nivel X", que solo se ofrece para una partida cortada por un reinicio del servidor (§12).
 
 ### Intentos del chat
 - Se toma el **primer token** del mensaje. Se ignoran los mensajes que empiezan con `!` y los que tienen menos de 3 letras o más letras que la semilla.

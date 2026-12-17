@@ -88,7 +88,7 @@ const events: ServerEvent[] = [
     nextRoundAt: now + 8_000,
     serverNow: now,
   },
-  { type: 'game.over', level: 4, topPlayers: ranking },
+  { type: 'game.over', reason: 'goalMissed', level: 4, topPlayers: ranking },
   { type: 'game.paused', remainingMs: 42_000 },
   { type: 'game.resumed', endsAt: now + 42_000, locks: [], serverNow: now },
   { type: 'connection.status', status: 'restarting' },

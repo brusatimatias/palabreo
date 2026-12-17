@@ -6,5 +6,6 @@ export * from './health';
 export * from './normalize';
 export * from './protocol';
 export * from './regions';
+export * from './rules';
 export * from './scoring';
 export * from './settings';
