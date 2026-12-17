@@ -3,6 +3,14 @@
   gap: var(--space-6);
 }
 
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  min-height: 48px;
+}
+
 .title {
   margin: 0;
   font-family: var(--font-display);

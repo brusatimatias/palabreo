@@ -88,6 +88,38 @@ export const copy = {
         failed: 'No se pudo mandar el mensaje.',
       },
     },
+    settings: {
+      loadFailed: 'No pudimos traer tu configuración.',
+      retry: 'Reintentar',
+      status: {
+        idle: '',
+        saving: 'Guardando…',
+        saved: 'Guardado ✓',
+        error: 'No pudimos guardar los cambios.',
+        locked: 'Hay una partida en curso: la región y la duración quedan como estaban.',
+      },
+      round: 'Ronda',
+      roundSeconds: 'Duración de la ronda',
+      roundSecondsValue: (seconds: number) =>
+        `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`,
+      goalPercent: 'Meta',
+      goalPercentValue: (percent: number) => `${percent} % de las palabras`,
+      lockSeconds: 'Segundos de candado',
+      lockSecondsValue: (seconds: number) => (seconds === 0 ? 'Sin candado' : `${seconds} s`),
+      lockSecondsHelp:
+        'Después de acertar, cada jugador espera este tiempo (o a que acierten otros 2) para volver a sumar. Con 0 no hay candados.',
+      nextGame: 'Se aplica en la próxima partida',
+      region: 'Región del diccionario',
+      regionProfiles: 'Perfiles',
+      regionCountries: 'Países',
+      overlay: 'Overlay',
+      layout: 'Diseño del overlay',
+      layoutOptions: {
+        full: { label: 'Completo', help: 'Ocupa la parte de arriba de la pantalla' },
+        compact: { label: 'Compacto', help: 'Una columna angosta a la derecha' },
+      },
+      sound: 'Sonidos en el overlay',
+    },
     account: {
       title: 'Cuenta',
       platform: { twitch: 'Twitch', kick: 'Kick', dev: 'Desarrollo' },
