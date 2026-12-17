@@ -1,0 +1,69 @@
+/* Design tokens — docs/SPEC.md §7. The only place colors, fonts, spacing,
+   radii and shadows are defined; components use these custom properties. */
+:root {
+  /* Navy: backgrounds and surfaces */
+  --navy-950: #070d1a;
+  --navy-900: #0b1426;
+  --navy-800: #13213a;
+  --navy-700: #1c2e4d;
+  --navy-600: #2a3f63;
+  --navy-400: #4a6290;
+
+  /* Mustard: primary, progress and found words (never for errors) */
+  --mustard-600: #b9851c;
+  --mustard-500: #e3a72f;
+  --mustard-400: #f0b940;
+  --mustard-200: #f6d98a;
+
+  /* Coral: urgency, locks and alerts (never for found words) */
+  --coral-600: #d94e40;
+  --coral-500: #ff6b5b;
+  --coral-400: #ff8577;
+  --coral-200: #ffc2ba;
+
+  /* Cream and text */
+  --cream-100: #fff4dc;
+  --cream-300: #e8d9b5;
+  --text-primary: #f5f1e6;
+  --text-secondary: #a9b6cc;
+  --text-muted: #6e7f9c;
+  --text-on-light: #0b1426;
+
+  /* Typography */
+  --font-display: 'Fredoka', system-ui, sans-serif;
+  --font-ui: 'Nunito', system-ui, sans-serif;
+  --text-12: 12px;
+  --text-14: 14px;
+  --text-16: 16px;
+  --text-20: 20px;
+  --text-24: 24px;
+  --text-32: 32px;
+  --text-48: 48px;
+  --text-64: 64px;
+  --text-96: 96px;
+
+  /* Spacing (4 px scale) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  /* Shadows: hard board-game shadow (no blur) and panel shadow */
+  --shadow-hard-mustard: 0 4px 0 var(--mustard-600);
+  --shadow-hard-coral: 0 4px 0 var(--coral-600);
+  --shadow-hard-cream: 0 4px 0 var(--cream-300);
+  --shadow-panel: 0 12px 32px rgba(7, 13, 26, 0.5);
+
+  /* Motion */
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+}

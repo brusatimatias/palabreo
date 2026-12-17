@@ -1,0 +1,32 @@
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: var(--text-16);
+  color: var(--text-primary);
+  background: var(--navy-900);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* docs/SPEC.md §7.7: with reduced motion, every animation becomes a 150 ms fade.
+   Components define their reduced-motion fade; this is the safety net. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 150ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 150ms !important;
+  }
+}

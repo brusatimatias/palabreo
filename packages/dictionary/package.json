@@ -1,0 +1,16 @@
+{
+  "name": "@palabreo/dictionary",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "load-words": "tsx --env-file-if-exists=../../.env src/load-words.ts",
+    "build-boards": "tsx --env-file-if-exists=../../.env src/build-boards.ts"
+  },
+  "dependencies": {
+    "@palabreo/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
+  }
+}

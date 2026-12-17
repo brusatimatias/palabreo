@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+dist
+dist-landing
+coverage
+playwright-report
+test-results
+apps/server/drizzle
+packages/dictionary/data
+
+# Hand-written docs and specs: formatted by their authors
+docs
