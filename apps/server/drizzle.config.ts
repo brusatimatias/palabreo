@@ -10,6 +10,8 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: './src/db/schema.ts',
   out: './drizzle',
+  // Same casing as createDb: camelCase in TypeScript, snake_case in the database.
+  casing: 'snake_case',
   dbCredentials: {
     // Schema work goes through Neon's direct endpoint, not the pooler.
     url: process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? '',
