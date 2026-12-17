@@ -48,7 +48,7 @@ Todos los valores marcados como *configurable* se editan desde el dashboard (§7
 - **Meta del nivel**: un porcentaje de las respuestas, redondeado hacia arriba: **60 %** (*configurable*: 30 a 100 %). Si se alcanza antes de que termine el tiempo, el nivel se supera.
 - La ronda termina cuando se acaba el tiempo o cuando se encontraron todas las palabras.
 - Al terminar se muestra la **pantalla de fin de nivel** durante 8 s, con las palabras no encontradas reveladas. Si el nivel se superó, arranca automáticamente el siguiente.
-- **Estrellas**: 1 ★ si se llegó a la meta, 2 ★ con el 80 % de las respuestas, 3 ★ con el 100 %.
+- **Estrellas**: 1 ★ si se llegó a la meta, 2 ★ con el 80 % de las respuestas (redondeado hacia arriba, como la meta), 3 ★ con el 100 %.
 - Si no se llega a la meta: "Fin de la partida". El streamer puede reiniciar desde el nivel 1.
 - Dificultad por nivel: niveles 1–3 con semillas de 6 letras, 4–6 con 7, 7–9 con 8, y del 10 en adelante con 9.
 
@@ -185,12 +185,13 @@ type ChatMessage = {
 - Overlay: `wss://…/ws/overlay?token=<overlayToken>`. El token es largo, aleatorio y regenerable desde el dashboard, y no requiere login. Solo da acceso de lectura al estado del juego de ese canal.
 - Dashboard: `wss://…/ws/dashboard`, autenticado con la cookie de sesión.
 - Al conectarse, el cliente recibe un `state.snapshot` completo y después eventos incrementales. El timer viaja como `endsAt` (epoch ms) junto con `serverNow`; el cliente lo anima localmente compensando el desfase de reloj.
+- Si cambia la configuración que afecta al overlay (layout o sonido), el servidor reenvía un `state.snapshot` completo en lugar de un evento específico.
 
 ### 5.4 Eventos servidor → cliente (esquemas Zod en `shared`)
 
 | Evento | Payload principal |
 |---|---|
-| `state.snapshot` | estado completo visible |
+| `state.snapshot` | estado completo visible, incluida la partida que se puede continuar después de un reinicio (`resumable: { nivel } \| null`, §12) |
 | `round.started` | nivel, letras desordenadas, slots `{index, length}[]`, meta, `endsAt`, región |
 | `letters.shuffled` | nuevo orden de las letras |
 | `word.found` | índice del slot, palabra (forma visible), jugador, puntos, `isFullWord` |
@@ -203,6 +204,8 @@ type ChatMessage = {
 
 ### 5.5 Comandos dashboard → servidor
 `game.start`, `game.pause`, `game.resume`, `game.skipLevel`, `game.restart`, `game.stop`, `letters.shuffle`. Solo los acepta el dueño autenticado del canal.
+
+`game.start` indica desde dónde arrancar: `from: 'new'` (nivel 1) o `from: 'saved'` ("Continuar desde el nivel X", desde el último snapshot guardado, §12).
 
 ### 5.6 API REST
 - `GET /auth/twitch`, `GET /auth/twitch/callback`
@@ -284,11 +287,12 @@ Pipeline offline, reproducible y con un comando por paso:
 - Comando: `pnpm dictionary:build-boards`.
 
 ### 6.5 Normalización (única fuente de verdad, en `shared`)
-1. `toLocaleLowerCase('es')`.
-2. Reemplazar `ñ` por un marcador temporal.
-3. NFD y eliminar marcas diacríticas (tildes y diéresis).
-4. Restaurar `ñ`.
-5. Eliminar todo lo que no sea `[a-zñ]`.
+1. Componer a NFC, para que una ñ escrita como `n` + tilde combinante cuente como ñ.
+2. `toLocaleLowerCase('es')`.
+3. Descartar el carácter que se usa como marcador si viene en el texto, y reemplazar `ñ` por ese marcador temporal.
+4. NFD y eliminar marcas diacríticas (tildes y diéresis).
+5. Restaurar `ñ`.
+6. Eliminar todo lo que no sea `[a-zñ]`.
 
 Tests obligatorios: `canción → cancion`, `PINGÜINO → pinguino`, `Ñandú → ñandu`, `año ≠ ano`, `¡Hola! → hola`.
 
@@ -446,7 +450,7 @@ Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos fina
   - Duración de la ronda (slider, 60–300 s).
   - Meta (slider, 30–100 %).
   - Segundos de candado (slider, 0–60 s; 0 = desactivado).
-  - **Región del diccionario**: selector con los perfiles primero (General, Todo el español, Rioplatense, España, México) y después los países en orden alfabético. Cada opción muestra una línea de ayuda (p. ej. "Solo palabras que se usan en todos los países").
+  - **Región del diccionario**: selector con los perfiles primero (General, Todo el español, Rioplatense, España, México) y después los países en orden alfabético, sin España ni México, que ya están como perfil (`es_ES` y `es_MX` siguen siendo valores válidos). Cada opción muestra una línea de ayuda (p. ej. "Solo palabras que se usan en todos los países").
   - Layout del overlay (`full` / `compact`) y sonido (on/off).
   - Los cambios se guardan solos, con una confirmación visual ("Guardado ✓"). La región y la duración no se pueden cambiar con una ronda en curso: el control queda deshabilitado con el texto "Se aplica en la próxima partida".
 - **Overlay**: URL oculta por defecto (botón "Mostrar") con botón de copiar, instrucciones paso a paso para OBS (Browser Source, 1920×1080) y botón "Regenerar URL" con confirmación.
