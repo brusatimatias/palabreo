@@ -18,11 +18,12 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 9 | Dashboard | `dashboard` | ✅ |
 | 10 | Twitch | `twitch` | ✅ |
 | 11 | Kick | `kick` | ⬜ |
-| 12 | Lifecycle and restarts | `lifecycle` | ⬜ |
-| 13 | Landing and sound | `landing` | ⬜ |
-| 14 | Deploy and acceptance | `deploy` | ⬜ |
+| 12 | Game page (replaces the overlay) | `game-page` | ⬜ |
+| 13 | Lifecycle and restarts | `lifecycle` | ⬜ |
+| 14 | Landing and sound | `landing` | ⬜ |
+| 15 | Deploy and acceptance | `deploy` | ⬜ |
 
-Order rationale: rules and data first, because everything depends on them. The engine is tested with fixture boards, so it doesn't wait for the real dictionary. With the dev adapter (step 6) the game is playable end to end without platforms, so Twitch and Kick come once the game works.
+Order rationale: rules and data first, because everything depends on them. The engine is tested with fixture boards, so it doesn't wait for the real dictionary. With the dev adapter (step 6) the game is playable end to end without platforms, so Twitch and Kick come once the game works. Step 12 was added on 2026-12-17, after the overlay and dashboard (steps 8–9) were built: the OBS overlay is replaced by a single game page the streamer captures from the browser (SPEC §7.13).
 
 ---
 
@@ -124,7 +125,18 @@ Spec: §3, §5.1, §8, §12. Check the current docs with `platform-docs` first.
 - Note from step 9: add Kick's avatar CDN to `AVATAR_HOSTS` in `apps/server/src/http/security-headers.ts` (the CSP's `img-src`).
 - Tests: signature fixtures (valid, tampered, wrong key, missing header), payload parsing.
 
-## 12. Lifecycle and restarts
+## 12. Game page (replaces the overlay) — `apps/web/src/features`, `apps/server`
+Spec: §7.13 (decided 2026-12-17), then every section it lists.
+- One page at `/dashboard`, no sidebar or sub-routes: the game (HUD, letters, slots, locks, toasts, pause, level-end and game-over screens) in the main area, controls and chat status, settings, results (hits and the game ranking, no failed attempts), a compact account block and a short "Cómo mostrarlo en el stream" help (OBS window capture, don't minimize the window). The dev chat simulator stays, development only.
+- Fluid layout for a normal desktop browser window, readable when captured at 1920×1080 and 1280×720; the game area never scrolls. Reuse the overlay's components and animations; drop the fixed 1920×1080 canvas.
+- Everything on the page is visible on stream: it must never show tokens, cookies or private URLs.
+- Sound plays in the page itself, off with `sound_enabled`.
+- Remove what no longer serves: `/overlay/:token`, `/ws/overlay`, `POST /api/overlay-token/rotate`, close codes `4001`/`4004`, the `overlay_layout` setting, the Overlay section, the iframe preview and the `frame-ancestors` exception (`'none'` everywhere). Drop `streamers.overlay_token` and `settings.overlay_layout` with a Drizzle migration, so the dev database keeps its data. Update `shared` schemas (snapshot, settings) to match.
+- Update `docs/SPEC.md` (sections listed in §7.13) and `PLAN.md`; README/CLAUDE.md changes, if any, go in this step too.
+- `palabreo-reviewer` pass (protocol, schema, web).
+- Tests: page layout and states, settings without the layout option, server routes and protocol without the overlay; the Playwright smoke test moves to the game page with the dev login.
+
+## 13. Lifecycle and restarts
 Spec: §12.
 - On-demand subscription manager: subscribe when the dashboard opens or a game starts; unsubscribe after 5 min with no game and no dashboard; orphan Kick subscriptions cleaned on boot.
 - "Continuar desde el nivel X" / "Empezar de nuevo" from the saved snapshot.
@@ -132,13 +144,13 @@ Spec: §12.
 - Notes from step 6: today `ChatService.connect` runs when a dashboard opens and nothing disconnects; build the idle teardown on `hub.clientCount` + the engine state, call `ChatService.disconnect`, and drop the channel's entry from the hub's `connections` map. Offer a retry after an `error` status (today only a new dashboard connection retries).
 - Tests: subscription manager timing, restore from snapshot.
 
-## 13. Landing and sound
+## 14. Landing and sound
 Spec: §7.8, §7.10.
 - Hero with floating tiles and login CTAs (with the "despertando el servidor" notice), "Cómo se juega" with real mini components, region section, streamer steps, footer with RLA-ES and FrequencyWords credits.
 - Mobile first; `build:landing` output checked.
 - Sound effects (royalty-free, licenses documented), muted when `sound_enabled` is false.
 
-## 14. Deploy and acceptance
+## 15. Deploy and acceptance
 Spec: §11, §12.
 - Neon project (Postgres 16), Render Web Service and Static Site, environment variables, OAuth apps' production redirect URLs, Kick webhook URL.
 - `TRUST_PROXY_HOPS` on Render: count the `X-Forwarded-For` entries its proxies append (log one real request) and set it. Left at 0, every client shares the proxy's IP and one rate-limit budget; set too high, clients can spoof their IP (§8).

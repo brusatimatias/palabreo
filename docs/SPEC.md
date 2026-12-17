@@ -2,6 +2,8 @@
 
 Juego cooperativo de anagramas en tiempo real para el chat de Twitch y Kick, completamente en español.
 
+> **Decidido el 2026-12-17**: el overlay de OBS y el dashboard por secciones se reemplazan por una única **página del juego** que el streamer comparte capturando la ventana del navegador (§7.13). Se implementa en el paso 12 del plan, después de la integración con Kick; hasta entonces, las secciones que hablan del overlay describen lo que ya está construido y llevan un aviso.
+
 ## 1. Visión del producto
 
 Palabreo es un juego para streamers de habla hispana. El streamer agrega un overlay en OBS y su audiencia juega escribiendo palabras en el chat de **Twitch** o **Kick**. En pantalla aparece un conjunto de letras desordenadas y el chat tiene que encontrar todas las palabras válidas que se forman con ellas antes de que se termine el tiempo.
@@ -185,6 +187,8 @@ type ChatMessage = {
 - Si el servidor se reinicia, la ronda en curso se pierde, pero la partida se puede continuar desde el último nivel guardado (ver "Tolerancia a reinicios" en §12). Mientras tanto, el overlay pasa a "esperando partida".
 
 ### 5.3 Tiempo real
+> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: desaparecen `/ws/overlay` y su token; queda solo `/ws/dashboard`, y el snapshot se reenvía cuando cambia el sonido.
+
 - Overlay: `wss://…/ws/overlay?token=<overlayToken>`. El token es largo, aleatorio y regenerable desde el dashboard, y no requiere login. Solo da acceso de lectura al estado del juego de ese canal.
 - Dashboard: `wss://…/ws/dashboard`, autenticado con la cookie de sesión.
 - Al conectarse, el cliente recibe un `state.snapshot` completo y después eventos incrementales. El timer viaja como `endsAt` (epoch ms) junto con `serverNow`; el cliente lo anima localmente compensando el desfase de reloj.
@@ -226,6 +230,8 @@ type ChatMessage = {
 ## 6. Datos y diccionario
 
 ### 6.1 Modelo de datos (Drizzle/Postgres)
+> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: se eliminan `streamers.overlay_token` y `settings.overlay_layout` con una migración.
+
 - **streamers**: `id`, `platform` (`twitch` | `kick` | `dev`), `platform_user_id`, `login`, `display_name`, `avatar_url`, `access_token` (cifrado), `refresh_token` (cifrado), `token_expires_at`, `overlay_token`, `created_at`. Único por (`platform`, `platform_user_id`).
 - **settings**: `streamer_id`, `round_seconds` (120), `goal_percent` (60), `lock_seconds` (15), `dictionary_region` (`general`), `overlay_layout` (`full` | `compact`), `sound_enabled` (true).
 - **words**: `id`, `normalized` (única), `display` (forma con tildes para mostrar), `regions` (integer, bitmask), `frequency` (número).
@@ -404,6 +410,8 @@ Reglas:
 - Todos con sombra dura y estados hover, active, focus-visible (anillo de 2 px `--mustard-400`) y disabled (opacidad 40 %, sin sombra).
 
 ### 7.6 Overlay (Browser Source de OBS)
+> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: el overlay se elimina; sus componentes, estados y animaciones pasan a la página del juego.
+
 - Ruta `/overlay/:token`. Lienzo de diseño de **1920×1080**, escalado proporcionalmente a cualquier tamaño de Browser Source.
 - Fondo **transparente**; los paneles tienen fondo `--navy-900` al 92 % de opacidad.
 - Variantes: `full` (todo el ancho, ~60 % de la altura, arriba del lienzo; el cartel de acierto va en el espacio libre de abajo) y `compact` (columna de 640 px a la derecha, todo el alto).
@@ -451,6 +459,8 @@ Con `prefers-reduced-motion`, todas las animaciones se reemplazan por fades de 1
 Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos finales y fin de nivel. Volumen bajo por defecto; se silencian con `sound_enabled = false`. Solo efectos libres de derechos, con su licencia documentada.
 
 ### 7.9 Dashboard
+> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: el dashboard deja de tener secciones y pasa a ser la página del juego; la sección Overlay y la vista previa en iframe desaparecen.
+
 - Layout: barra lateral `--navy-800` (Partida, Configuración, Overlay, Cuenta) y contenido sobre `--navy-900`. Cada sección tiene su URL (`/dashboard`, `/dashboard/configuracion`, `/dashboard/overlay`, `/dashboard/cuenta`), así sobrevive a una recarga. Sin sesión, `/dashboard` muestra la pantalla de ingreso: los botones de Twitch y Kick (deshabilitados hasta que exista cada integración) y, solo en desarrollo, el login de desarrollo (decidido el 2026-12-17).
 - **Partida**: estado de la conexión con el chat (punto mostaza = conectado, coral = error, con texto), botones grandes Iniciar / Pausar / Reanudar / Mezclar / Saltar nivel / Terminar, vista previa en vivo del overlay (iframe escalado) y ranking de la partida.
 - **Configuración**:
@@ -468,7 +478,7 @@ Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos fina
 - **Hero**: logo de Palabreo, título "Jugá con tu chat a encontrar palabras", un subtítulo corto y dos CTA ("Entrar con Twitch", "Entrar con Kick"). Fondo navy con fichas crema flotando sutilmente.
 - **Cómo se juega**: 4 bloques (Letras, Palabras escondidas, Candados, Niveles), cada uno ilustrado con un componente real del juego en miniatura.
 - **Tu español, tus palabras**: bloque que explica la selección de región.
-- **Para streamers**: 2 pasos (conectá tu cuenta → pegá el overlay en OBS y arrancá).
+- **Para streamers**: 2 pasos (conectá tu cuenta → pegá el overlay en OBS y arrancá). Desde el paso 12 (§7.13): conectá tu cuenta → capturá la ventana en OBS y arrancá.
 - **Footer**: contacto, privacidad, términos y créditos del diccionario (RLA-ES y FrequencyWords, con sus licencias).
 - Responsive mobile first. El overlay no necesita ser responsive porque se escala.
 
@@ -477,6 +487,26 @@ Wordmark "PALABREO" en Fredoka 700, con cada letra sobre una ficha crema; la "O"
 
 ### 7.12 Tono de los textos
 Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡Bien ahí, @juli!", "Faltan 3 para la meta", "Se terminó el tiempo", "Tu chat la rompió: ¡nivel superado!". Toda la UI en español (excepto nombres propios como Twitch, Kick y OBS). Los textos viven centralizados en `apps/web/src/copy.ts` para poder editarlos sin tocar los componentes.
+
+### 7.13 Página del juego (decidido el 2026-12-17; se implementa en el paso 12)
+Reemplaza al overlay de OBS (§7.6) y al dashboard por secciones (§7.9), siguiendo el modelo de la referencia (wos.gg).
+
+- **Idea**: el streamer entra con su cuenta y tiene una sola página con la configuración, el juego y los resultados en vivo. La muestra en el stream capturando la ventana del navegador en OBS (captura de ventana o de pantalla). Los viewers no tienen ningún link: ven el juego en el stream y juegan desde el chat de la plataforma.
+- **Ruta**: `/dashboard`, una sola vista, sin barra lateral ni subrutas. Sin sesión sigue mostrando la pantalla de ingreso.
+- **Todo se ve en el stream, a propósito**: la configuración queda a la vista para que el público sepa qué se puede ajustar y lo pida por el chat. Por eso la página nunca muestra secretos (tokens, cookies, URLs privadas).
+- **Contenido**:
+  - **Juego**, en la zona principal: HUD, fichas, slots ordenados por largo, candados, toasts, pausa, fin de nivel y fin de partida, con los componentes de §7.5 y las animaciones de §7.7. La zona del juego nunca scrollea.
+  - **Controles**: Iniciar / Pausar / Reanudar / Mezclar / Saltar nivel / Terminar y el estado de la conexión con el chat (como en §7.9).
+  - **Configuración**: los mismos controles y reglas de §7.9 (guardado automático con "Guardado ✓", región y duración bloqueadas durante la ronda), sin el layout del overlay.
+  - **Resultados**: los aciertos (toast y slot con el autor) y el ranking de la partida. No se muestran los intentos fallidos del chat.
+  - **Cuenta**: avatar, nombre y plataforma, "Cerrar sesión" y el aviso de reconectar (§8), en formato compacto.
+  - **Simulador de chat**: solo en desarrollo, como hoy.
+  - **Ayuda breve** "Cómo mostrarlo en el stream": capturar la ventana del navegador en OBS y no minimizarla (el navegador deja de dibujar las ventanas minimizadas; el timer se resincroniza solo porque viaja como `endsAt`).
+- **Tamaño**: funciona en una ventana normal de navegador de escritorio, con un layout fluido (no un lienzo fijo escalado), y se lee bien capturada en 1920×1080 y en 1280×720.
+- **Sonido**: suena en la propia página y sale por la salida de audio del navegador; llega al stream solo si el streamer captura ese audio. Se puede desactivar con `sound_enabled`.
+- **Se descarta**, porque no hay nada en producción: la ruta `/overlay/:token`, `/ws/overlay`, `POST /api/overlay-token/rotate`, los códigos de cierre `4001`/`4004`, el ajuste `overlay_layout`, la sección Overlay, la vista previa en iframe y la excepción de `frame-ancestors` para `/overlay/*` (pasa a `'none'` en todo el sitio). Las columnas `streamers.overlay_token` y `settings.overlay_layout` se eliminan con una migración de Drizzle, sin vaciar la base de desarrollo.
+- **Tests**: el smoke test E2E (§10) pasa a abrir la página del juego con el login de desarrollo y jugar una ronda con el adaptador `dev`.
+- **Secciones que el paso 12 actualiza**: §1 (público, alcance), §3 (tests), §4 (rutas), §5 (diagrama, §5.2, §5.3, §5.6), §6.1, §7.5, §7.6, §7.9, §7.10, §8, §10, §11 (criterios 1, 2 y 7) y §12.
 
 ---
 
@@ -501,6 +531,8 @@ Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡B
 - CI (GitHub Actions): lint, formato, typecheck, tests y build en cada push; el smoke test se suma cuando exista el overlay.
 
 ## 11. Criterios de aceptación del MVP
+> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: los criterios 1, 2 y 7 se reescriben según §7.13.
+
 1. Un streamer puede loguearse con Twitch o con Kick, copiar la URL del overlay, pegarla en OBS y ver "Esperando que arranque la partida…".
 2. Al apretar Iniciar en el dashboard arranca una ronda; los mensajes reales del chat de su canal se validan y los aciertos aparecen en el overlay en menos de 1 s.
 3. Las palabras con y sin tilde se aceptan igual, y la ñ se distingue de la n.
@@ -537,6 +569,8 @@ Todo corre en planes gratuitos y **solo consume recursos mientras alguien está 
 4. **Dormir**: sin clientes conectados ni suscripciones activas, el servidor no recibe tráfico y Render lo apaga a los 15 min. Neon se suspende solo.
 
 ### Experiencia mientras el servidor despierta
+> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: sin overlay, ya no hace falta indicar el orden "abrir el dashboard y después OBS"; el `ping` de mantenimiento lo envía la página del juego.
+
 - La landing muestra, al tocar "Entrar con Twitch/Kick", un aviso: "Estamos despertando el servidor, puede tardar hasta un minuto 😴".
 - El dashboard muestra un estado "Conectando…" hasta recibir el `state.snapshot`.
 - En la pantalla Overlay del dashboard, las instrucciones indican el orden: **1) abrir el dashboard, 2) abrir OBS**. Si OBS carga el overlay con el servidor dormido, el overlay reintenta la conexión con backoff exponencial (1 s → 30 s máximo) y se recupera solo.
