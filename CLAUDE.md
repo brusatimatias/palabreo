@@ -18,6 +18,8 @@ Cooperative real-time anagram game for Twitch and Kick chat, entirely in Spanish
 - `pnpm --filter web build:landing` — landing-only static build (`apps/web/dist-landing`, entry `landing.html`).
 - `pnpm dictionary:load-words` / `pnpm dictionary:build-boards` — offline dictionary pipeline, run locally against `DATABASE_URL_UNPOOLED` (never on deploy).
 
+CI (`.github/workflows/ci.yml`) runs three parallel jobs (quality: lint + format + typecheck; tests; build of app and landing) on pull requests and on pushes to `main`/`develop`. When a step adds a new kind of check (Postgres service for DB integration tests, Playwright smoke test), add it to CI in that same step.
+
 A project `Stop` hook (`.claude/hooks/verify.sh`) runs lint + format:check + typecheck + tests at the end of each turn when `apps/`, `packages/` or the tooling config changed, and feeds failures back (up to 3 attempts). Don't run those checks manually before finishing.
 
 ## Workflow
