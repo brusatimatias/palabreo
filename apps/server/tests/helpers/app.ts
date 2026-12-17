@@ -68,3 +68,12 @@ export function listen(socket: WebSocket) {
 }
 
 export const send = (socket: WebSocket, message: unknown) => socket.send(JSON.stringify(message));
+
+/** Opens a socket and resolves with the code the server closes it with. */
+export function closeCodeOf(app: FastifyInstance, path: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    app
+      .injectWS(path, {}, { onInit: (ws) => ws.on('close', (code) => resolve(code)) })
+      .catch(reject);
+  });
+}

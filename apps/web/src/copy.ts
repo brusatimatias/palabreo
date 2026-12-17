@@ -15,6 +15,8 @@ export const copy = {
   },
   overlay: {
     waiting: 'Esperando que arranque la partida…',
+    offline: 'Sin conexión, reconectando…',
+    rejected: 'Esta URL del overlay ya no sirve: copiá la nueva desde el dashboard.',
   },
   slots: {
     empty: (length: number) => `Palabra de ${length} letras sin encontrar`,

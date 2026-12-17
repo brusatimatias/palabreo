@@ -1,0 +1,304 @@
+// Overlay client state (§5.3–5.4): a pure reducer over the server's messages. The snapshot
+// replaces everything; incremental events patch it. Deadlines stay in server time and are
+// converted with `clockOffset` when rendered (clock.ts).
+import type {
+  ConnectionStatus,
+  FoundWord,
+  GameOverReason,
+  GamePhase,
+  OverlayLayout,
+  Player,
+  RankingEntry,
+  RegionProfileId,
+  RoundResult,
+  ServerMessage,
+  SlotState,
+} from '@palabreo/shared';
+import { clockOffset, serverTime } from './clock';
+
+/** Toasts waiting or on screen at once; the oldest is dropped beyond this (§7.5). */
+export const TOAST_QUEUE_MAX = 3;
+
+export type OverlayLock = {
+  player: Player;
+  /** Release time in server ms; null while paused. */
+  releasesAt: number | null;
+  /** Time left while paused; null while running. */
+  remainingMs: number | null;
+  /** Full length of the lock, for the ring: exact from `lock.added`, else the first time seen. */
+  durationMs: number;
+};
+
+export type OverlayRound = {
+  level: number;
+  region: RegionProfileId;
+  letters: string[];
+  slots: SlotState[];
+  goal: number;
+  goalReached: boolean;
+  /** Round deadline in server ms; null while paused or after the round ended. */
+  endsAt: number | null;
+  /** Time left while paused; null otherwise. */
+  remainingMs: number | null;
+  locks: OverlayLock[];
+};
+
+export type OverlayLevelEnd = {
+  level: number;
+  result: RoundResult;
+  stars: number;
+  found: number;
+  total: number;
+  levelTop: RankingEntry[];
+  /** When the next level starts, in server ms; null when the game is over. */
+  nextRoundAt: number | null;
+};
+
+export type OverlayGameOver = {
+  reason: GameOverReason;
+  level: number;
+  topPlayers: RankingEntry[];
+};
+
+export type Toast = FoundWord & { id: number };
+
+export type OverlayState = {
+  /** False until the first snapshot: the overlay shows its waiting state meanwhile. */
+  synced: boolean;
+  /** serverNow − local now, from the latest server timestamp. */
+  clockOffset: number;
+  phase: GamePhase;
+  chat: ConnectionStatus;
+  layout: OverlayLayout;
+  soundEnabled: boolean;
+  round: OverlayRound | null;
+  levelEnd: OverlayLevelEnd | null;
+  gameOver: OverlayGameOver | null;
+  toasts: Toast[];
+  nextToastId: number;
+};
+
+export type OverlayAction =
+  | { type: 'message'; message: ServerMessage; receivedAt: number }
+  | { type: 'toast.dismissed'; id: number };
+
+export const initialOverlayState: OverlayState = {
+  synced: false,
+  clockOffset: 0,
+  phase: 'idle',
+  chat: 'disconnected',
+  layout: 'full',
+  soundEnabled: true,
+  round: null,
+  levelEnd: null,
+  gameOver: null,
+  toasts: [],
+  nextToastId: 1,
+};
+
+export function overlayReducer(state: OverlayState, action: OverlayAction): OverlayState {
+  if (action.type === 'toast.dismissed') {
+    return { ...state, toasts: state.toasts.filter((toast) => toast.id !== action.id) };
+  }
+  const { message, receivedAt } = action;
+  // Every message that carries the server clock refreshes the offset first.
+  const synced =
+    'serverNow' in message
+      ? { ...state, clockOffset: clockOffset(message.serverNow, receivedAt) }
+      : state;
+  return applyMessage(synced, message, receivedAt);
+}
+
+function applyMessage(
+  state: OverlayState,
+  message: ServerMessage,
+  receivedAt: number,
+): OverlayState {
+  switch (message.type) {
+    case 'state.snapshot': {
+      const round: OverlayRound | null = message.round && {
+        ...message.round,
+        locks: message.round.locks.map((lock) => ({
+          ...lock,
+          durationMs: lockLeft(lock, message.serverNow),
+        })),
+      };
+      return {
+        ...state,
+        synced: true,
+        phase: message.phase,
+        chat: message.connection,
+        layout: message.overlay.layout,
+        soundEnabled: message.overlay.soundEnabled,
+        round,
+        levelEnd: message.levelEnd && withoutMissed(message.levelEnd),
+        gameOver: message.gameOver,
+        // A snapshot follows a (re)connection or a reset: old toasts would be stale.
+        toasts: [],
+      };
+    }
+
+    case 'round.started':
+      return {
+        ...state,
+        phase: 'playing',
+        round: {
+          level: message.level,
+          region: message.region,
+          letters: message.letters,
+          slots: message.slots.map((slot) => ({ ...slot, found: null, revealed: null })),
+          goal: message.goal,
+          goalReached: false,
+          endsAt: message.endsAt,
+          remainingMs: null,
+          locks: [],
+        },
+        levelEnd: null,
+        gameOver: null,
+      };
+
+    case 'letters.shuffled':
+      return state.round
+        ? { ...state, round: { ...state.round, letters: message.letters } }
+        : state;
+
+    case 'word.found': {
+      if (!state.round) return state;
+      const found: FoundWord = {
+        word: message.word,
+        player: message.player,
+        points: message.points,
+        isFullWord: message.isFullWord,
+      };
+      const slots = state.round.slots.map((slot) =>
+        slot.index === message.slotIndex ? { ...slot, found } : slot,
+      );
+      const toasts = [...state.toasts, { ...found, id: state.nextToastId }].slice(-TOAST_QUEUE_MAX);
+      return {
+        ...state,
+        round: { ...state.round, slots },
+        toasts,
+        nextToastId: state.nextToastId + 1,
+      };
+    }
+
+    case 'lock.added': {
+      if (!state.round) return state;
+      const lock: OverlayLock = {
+        player: message.player,
+        releasesAt: message.releasesAt,
+        remainingMs: null,
+        durationMs: Math.max(0, message.releasesAt - message.serverNow),
+      };
+      const others = state.round.locks.filter((l) => l.player.userId !== message.player.userId);
+      return { ...state, round: { ...state.round, locks: [...others, lock] } };
+    }
+
+    case 'lock.released':
+      return state.round
+        ? {
+            ...state,
+            round: {
+              ...state.round,
+              locks: state.round.locks.filter((l) => l.player.userId !== message.player.userId),
+            },
+          }
+        : state;
+
+    case 'goal.reached':
+      return state.round ? { ...state, round: { ...state.round, goalReached: true } } : state;
+
+    case 'round.ended': {
+      const missed = new Map(message.missed.map((entry) => [entry.slotIndex, entry.word]));
+      const round = state.round && {
+        ...state.round,
+        slots: state.round.slots.map((slot) => ({
+          ...slot,
+          revealed: missed.get(slot.index) ?? slot.revealed,
+        })),
+        endsAt: null,
+        remainingMs: null,
+        locks: [],
+      };
+      return { ...state, phase: 'levelEnd', round, levelEnd: withoutMissed(message) };
+    }
+
+    case 'game.over':
+      return {
+        ...state,
+        phase: 'gameOver',
+        gameOver: { reason: message.reason, level: message.level, topPlayers: message.topPlayers },
+      };
+
+    case 'game.paused': {
+      if (!state.round) return { ...state, phase: 'paused' };
+      // The event has no serverNow: the locks freeze at the time left by our clock estimate.
+      const now = serverTime(receivedAt, state.clockOffset);
+      return {
+        ...state,
+        phase: 'paused',
+        round: {
+          ...state.round,
+          endsAt: null,
+          remainingMs: message.remainingMs,
+          locks: state.round.locks.map((lock) => ({
+            ...lock,
+            releasesAt: null,
+            remainingMs: lockLeft(lock, now),
+          })),
+        },
+      };
+    }
+
+    case 'game.resumed': {
+      if (!state.round) return { ...state, phase: 'playing' };
+      const known = new Map(state.round.locks.map((lock) => [lock.player.userId, lock]));
+      return {
+        ...state,
+        phase: 'playing',
+        round: {
+          ...state.round,
+          endsAt: message.endsAt,
+          remainingMs: null,
+          locks: message.locks.map((lock) => ({
+            player: lock.player,
+            releasesAt: lock.releasesAt,
+            remainingMs: null,
+            durationMs:
+              known.get(lock.player.userId)?.durationMs ??
+              Math.max(0, lock.releasesAt - message.serverNow),
+          })),
+        },
+      };
+    }
+
+    case 'connection.status':
+      return { ...state, chat: message.status };
+
+    case 'pong':
+    case 'command.rejected':
+      return state;
+  }
+}
+
+/** Time left on a lock at a given server time. */
+function lockLeft(
+  lock: { releasesAt: number | null; remainingMs: number | null },
+  serverNow: number,
+): number {
+  if (lock.remainingMs !== null) return lock.remainingMs;
+  return lock.releasesAt === null ? 0 : Math.max(0, lock.releasesAt - serverNow);
+}
+
+/** The level-end fields the overlay keeps (missed words already live in the slots). */
+function withoutMissed(levelEnd: OverlayLevelEnd & { missed?: unknown }): OverlayLevelEnd {
+  return {
+    level: levelEnd.level,
+    result: levelEnd.result,
+    stars: levelEnd.stars,
+    found: levelEnd.found,
+    total: levelEnd.total,
+    levelTop: levelEnd.levelTop,
+    nextRoundAt: levelEnd.nextRoundAt,
+  };
+}

@@ -431,6 +431,7 @@ Layout `full`:
   - **Pausa**: velo navy al 60 % + "Pausa".
   - **Fin de nivel** y **fin de partida**.
   - **Sin conexión**: aviso coral pequeño en una esquina, sin tapar el juego.
+  - **URL inválida**: si el token no existe, tiene un formato inválido o se regeneró, el servidor acepta la conexión y la cierra con un código propio (`4004` token inválido, `4001` token regenerado; un rechazo antes del upgrade no se distingue de un servidor caído). El overlay deja de reconectar y muestra "Esta URL del overlay ya no sirve: copiá la nueva desde el dashboard".
 
 ### 7.7 Animaciones
 | Momento | Animación | Duración / easing |
@@ -484,7 +485,7 @@ Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡B
 - Tokens OAuth cifrados en la base, con refresco automático antes de que venzan. Si el refresco falla, el dashboard avisa que hay que reconectar la cuenta.
 - Sesión en una cookie firmada y cifrada (`SESSION_SECRET`) con el id del streamer, sin tabla de sesiones, para no consultar la base en cada request: `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado: el header `Origin` tiene que coincidir con `PUBLIC_BASE_URL` (también al abrir el WebSocket del dashboard).
 - Rate limit por usuario de chat (se ignoran más de 5 mensajes por segundo de un mismo usuario) y por canal (se ignoran más de 30 mensajes por segundo de un mismo canal), en silencio.
-- El overlay token da acceso solo de lectura al estado del juego de ese canal. Al regenerarlo, las conexiones abiertas con el token anterior se cierran en el acto.
+- El overlay token da acceso solo de lectura al estado del juego de ese canal. Al regenerarlo, las conexiones abiertas con el token anterior se cierran en el acto (código `4001`); una conexión con un token inválido se cierra con `4004` (§7.6). Los tokens con formato inválido se descartan sin consultar la base.
 - Logs estructurados sin tokens ni datos sensibles.
 
 ## 9. Variables de entorno

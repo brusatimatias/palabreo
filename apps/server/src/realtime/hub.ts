@@ -1,7 +1,7 @@
 // WebSocket hub (§5.3): the overlay and dashboard sockets of every channel. Game events from
 // the engine are broadcast as they come; settings changes and game resets push a fresh
 // `state.snapshot`; a rotated overlay token closes the overlays opened with the old one.
-import type { ConnectionStatus, ServerMessage } from '@palabreo/shared';
+import { type ConnectionStatus, OVERLAY_CLOSE_CODES, type ServerMessage } from '@palabreo/shared';
 import type { WebSocket } from '@fastify/websocket';
 import type { GameState } from '../engine';
 import type { ChannelEvents, ChannelMessage } from './channel-events';
@@ -10,7 +10,7 @@ import { buildSnapshot, type SnapshotContext, type StateSnapshot } from './snaps
 export type ClientKind = 'overlay' | 'dashboard';
 
 /** Close code sent to overlays whose token was regenerated (§8). */
-export const OVERLAY_TOKEN_ROTATED_CLOSE = 4001;
+export const OVERLAY_TOKEN_ROTATED_CLOSE = OVERLAY_CLOSE_CODES.tokenRotated;
 /** Close code when a channel already has as many sockets of that kind as allowed. */
 export const TOO_MANY_CONNECTIONS_CLOSE = 1013;
 

@@ -1,10 +1,19 @@
 // End to end (§10 "Integración"): dev adapter → engine → hub → WebSocket clients, with the
 // dashboard's commands and their authorization.
+import { OVERLAY_CLOSE_CODES } from '@palabreo/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { describeWithDb } from '../helpers/db';
 import { CAMINO } from '../engine/fixtures';
-import { ORIGIN, buildTestApp, devLogin, insertPlayableBoards, listen, send } from '../helpers/app';
+import {
+  ORIGIN,
+  buildTestApp,
+  closeCodeOf,
+  devLogin,
+  insertPlayableBoards,
+  listen,
+  send,
+} from '../helpers/app';
 
 describeWithDb('realtime', (db) => {
   let app: FastifyInstance;
@@ -42,8 +51,12 @@ describeWithDb('realtime', (db) => {
     await expect(app.injectWS('/ws/dashboard', { headers: { origin: ORIGIN } })).rejects.toThrow(
       /401/,
     );
-    await expect(app.injectWS('/ws/overlay')).rejects.toThrow(/401/);
-    await expect(app.injectWS('/ws/overlay?token=nope')).rejects.toThrow(/401/);
+    // An invalid overlay token is closed with a code the browser can read (§7.6).
+    expect(await closeCodeOf(app, '/ws/overlay')).toBe(OVERLAY_CLOSE_CODES.invalidToken);
+    expect(await closeCodeOf(app, '/ws/overlay?token=nope')).toBe(OVERLAY_CLOSE_CODES.invalidToken);
+    expect(await closeCodeOf(app, `/ws/overlay?token=${'a'.repeat(43)}`)).toBe(
+      OVERLAY_CLOSE_CODES.invalidToken,
+    );
   });
 
   it('greets both clients with a snapshot; the dashboard connects the chat', async () => {

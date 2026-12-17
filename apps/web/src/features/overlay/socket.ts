@@ -1,0 +1,171 @@
+// Overlay WebSocket (§5.3): connects, validates every message with Zod, pings, and reconnects
+// with exponential backoff (1 s → 30 s, with jitter so many overlays don't return at once).
+// A rejected URL (invalid or regenerated token, §7.6) stops it for good.
+import {
+  isOverlayUrlRejected,
+  PING_INTERVAL_MS,
+  serverMessageSchema,
+  type ServerMessage,
+} from '@palabreo/shared';
+
+export const RECONNECT_BASE_MS = 1_000;
+export const RECONNECT_MAX_MS = 30_000;
+/** With no message for this long the connection is considered dead and replaced. */
+export const SILENCE_LIMIT_MS = PING_INTERVAL_MS * 2;
+
+/**
+ * `connecting` before the first message, `open` while messages flow, `offline` while
+ * reconnecting after a loss, `rejected` when the URL can't work anymore.
+ */
+export type SocketStatus = 'connecting' | 'open' | 'offline' | 'rejected';
+
+/** Backoff before reconnect attempt `attempt` (0-based): doubles from 1 s, capped at 30 s. */
+export function reconnectDelay(attempt: number, random: () => number = Math.random): number {
+  const base = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** attempt);
+  return Math.round(Math.min(RECONNECT_MAX_MS, base * (0.8 + 0.4 * random())));
+}
+
+/** The overlay socket URL on the page's own origin. */
+export function overlaySocketUrl(token: string, location: Pick<Location, 'protocol' | 'host'>) {
+  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+  return `${scheme}://${location.host}/ws/overlay?token=${encodeURIComponent(token)}`;
+}
+
+type SocketLike = Pick<WebSocket, 'send' | 'close' | 'readyState'> & {
+  onopen: ((event: Event) => void) | null;
+  onmessage: ((event: MessageEvent) => void) | null;
+  onclose: ((event: CloseEvent) => void) | null;
+  onerror: ((event: Event) => void) | null;
+};
+
+export type OverlaySocketOptions = {
+  url: string;
+  onMessage: (message: ServerMessage, receivedAt: number) => void;
+  onStatus: (status: SocketStatus) => void;
+  createSocket?: (url: string) => SocketLike;
+  now?: () => number;
+  random?: () => number;
+};
+
+export class OverlaySocket {
+  private socket: SocketLike | null = null;
+  private attempt = 0;
+  private stopped = false;
+  /** True until the current socket delivers its first valid message. */
+  private awaitingFirstMessage = false;
+  private lastMessageAt = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly createSocket: (url: string) => SocketLike;
+  private readonly now: () => number;
+  private readonly random: () => number;
+
+  constructor(private readonly options: OverlaySocketOptions) {
+    this.createSocket = options.createSocket ?? ((url) => new WebSocket(url));
+    this.now = options.now ?? Date.now;
+    this.random = options.random ?? Math.random;
+  }
+
+  start(): void {
+    this.stopped = false;
+    this.options.onStatus('connecting');
+    this.connect();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.clearTimers();
+    this.detach()?.close(1000, 'overlay closed');
+  }
+
+  private connect(): void {
+    const socket = this.createSocket(this.options.url);
+    this.socket = socket;
+    this.lastMessageAt = this.now();
+    this.awaitingFirstMessage = true;
+
+    socket.onmessage = (event) => {
+      if (typeof event.data !== 'string') return;
+      let json: unknown;
+      try {
+        json = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      const parsed = serverMessageSchema.safeParse(json);
+      if (!parsed.success) return;
+      this.lastMessageAt = this.now();
+      if (this.awaitingFirstMessage) {
+        // The server answered (the snapshot comes first): only now is the connection really up,
+        // so a server that accepts and drops sockets keeps backing off.
+        this.awaitingFirstMessage = false;
+        this.attempt = 0;
+        this.options.onStatus('open');
+      }
+      this.options.onMessage(parsed.data, this.lastMessageAt);
+    };
+
+    socket.onopen = () => {
+      this.pingTimer = setInterval(() => this.keepAlive(), PING_INTERVAL_MS);
+    };
+
+    socket.onclose = (event) => {
+      this.detach();
+      this.clearTimers();
+      if (this.stopped) return;
+      if (isOverlayUrlRejected(event.code)) {
+        this.stopped = true;
+        this.options.onStatus('rejected');
+        return;
+      }
+      this.scheduleReconnect();
+    };
+
+    // An error is always followed by a close event, which does the work.
+    socket.onerror = null;
+  }
+
+  private keepAlive(): void {
+    const socket = this.socket;
+    if (!socket) return;
+    if (this.now() - this.lastMessageAt > SILENCE_LIMIT_MS) {
+      // Half-open connection: closing it could wait for a handshake that never comes.
+      this.detach();
+      this.clearTimers();
+      socket.close(4000, 'silent connection');
+      this.scheduleReconnect();
+      return;
+    }
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }));
+  }
+
+  private scheduleReconnect(): void {
+    this.options.onStatus('offline');
+    const delay = reconnectDelay(this.attempt, this.random);
+    this.attempt += 1;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (!this.stopped) this.connect();
+    }, delay);
+  }
+
+  /** Forgets the current socket and its handlers; returns it so the caller can close it. */
+  private detach(): SocketLike | null {
+    const socket = this.socket;
+    if (socket) {
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onclose = null;
+      socket.onerror = null;
+    }
+    this.socket = null;
+    return socket;
+  }
+
+  private clearTimers(): void {
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.pingTimer = null;
+    this.reconnectTimer = null;
+  }
+}
