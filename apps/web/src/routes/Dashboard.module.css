@@ -1,0 +1,44 @@
+/* Dashboard (docs/SPEC.md §7.9): navy-800 side bar, content on navy-900. */
+.shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+
+.content {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 1200px;
+  padding: var(--space-8);
+}
+
+/* Coral text on navy only bold (§7.2). */
+.offline {
+  margin: 0;
+  color: var(--coral-400);
+  font-weight: var(--weight-bold);
+}
+
+.center {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-8) var(--space-4);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .content {
+    padding: var(--space-6) var(--space-4);
+  }
+}

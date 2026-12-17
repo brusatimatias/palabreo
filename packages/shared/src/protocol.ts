@@ -96,6 +96,14 @@ export const gamePhaseSchema = z.enum(GAME_PHASES);
 
 export type GamePhase = z.infer<typeof gamePhaseSchema>;
 
+/**
+ * A game under way: a round in progress (playing or paused) or the level-end screen before the
+ * next one. Region and round length can't change then (§7.9).
+ */
+export function isRunningPhase(phase: GamePhase): boolean {
+  return phase === 'playing' || phase === 'paused' || phase === 'levelEnd';
+}
+
 // ---------------------------------------------------------------------------
 // Payloads shared between incremental events and the snapshot
 // ---------------------------------------------------------------------------

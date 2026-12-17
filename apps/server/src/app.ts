@@ -9,6 +9,7 @@ import { registerOriginCheck } from './auth/origin';
 import { registerSession } from './auth/session';
 import type { Env } from './config/env';
 import { createDb, type Database } from './db/client';
+import { registerSecurityHeaders } from './http/security-headers';
 import { createEngineStore } from './db/engine-store';
 import { findResumableGame } from './db/repositories/game-sessions';
 import { getSettings } from './db/repositories/settings';
@@ -77,6 +78,12 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
             ],
             ...(env.NODE_ENV === 'development' && { transport: { target: 'pino-pretty' } }),
           },
+  });
+
+  // First, so every response carries them (API, upgrades and the web build).
+  await registerSecurityHeaders(app, {
+    publicBaseUrl: env.PUBLIC_BASE_URL,
+    production: env.NODE_ENV === 'production',
   });
 
   await app.register(healthRoutes);

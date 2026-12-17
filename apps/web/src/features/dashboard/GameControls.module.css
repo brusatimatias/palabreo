@@ -1,0 +1,17 @@
+.controls {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Coral text on navy only bold (§7.2). */
+.rejected {
+  margin: 0;
+  color: var(--coral-400);
+  font-weight: var(--weight-bold);
+}

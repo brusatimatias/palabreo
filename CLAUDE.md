@@ -40,7 +40,7 @@ pnpm workspaces (pnpm 10, pinned in `packageManager`; Node ≥ 22.22, `.nvmrc` =
 - `packages/shared` (`@palabreo/shared`) — types, Zod schemas for events/commands, `normalize()`, scoring, regions. The single source of truth used by server, web and dictionary.
 - `packages/dictionary` (`@palabreo/dictionary`) — offline pipeline (§6.3–6.4). Not deployed. Downloads go to `packages/dictionary/data/` (gitignored).
 - `apps/server` — Fastify 5: `src/app.ts` (`buildApp(env)`, used by tests with `app.inject`), `src/index.ts` (listen + graceful shutdown), `src/config/env.ts` (Zod-validated env), `routes/`, `db/` (Drizzle schema + `createDb`), `engine/`, `realtime/`, `adapters/`, `auth/`.
-- `apps/web` — React 19 + Vite + React Router 8: `src/router.tsx` (`/`, `/dashboard`, `/overlay/:token`), `src/design/` (`tokens.css`, `global.css`, base components), `src/features/`, `src/copy.ts`.
+- `apps/web` — React 19 + Vite + React Router 8: `src/router.tsx` (`/`, `/dashboard` with one sub-route per section, `/overlay/:token`), `src/design/` (`tokens.css`, `global.css`, base components), `src/features/` (`overlay`, `dashboard`), `src/realtime/socket.ts` (`GameSocket`, shared by overlay and dashboard), `src/api.ts` (same-origin JSON client), `src/copy.ts`.
 
 ## Technical decisions and gotchas
 
@@ -55,6 +55,7 @@ pnpm workspaces (pnpm 10, pinned in `packageManager`; Node ≥ 22.22, `.nvmrc` =
 - `GET /health` must never touch the database, so Render's health check doesn't keep Neon awake. More generally, DB queries happen only at login, settings, and round start/end; **never per chat message** (§12).
 - The game engine (`apps/server/src/engine/`) is pure functions (`applyGuess(state, msg, now) → { state, events }`, `tick`…): no I/O, timers or logging inside the rules. ESLint enforces it with `no-restricted-imports` on that folder. The server timer is the source of truth; clients only render `endsAt`/`serverNow`.
 - All external input (webhooks, Twitch events, dashboard commands, settings, env) is parsed with Zod before use. Event and command schemas live in `shared` and are shared with the web client.
+- Security headers (`apps/server/src/http/security-headers.ts`, `@fastify/helmet`): same-origin CSP, so no inline scripts/styles in HTML, no external fonts, and any new image host (e.g. platform avatar CDNs) must be added to `img-src`; only `/overlay/*` may be framed, and only by this origin (the dashboard's live preview).
 - Never log OAuth tokens, cookies or secrets: the Fastify logger redacts `authorization`, `cookie`, `*.access_token` and `*.refresh_token`; keep sensitive fields out of log objects anyway.
 - Styling is CSS Modules + the custom properties in `apps/web/src/design/tokens.css` (§7). No Tailwind, no hardcoded hex colors or font stacks outside `tokens.css`.
 - In production one process serves API, WebSocket, webhooks and the dashboard/overlay build (same origin, no CORS). The landing is a separate static build (§12). Unknown `/api/`, `/auth/`, `/ws/`, `/webhooks/` paths return JSON 404, never the SPA.

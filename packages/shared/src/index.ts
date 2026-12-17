@@ -6,6 +6,7 @@ export * from './chat';
 export * from './health';
 export * from './normalize';
 export * from './protocol';
+export * from './ranking';
 export * from './regions';
 export * from './rules';
 export * from './scoring';

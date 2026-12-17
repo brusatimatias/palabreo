@@ -104,6 +104,12 @@ describe('REGION_PROFILES', () => {
     expect(countryLabels[0]).toBe('Argentina');
   });
 
+  it('marks the named profiles and the countries, each group together', () => {
+    const kinds = REGION_PROFILES.map((profile) => profile.kind);
+    expect(kinds.slice(0, 5)).toEqual(Array(5).fill('profile'));
+    expect(kinds.slice(5).every((kind) => kind === 'country')).toBe(true);
+  });
+
   it('gives every profile a label and a help line', () => {
     for (const profile of REGION_PROFILES) {
       expect(profile.label).not.toBe('');

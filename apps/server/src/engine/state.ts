@@ -1,14 +1,15 @@
 // Game state held per channel by the engine (§5.2). Plain, immutable data: the pure rules take a
 // state and return a new one with the events to broadcast, so every rule is testable with an
 // explicit `now` and no timers.
-import type {
-  BoardAnswer,
-  GamePhase,
-  Player,
-  RankingEntry,
-  ServerEvent,
-  ServerEventOf,
-  Settings,
+import {
+  type BoardAnswer,
+  type GamePhase,
+  isRunningPhase,
+  type Player,
+  type RankingEntry,
+  type ServerEvent,
+  type ServerEventOf,
+  type Settings,
 } from '@palabreo/shared';
 
 /** Events the rules emit; the snapshot and connection status come from the runtime. */
@@ -103,10 +104,7 @@ export function createGameState(
   return { phase: 'idle', settings, level, round: null, levelEnd: null, gameOver: null, ranking };
 }
 
-/**
- * A game under way: a round in progress (playing or paused) or the level-end screen before the
- * next one. Region and round length can't change then (§7.9).
- */
+/** A game under way (`isRunningPhase` in `@palabreo/shared`, also used by the dashboard). */
 export function isGameRunning(state: GameState): boolean {
-  return state.phase === 'playing' || state.phase === 'paused' || state.phase === 'levelEnd';
+  return isRunningPhase(state.phase);
 }

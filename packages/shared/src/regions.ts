@@ -95,6 +95,8 @@ export type RegionProfile = {
   label: string;
   /** Help line shown under the option in the selector. */
   help: string;
+  /** Named profiles come first in the selector, then the countries (§7.9). */
+  kind: 'profile' | 'country';
   mask: number;
   /** Valid only in every region of the mask (intersection) instead of any (union). */
   requiresAll: boolean;
@@ -105,6 +107,7 @@ const NAMED_PROFILES: readonly RegionProfile[] = [
     id: 'general',
     label: 'General',
     help: 'Solo palabras que se usan en todos los países',
+    kind: 'profile',
     mask: ALL_REGIONS_MASK,
     requiresAll: true,
   },
@@ -112,6 +115,7 @@ const NAMED_PROFILES: readonly RegionProfile[] = [
     id: 'todo',
     label: 'Todo el español',
     help: 'Palabras que se usan en al menos un país',
+    kind: 'profile',
     mask: ALL_REGIONS_MASK,
     requiresAll: false,
   },
@@ -119,6 +123,7 @@ const NAMED_PROFILES: readonly RegionProfile[] = [
     id: 'rioplatense',
     label: 'Rioplatense',
     help: 'Palabras que se usan en Argentina o Uruguay',
+    kind: 'profile',
     mask: regionsMask(['es_AR', 'es_UY']),
     requiresAll: false,
   },
@@ -126,6 +131,7 @@ const NAMED_PROFILES: readonly RegionProfile[] = [
     id: 'espana',
     label: 'España',
     help: 'Palabras que se usan en España',
+    kind: 'profile',
     mask: regionBit('es_ES'),
     requiresAll: false,
   },
@@ -133,6 +139,7 @@ const NAMED_PROFILES: readonly RegionProfile[] = [
     id: 'mexico',
     label: 'México',
     help: 'Palabras que se usan en México',
+    kind: 'profile',
     mask: regionBit('es_MX'),
     requiresAll: false,
   },
@@ -142,6 +149,7 @@ const COUNTRY_PROFILES: readonly RegionProfile[] = REGION_CODES.map((code) => ({
   id: code,
   label: REGION_NAMES[code],
   help: `Palabras que se usan en ${REGION_NAMES[code]}`,
+  kind: 'country' as const,
   mask: regionBit(code),
   requiresAll: false,
 })).sort((a, b) => a.label.localeCompare(b.label, 'es'));

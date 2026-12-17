@@ -1,0 +1,48 @@
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 560px;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  background: var(--cream-100);
+  color: var(--text-on-light);
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-32);
+  object-fit: cover;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-20);
+  font-weight: var(--weight-extrabold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* Coral text on navy only bold (§7.2). */
+.error {
+  margin: 0;
+  color: var(--coral-400);
+  font-weight: var(--weight-bold);
+}
