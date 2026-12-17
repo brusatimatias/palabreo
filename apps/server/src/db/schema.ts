@@ -49,10 +49,11 @@ export const streamers = pgTable(
     accessToken: text(),
     refreshToken: text(),
     tokenExpiresAt: timestamp({ withTimezone: true }),
-    overlayToken: text().notNull().unique(),
+    // Constraint names are explicit: drizzle-kit would build them from the camelCase keys.
+    overlayToken: text().notNull().unique('streamers_overlay_token_unique'),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique().on(t.platform, t.platformUserId)],
+  (t) => [unique('streamers_platform_user_unique').on(t.platform, t.platformUserId)],
 );
 
 export const settings = pgTable(
