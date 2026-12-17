@@ -1,7 +1,7 @@
 import type { MeResponse } from '@palabreo/shared';
 import { useCallback, useEffect } from 'react';
 import { Outlet } from 'react-router';
-import { apiSend } from '../api';
+import { apiSend, isUnauthorized } from '../api';
 import { copy } from '../copy';
 import { Button } from '../design/Button';
 import type { DashboardContext } from '../features/dashboard/context';
@@ -59,14 +59,22 @@ function DashboardShell({ me, refresh, update, clear }: DashboardShellProps) {
   }, [status, refresh]);
 
   const logOut = useCallback(async () => {
-    await apiSend('/auth/logout', { method: 'POST' });
+    try {
+      await apiSend('/auth/logout', { method: 'POST' });
+    } catch (error) {
+      // Already logged out: nothing left to end.
+      if (!isUnauthorized(error)) throw error;
+    }
     clear();
   }, [clear]);
+
+  const checkSession = useCallback(() => void refresh(), [refresh]);
 
   const context: DashboardContext = {
     me,
     updateMe: update,
     logOut,
+    checkSession,
     game: state,
     socketStatus: status,
     send,

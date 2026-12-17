@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isOverlayUrlRejected, OVERLAY_CLOSE_CODES, PING_INTERVAL_MS } from '@palabreo/shared';
 import {
+  dashboardSocketUrl,
   GameSocket,
   overlaySocketUrl,
   RECONNECT_MAX_MS,
@@ -60,6 +61,17 @@ describe('overlaySocketUrl', () => {
     );
     expect(overlaySocketUrl('tok', { protocol: 'http:', host: 'localhost:5173' })).toBe(
       'ws://localhost:5173/ws/overlay?token=tok',
+    );
+  });
+});
+
+describe('dashboardSocketUrl', () => {
+  it('uses the page origin', () => {
+    expect(dashboardSocketUrl({ protocol: 'https:', host: 'palabreo.app' })).toBe(
+      'wss://palabreo.app/ws/dashboard',
+    );
+    expect(dashboardSocketUrl({ protocol: 'http:', host: 'localhost:5173' })).toBe(
+      'ws://localhost:5173/ws/dashboard',
     );
   });
 });
@@ -191,5 +203,41 @@ describe('GameSocket', () => {
     first.drop(1006);
     vi.advanceTimersByTime(RECONNECT_MAX_MS * 2);
     expect(sockets).toHaveLength(1);
+  });
+
+  it('sends commands only while the socket is open', () => {
+    expect(socket.send({ type: 'game.pause' })).toBe(false);
+    current().open();
+    expect(socket.send({ type: 'game.pause' })).toBe(true);
+    expect(current().sent).toEqual([JSON.stringify({ type: 'game.pause' })]);
+    current().drop(1006);
+    expect(socket.send({ type: 'game.resume' })).toBe(false);
+  });
+});
+
+describe('GameSocket without final close codes (dashboard)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('keeps reconnecting after any close code', () => {
+    vi.useFakeTimers();
+    const sockets: FakeSocket[] = [];
+    const statuses: SocketStatus[] = [];
+    const socket = new GameSocket({
+      url: 'ws://test/ws/dashboard',
+      onMessage: () => undefined,
+      onStatus: (status) => statuses.push(status),
+      createSocket: () => {
+        const fake = new FakeSocket();
+        sockets.push(fake);
+        return fake;
+      },
+      random: () => 0.5,
+    });
+    socket.start();
+    sockets[0]!.drop(OVERLAY_CLOSE_CODES.invalidToken);
+    vi.advanceTimersByTime(RECONNECT_MAX_MS);
+    expect(statuses).not.toContain('rejected');
+    expect(sockets).toHaveLength(2);
+    socket.stop();
   });
 });

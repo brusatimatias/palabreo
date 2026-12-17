@@ -3,6 +3,8 @@ import {
   chatMessageSchema,
   commandSchema,
   dashboardClientMessageSchema,
+  GAME_PHASES,
+  isRunningPhase,
   overlayClientMessageSchema,
   serverEventSchema,
   serverMessageSchema,
@@ -93,6 +95,12 @@ const events: ServerEvent[] = [
   { type: 'game.resumed', endsAt: now + 42_000, locks: [], serverNow: now },
   { type: 'connection.status', status: 'restarting' },
 ];
+
+describe('isRunningPhase', () => {
+  it('is true for a round in progress or the level-end screen', () => {
+    expect(GAME_PHASES.filter(isRunningPhase)).toEqual(['playing', 'paused', 'levelEnd']);
+  });
+});
 
 describe('serverEventSchema', () => {
   it('covers every event type of §5.4', () => {

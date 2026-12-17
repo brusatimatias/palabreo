@@ -8,6 +8,8 @@ export type DashboardContext = {
   me: MeResponse;
   updateMe: (patch: Partial<MeResponse>) => void;
   logOut: () => Promise<void>;
+  /** After a 401 anywhere: reads the session again, and a gone session shows the login. */
+  checkSession: () => void;
   game: DashboardState;
   socketStatus: SocketStatus;
   send: (command: Command) => boolean;

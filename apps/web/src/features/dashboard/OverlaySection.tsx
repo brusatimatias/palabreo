@@ -1,6 +1,6 @@
 import { overlayTokenRotateResponseSchema } from '@palabreo/shared';
 import { useEffect, useId, useRef, useState } from 'react';
-import { apiJson } from '../../api';
+import { apiJson, isUnauthorized } from '../../api';
 import { copy } from '../../copy';
 import { Button } from '../../design/Button';
 import { Panel } from '../../design/Panel';
@@ -22,7 +22,7 @@ type RegenerateState = 'idle' | 'confirming' | 'busy' | 'done' | 'failed';
  * (§8), so the overlays open with it ask for the new one.
  */
 export function OverlaySection() {
-  const { me, updateMe } = useDashboard();
+  const { me, updateMe, checkSession } = useDashboard();
   const id = useId();
   const [shown, setShown] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>('idle');
@@ -60,8 +60,9 @@ export function OverlaySection() {
       updateMe({ overlayUrl });
       setCopyState('idle');
       setRegenerate('done');
-    } catch {
+    } catch (error) {
       setRegenerate('failed');
+      if (isUnauthorized(error)) checkSession();
     }
   }
 

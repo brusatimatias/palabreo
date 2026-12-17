@@ -15,7 +15,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 6 | Realtime and dev adapter | `realtime` | ✅ |
 | 7 | Design system | `design-system` | ✅ |
 | 8 | Overlay | `overlay` | ✅ |
-| 9 | Dashboard | `dashboard` | 🟨 |
+| 9 | Dashboard | `dashboard` | ✅ |
 | 10 | Twitch | `twitch` | ⬜ |
 | 11 | Kick | `kick` | ⬜ |
 | 12 | Lifecycle and restarts | `lifecycle` | ⬜ |

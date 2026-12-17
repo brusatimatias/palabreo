@@ -1,9 +1,10 @@
 import { type FormEvent, useId, useState } from 'react';
-import { ApiError, apiSend } from '../../api';
+import { ApiError, apiSend, isUnauthorized } from '../../api';
 import { copy } from '../../copy';
 import { Button } from '../../design/Button';
 import { Panel } from '../../design/Panel';
 import styles from './ChatSimulator.module.css';
+import { useDashboard } from './context';
 
 const text = copy.dashboard.game.simulator;
 
@@ -15,6 +16,7 @@ export const SIMULATED_USERS = ['juli', 'pepe', 'caro', 'tomi'] as const;
  * dev adapter, with the same validation and rate limits as a real chat.
  */
 export function ChatSimulator() {
+  const { checkSession } = useDashboard();
   const id = useId();
   const [username, setUsername] = useState<string>(SIMULATED_USERS[0]);
   const [message, setMessage] = useState('');
@@ -34,6 +36,7 @@ export function ChatSimulator() {
           ? text.notConnected
           : text.failed,
       );
+      if (isUnauthorized(failure)) checkSession();
     }
   }
 

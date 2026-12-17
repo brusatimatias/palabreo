@@ -27,8 +27,8 @@ const COUNTRIES = REGION_PROFILES.filter((profile) => profile.kind === 'country'
  * while a game runs; they apply from the next one.
  */
 export function SettingsSection() {
-  const { game } = useDashboard();
-  const { settings, loadFailed, status, change, retry } = useSettings();
+  const { game, checkSession } = useDashboard();
+  const { settings, loadFailed, status, change, retry } = useSettings(checkSession);
   const id = useId();
   const running = game.game.synced && isRunningPhase(game.game.phase);
 

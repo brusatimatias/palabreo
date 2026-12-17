@@ -11,6 +11,8 @@ export function AccountSection() {
   const { me, logOut } = useDashboard();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // A blocked or broken avatar falls back to the initial (§8: the CSP limits image hosts).
+  const [avatarBroken, setAvatarBroken] = useState(false);
   const platform = copy.dashboard.account.platform[me.platform];
 
   async function handleLogOut() {
@@ -28,8 +30,15 @@ export function AccountSection() {
   return (
     <Section title={copy.dashboard.account.title}>
       <Panel className={styles.card}>
-        {me.avatarUrl ? (
-          <img className={styles.avatar} src={me.avatarUrl} alt="" width={64} height={64} />
+        {me.avatarUrl && !avatarBroken ? (
+          <img
+            className={styles.avatar}
+            src={me.avatarUrl}
+            alt=""
+            width={64}
+            height={64}
+            onError={() => setAvatarBroken(true)}
+          />
         ) : (
           <span className={styles.avatar} aria-hidden="true">
             {me.displayName.charAt(0).toLocaleUpperCase('es')}

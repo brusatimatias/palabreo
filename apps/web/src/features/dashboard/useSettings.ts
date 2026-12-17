@@ -2,13 +2,14 @@
 // short pause, merging the fields changed meanwhile. One request at a time; edits made while it
 // runs go in the next one, so a slow response never undoes them.
 import {
+  ROUND_LOCKED_SETTINGS,
   type Settings,
   SETTINGS_LOCKED_ERROR,
   type SettingsPatch,
   settingsSchema,
 } from '@palabreo/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, apiJson } from '../../api';
+import { ApiError, apiJson, isUnauthorized } from '../../api';
 
 /** Wait after the last change before saving: a slider drag sends one request, not dozens. */
 export const SAVE_DELAY_MS = 500;
@@ -22,10 +23,18 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'locked';
 
 const isEmpty = (patch: SettingsPatch) => Object.keys(patch).length === 0;
 
+/** A patch without the fields a running game locks (§7.9). */
+function withoutLockedFields(patch: SettingsPatch): SettingsPatch {
+  const rest = { ...patch };
+  for (const field of ROUND_LOCKED_SETTINGS) delete rest[field];
+  return rest;
+}
+
 const fetchSettings = (signal?: AbortSignal) =>
   apiJson('/api/settings', settingsSchema, { signal });
 
-export function useSettings() {
+/** `onUnauthorized` runs when the session is gone (a 401), to bring back the login screen. */
+export function useSettings(onUnauthorized: () => void) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [status, setStatus] = useState<SaveStatus>('idle');
@@ -44,6 +53,7 @@ export function useSettings() {
     // A running save picks up whatever is pending when it ends.
     if (inFlight.current) return;
     inFlight.current = true;
+    let locked = false;
     try {
       while (!isEmpty(pending.current)) {
         const patch = pending.current;
@@ -51,30 +61,35 @@ export function useSettings() {
         setStatus('saving');
         try {
           show(await apiJson('/api/settings', settingsSchema, { method: 'PATCH', body: patch }));
-          if (isEmpty(pending.current)) setStatus('saved');
         } catch (error) {
           if (error instanceof ApiError && error.code === SETTINGS_LOCKED_ERROR) {
-            // A game started meanwhile: the locked fields go back to their saved values.
+            // A game started meanwhile: the locked fields go back to their saved values and the
+            // other edits (of this patch and later ones) are still saved.
+            locked = true;
+            pending.current = withoutLockedFields({ ...patch, ...pending.current });
             // If that read fails too, the screen keeps the edit until the next load.
             await fetchSettings().then(show, () => undefined);
-            setStatus('locked');
-          } else {
-            // Kept for the next try, under any newer edit of the same field.
-            pending.current = { ...patch, ...pending.current };
-            setStatus('error');
+            continue;
           }
+          // Kept for the next try, under any newer edit of the same field.
+          pending.current = { ...patch, ...pending.current };
+          setStatus('error');
+          if (isUnauthorized(error)) onUnauthorized();
           return;
         }
       }
+      setStatus(locked ? 'locked' : 'saved');
     } finally {
       inFlight.current = false;
     }
-  }, [show]);
+  }, [show, onUnauthorized]);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchSettings(controller.signal).then(show, () => {
-      if (!controller.signal.aborted) setLoadFailed(true);
+    fetchSettings(controller.signal).then(show, (error: unknown) => {
+      if (controller.signal.aborted) return;
+      setLoadFailed(true);
+      if (isUnauthorized(error)) onUnauthorized();
     });
     return () => {
       controller.abort();
@@ -84,7 +99,7 @@ export function useSettings() {
         void flush();
       }
     };
-  }, [show, flush]);
+  }, [show, flush, onUnauthorized]);
 
   /** Applies a change on screen at once and schedules its save. */
   const change = useCallback(
@@ -104,8 +119,11 @@ export function useSettings() {
       void flush();
       return;
     }
-    fetchSettings().then(show, () => setLoadFailed(true));
-  }, [settings, flush, show]);
+    fetchSettings().then(show, (error: unknown) => {
+      setLoadFailed(true);
+      if (isUnauthorized(error)) onUnauthorized();
+    });
+  }, [settings, flush, show, onUnauthorized]);
 
   return { settings, loadFailed, status, change, retry };
 }
