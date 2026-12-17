@@ -46,6 +46,24 @@ jobs:
     name: Tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Integration-test database, same Postgres major as docker-compose and Neon (§12).
+    # The server tests migrate it before running and fail if TEST_DATABASE_URL is missing.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: palabreo
+          POSTGRES_PASSWORD: palabreo
+          POSTGRES_DB: palabreo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U palabreo -d palabreo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://palabreo:palabreo@localhost:5432/palabreo_test
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

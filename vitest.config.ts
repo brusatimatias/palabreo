@@ -26,6 +26,10 @@ export default defineConfig({
           root: './apps/server',
           include: ['tests/**/*.test.ts'],
           environment: 'node',
+          // Migrates the integration-test database (TEST_DATABASE_URL) before the run.
+          globalSetup: ['./tests/setup/test-database.ts'],
+          // Database tests share one database and empty it before each test: one file at a time.
+          fileParallelism: false,
         },
       },
       {

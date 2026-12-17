@@ -12,8 +12,8 @@ export const BOARD_REPEAT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const DEFAULT_CANDIDATES = 50;
 
 /**
- * Boards with a seed of `length` letters for a channel, in random order: those not played
- * in the last 30 days first, then the recently played ones as a fallback. Returning the
+ * Boards with a seed of `length` letters for a channel: those not played in the last 30 days
+ * first, in random order, then the recently played ones as a fallback, least recent first. Returning the
  * fallback in the same list means a channel never runs out of boards, and a fresh board
  * that doesn't fit the region profile can be skipped in favor of the next one.
  */
@@ -29,16 +29,24 @@ export async function findBoardCandidates(
   const since = new Date(now.getTime() - BOARD_REPEAT_WINDOW_MS);
   const playedRecently = sql<boolean>`coalesce(${playedBoards.playedAt} > ${since.toISOString()}::timestamptz, false)`;
 
-  return db
-    .select(getTableColumns(boards))
-    .from(boards)
-    .leftJoin(
-      playedBoards,
-      and(eq(playedBoards.boardId, boards.id), eq(playedBoards.streamerId, streamerId)),
-    )
-    .where(eq(boards.length, length))
-    .orderBy(playedRecently, sql`random()`)
-    .limit(limit);
+  return (
+    db
+      .select(getTableColumns(boards))
+      .from(boards)
+      .leftJoin(
+        playedBoards,
+        and(eq(playedBoards.boardId, boards.id), eq(playedBoards.streamerId, streamerId)),
+      )
+      .where(eq(boards.length, length))
+      // Fresh boards first; then recent ones by date (fresh ones all get null there, so
+      // random() shuffles them).
+      .orderBy(
+        playedRecently,
+        sql`case when ${playedRecently} then ${playedBoards.playedAt} end`,
+        sql`random()`,
+      )
+      .limit(limit)
+  );
 }
 
 /** Records that a channel played a board (replaying one moves its date forward). */

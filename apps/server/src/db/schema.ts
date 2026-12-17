@@ -22,6 +22,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
@@ -124,7 +125,13 @@ export const gameSessions = pgTable(
     /** Saved at the end of each level, to continue after a restart (§12). */
     snapshot: jsonb().$type<GameSnapshot>(),
   },
-  (t) => [index().on(t.streamerId, t.startedAt)],
+  (t) => [
+    index().on(t.streamerId, t.startedAt),
+    // At most one open game per streamer (createGameSession closes the previous one).
+    uniqueIndex('game_sessions_one_open_per_streamer')
+      .on(t.streamerId)
+      .where(sql`${t.endedAt} is null`),
+  ],
 );
 
 /**
@@ -142,5 +149,5 @@ export const playedBoards = pgTable(
       .references(() => boards.id, { onDelete: 'cascade' }),
     playedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.streamerId, t.boardId] }), index().on(t.streamerId, t.playedAt)],
+  (t) => [primaryKey({ columns: [t.streamerId, t.boardId] })],
 );
