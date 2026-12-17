@@ -390,7 +390,7 @@ Reglas:
 **Cartel de acierto (`FoundToast`)**
 - "¡@usuario encontró **CANCIÓN**! +18", en el centro-bajo del overlay.
 - Fondo `--mustard-500`, texto `--text-on-light`, sombra dura `--mustard-600`.
-- Palabra completa: borde de 3 px coral y el texto "¡PALABRA COMPLETA! ×2".
+- Palabra completa: borde de 3 px `--cream-100` (el coral nunca marca un acierto, §7.1; decidido el 2026-12-17) y el texto "¡PALABRA COMPLETA! ×2".
 - Si llegan varios aciertos seguidos, se encolan (máximo 3 en cola; los más viejos se descartan).
 
 **Pantalla de fin de nivel**

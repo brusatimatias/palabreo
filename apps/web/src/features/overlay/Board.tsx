@@ -44,6 +44,7 @@ export function Board({ round, layout, now, clockOffset, paused, ended, roundKey
         total={round.slots.length}
         goal={round.goal}
         goalReached={round.goalReached}
+        paused={paused}
       />
       <Letters key={roundKey} tiles={round.tiles} layout={layout} />
       <Slots slots={round.slots} layout={layout} liveFound={round.liveFound} />

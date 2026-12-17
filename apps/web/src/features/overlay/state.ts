@@ -124,11 +124,17 @@ function applyMessage(
 ): OverlayState {
   switch (message.type) {
     case 'state.snapshot': {
+      // A snapshot of the round already on screen (settings change, reconnection) keeps its
+      // tiles and animations; only a different round enters again.
+      const same = message.round !== null && isSameRound(state.round, message.round);
       const round: OverlayRound | null = message.round && {
         level: message.round.level,
         region: message.round.region,
-        tiles: newTiles(message.round.letters),
-        liveFound: [],
+        tiles:
+          same && state.round
+            ? shuffledTiles(state.round.tiles, message.round.letters)
+            : newTiles(message.round.letters),
+        liveFound: same && state.round ? state.round.liveFound : [],
         slots: message.round.slots,
         goal: message.round.goal,
         goalReached: message.round.goalReached,
@@ -142,7 +148,7 @@ function applyMessage(
       return {
         ...state,
         synced: true,
-        roundKey: state.roundKey + 1,
+        roundKey: same ? state.roundKey : state.roundKey + 1,
         phase: message.phase,
         chat: message.connection,
         layout: message.overlay.layout,
@@ -195,7 +201,7 @@ function applyMessage(
       const slots = state.round.slots.map((slot) =>
         slot.index === message.slotIndex ? { ...slot, found } : slot,
       );
-      const toasts = [...state.toasts, { ...found, id: state.nextToastId }].slice(-TOAST_QUEUE_MAX);
+      const toasts = enqueueToast(state.toasts, { ...found, id: state.nextToastId });
       return {
         ...state,
         round: { ...state.round, slots, liveFound: [...state.round.liveFound, message.slotIndex] },
@@ -346,4 +352,21 @@ export function shuffledTiles(
     const [tile] = unused.splice(index, 1);
     return tile!;
   });
+}
+
+/**
+ * Queues a toast (max 3, §7.5). The head is on screen, so when the queue is full the oldest
+ * *waiting* toast is dropped instead of cutting the one being read.
+ */
+function enqueueToast(toasts: readonly Toast[], toast: Toast): Toast[] {
+  const [head, ...waiting] = toasts;
+  if (!head) return [toast];
+  return [head, ...[...waiting, toast].slice(-(TOAST_QUEUE_MAX - 1))];
+}
+
+/** Whether a snapshot's round is the one already shown: same level and the same seed letters. */
+function isSameRound(current: OverlayRound | null, next: { level: number; letters: string[] }) {
+  if (!current || current.level !== next.level) return false;
+  const sorted = (letters: readonly string[]) => [...letters].sort().join('');
+  return sorted(current.tiles.map((tile) => tile.letter)) === sorted(next.letters);
 }

@@ -78,6 +78,53 @@ jobs:
       - name: Test
         run: pnpm test
 
+  e2e:
+    name: E2E smoke (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The overlay smoke test (§10) runs the real server and the Vite dev build on its own
+    # database, which the server command migrates, empties and seeds before booting.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: palabreo
+          POSTGRES_PASSWORD: palabreo
+          POSTGRES_DB: palabreo_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U palabreo -d palabreo_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgres://palabreo:palabreo@localhost:5432/palabreo_e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright's Chromium
+        run: pnpm --filter e2e exec playwright install --with-deps chromium
+
+      - name: Smoke test
+        run: pnpm test:e2e
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
+
   build:
     name: Build
     runs-on: ubuntu-latest

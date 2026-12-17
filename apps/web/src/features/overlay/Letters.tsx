@@ -49,7 +49,8 @@ export function Letters({ tiles, layout }: LettersProps) {
         );
       }
     }
-  }, [order, reducedMotion]);
+    // A layout change moves every tile: re-measure so the next shuffle starts from there.
+  }, [order, reducedMotion, layout]);
 
   return (
     <div

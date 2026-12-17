@@ -41,8 +41,10 @@
 
 .low {
   color: var(--coral-500);
+}
 
-  /* Under 15 s (§7.7): a 1 → 1.06 pulse every second. */
+/* Under 15 s (§7.7): a 1 → 1.06 pulse every second; still while paused. */
+.pulse {
   animation: pulse 1s ease-in-out infinite;
 }
 
@@ -152,7 +154,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .low,
+  .pulse,
   .reached {
     animation: none;
   }

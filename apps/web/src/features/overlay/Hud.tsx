@@ -15,6 +15,8 @@ export type HudProps = {
   total: number;
   goal: number;
   goalReached: boolean;
+  /** Paused: the timer stays still (no pulse) behind the veil. */
+  paused: boolean;
 };
 
 /** Top bar (§7.5): level, region, timer and progress towards the goal. */
@@ -27,6 +29,7 @@ export function Hud({
   total,
   goal,
   goalReached,
+  paused,
 }: HudProps) {
   const low = timeLeftMs > 0 && timeLeftMs < LOW_TIME_MS;
   const share = (value: number) => (total > 0 ? Math.min(100, (value / total) * 100) : 0);
@@ -39,7 +42,7 @@ export function Hud({
       </div>
 
       <div
-        className={cx(styles.timer, low && styles.low)}
+        className={cx(styles.timer, low && styles.low, low && !paused && styles.pulse)}
         role="timer"
         aria-label={copy.hud.timeLeft}
         data-low={low}

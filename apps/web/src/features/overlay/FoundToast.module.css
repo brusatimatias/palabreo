@@ -34,7 +34,8 @@
 }
 
 .fullWord {
-  border-color: var(--coral-500);
+  /* Cream, not coral: coral never marks a success (§7.1, §7.5). */
+  border-color: var(--cream-100);
 }
 
 .badge {

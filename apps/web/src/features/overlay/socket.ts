@@ -105,6 +105,8 @@ export class OverlaySocket {
       this.options.onMessage(parsed.data, this.lastMessageAt);
     };
 
+    // Keepalive starts once open: a socket stuck connecting is left to the browser's own
+    // handshake timeout, which ends in a close event like any other failure.
     socket.onopen = () => {
       this.pingTimer = setInterval(() => this.keepAlive(), PING_INTERVAL_MS);
     };
