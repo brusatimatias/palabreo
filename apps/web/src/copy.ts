@@ -120,6 +120,37 @@ export const copy = {
       },
       sound: 'Sonidos en el overlay',
     },
+    overlay: {
+      urlTitle: 'URL del overlay',
+      urlHelp:
+        'Es privada: con ella cualquiera puede mostrar tu partida. No la muestres en el stream.',
+      urlLabel: 'URL del overlay',
+      hidden: 'URL oculta',
+      show: 'Mostrar',
+      hide: 'Ocultar',
+      copy: 'Copiar',
+      copied: 'Copiada ✓',
+      copyFailed: 'No pudimos copiarla. Mostrala y copiala a mano.',
+      stepsTitle: 'Cómo agregarlo en OBS',
+      steps: [
+        'Copiá la URL con el botón "Copiar".',
+        'En OBS, en Fuentes, tocá "+" y elegí "Navegador".',
+        'Pegá la URL en el campo URL y poné 1920 de ancho y 1080 de alto.',
+        'Aceptá: vas a ver "Esperando que arranque la partida…" sobre tu escena.',
+        'Volvé a Partida y tocá Iniciar.',
+      ],
+      keepOpen:
+        'Dejá este dashboard abierto mientras jugás: es lo que mantiene conectado el chat de tu canal.',
+      regenerateTitle: 'Regenerar URL',
+      regenerateHelp:
+        'Si la URL se filtró, generá una nueva. La anterior deja de funcionar en el acto.',
+      regenerate: 'Regenerar URL',
+      confirm: '¿Seguro? La URL actual deja de andar y vas a tener que pegar la nueva en OBS.',
+      confirmYes: 'Sí, regenerar',
+      confirmNo: 'Cancelar',
+      regenerated: 'Listo: URL nueva. Acordate de pegarla en OBS.',
+      regenerateFailed: 'No pudimos regenerar la URL. Probá de nuevo.',
+    },
     account: {
       title: 'Cuenta',
       platform: { twitch: 'Twitch', kick: 'Kick', dev: 'Desarrollo' },
