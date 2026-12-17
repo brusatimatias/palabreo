@@ -282,6 +282,7 @@ Pipeline offline, reproducible y con un comando por paso:
 - Las **semillas** se eligen **solo entre palabras del perfil `general`**, de 6 a 9 letras, para que un mismo tablero sirva en cualquier región.
 - Para cada semilla se calculan sus subanagramas (comparando multiconjuntos de letras) contra **toda** la tabla `words`, y cada respuesta se guarda con su bitmask.
 - Una semilla se guarda como tablero si, para el perfil `general`, tiene entre 15 y 40 respuestas.
+- Las semillas que son anagramas entre sí ("ramas"/"armas") tienen las mismas letras y las mismas respuestas: se guarda un solo tablero por conjunto de letras, con la palabra `general` más frecuente como semilla.
 - En tiempo de juego, las respuestas se filtran por el perfil del canal; si un tablero queda fuera del rango 15–40 para ese perfil, se descarta y se elige otro.
 - Objetivo: al menos 300 tableros por cada largo de semilla.
 - Comando: `pnpm dictionary:build-boards`.

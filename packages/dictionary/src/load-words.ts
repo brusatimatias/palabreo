@@ -7,6 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { readAbbreviations } from './abbreviations';
+import { unpooledDatabaseUrl } from './database-url';
 import { downloadSources } from './download';
 import { collectRegionWords } from './expand';
 import { parseFrequencyList } from './frequency';
@@ -55,12 +56,7 @@ for (const line of buildReport(words)) console.log(`  ${line}`);
 if (values['dry-run']) {
   console.log('Dry run: the database was not touched.');
 } else {
-  // Direct endpoint only: COPY and a long transaction don't work through Neon's pooler (§12).
-  const databaseUrl = process.env.DATABASE_URL_UNPOOLED;
-  if (!databaseUrl) throw new Error('Set DATABASE_URL_UNPOOLED to load the words.');
-  if (new URL(databaseUrl).hostname.includes('-pooler')) {
-    throw new Error("DATABASE_URL_UNPOOLED points to Neon's pooler: use the direct endpoint.");
-  }
+  const databaseUrl = unpooledDatabaseUrl('load the words');
   console.log('4. Loading `words`');
   const { rows, tableSize } = await loadWords(databaseUrl, words);
   console.log(`  ${rows} rows loaded, table size ${tableSize}`);
