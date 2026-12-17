@@ -7,6 +7,7 @@
 import {
   type ChatMessage,
   type Command,
+  type CommandRejectionReason,
   type RegionProfileId,
   type RankingEntry,
   SEED_LENGTH,
@@ -30,6 +31,17 @@ import {
   type Transition,
 } from './state';
 import { isNextRoundDue, nextDeadline, tick } from './tick';
+
+/** A command refused by the rules, with the reason the dashboard is told (§5.5). */
+export class CommandRejectedError extends Error {
+  constructor(
+    readonly reason: Exclude<CommandRejectionReason, 'internal'>,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'CommandRejectedError';
+  }
+}
 
 /** A stored board as the database returns it; `answers` is parsed before use. */
 export type StoredBoard = { id: number; seed: string; answers: unknown };
@@ -194,11 +206,13 @@ export class GameEngine {
   private async startGame(channelId: string, from: 'new' | 'saved'): Promise<void> {
     const previous = this.games.get(channelId);
     if (from === 'saved' && previous && isGameRunning(previous.state)) {
-      throw new Error("A game is running: it can't be continued from a saved level");
+      throw new CommandRejectedError('gameRunning', "A game is running: it can't be continued");
     }
     // A saved game is looked up before createGameSession, which would close it.
     const resumable = from === 'saved' ? await this.store.findResumableGame(channelId) : null;
-    if (from === 'saved' && !resumable) throw new Error('There is no saved game to continue');
+    if (from === 'saved' && !resumable) {
+      throw new CommandRejectedError('noSavedGame', 'There is no saved game to continue');
+    }
 
     // Detach the previous game before any other await: chat stops reaching it, its timer
     // stops, and its session is closed exactly once. If a write below fails, the channel is

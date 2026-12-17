@@ -36,6 +36,8 @@ export class DevChatAdapter implements ChatAdapter {
    */
   simulate(channelId: string, { username, text }: SimulatedMessage): void {
     if (!this.channels.has(channelId)) throw new Error(`Dev channel ${channelId} is not connected`);
+    // Lowercased for identity only (Ana and ana are one player), not for comparing words,
+    // which always goes through normalize() (§6.5).
     const message: ChatMessage = {
       platform: 'dev',
       channelId,

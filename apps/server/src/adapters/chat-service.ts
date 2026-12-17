@@ -17,6 +17,8 @@ export class ChatService {
   private readonly adapters = new Map<Platform, ChatAdapter>();
   private readonly limiter = new ChatRateLimiter();
   private readonly connected = new Set<string>();
+  /** Connects in flight: a second dashboard opening meanwhile waits for the same one. */
+  private readonly connecting = new Map<string, Promise<void>>();
   private readonly options: ChatServiceOptions;
   private readonly now: () => number;
 
@@ -37,9 +39,20 @@ export class ChatService {
     return this.connected.has(channelId);
   }
 
-  /** Starts listening to a channel's chat; a no-op when it already is. */
-  async connect(channel: ConnectedChannel): Promise<void> {
-    if (this.connected.has(channel.channelId)) return;
+  /**
+   * Starts listening to a channel's chat; a no-op when it already is, and concurrent calls
+   * share one connection (no duplicate platform subscriptions).
+   */
+  connect(channel: ConnectedChannel): Promise<void> {
+    if (this.connected.has(channel.channelId)) return Promise.resolve();
+    const inFlight = this.connecting.get(channel.channelId);
+    if (inFlight) return inFlight;
+    const attempt = this.open(channel).finally(() => this.connecting.delete(channel.channelId));
+    this.connecting.set(channel.channelId, attempt);
+    return attempt;
+  }
+
+  private async open(channel: ConnectedChannel): Promise<void> {
     this.options.onStatus(channel.channelId, 'connecting');
     try {
       const adapter = this.adapters.get(channel.platform);
@@ -61,6 +74,11 @@ export class ChatService {
 
   private receive(message: ChatMessage): void {
     if (!this.limiter.allow(message.channelId, message.userId, this.now())) return;
-    this.options.onMessage(message);
+    try {
+      this.options.onMessage(message);
+    } catch (error) {
+      // A failure must never reach the adapter's loop (EventSub socket, Kick webhook).
+      this.options.onError(message.channelId, error);
+    }
   }
 }

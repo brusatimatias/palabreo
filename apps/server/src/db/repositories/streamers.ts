@@ -7,6 +7,9 @@ import { streamers } from '../schema';
 
 export type Streamer = typeof streamers.$inferSelect;
 
+/** 32 random bytes in base64url: 43 characters. */
+export const OVERLAY_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
 /** Long and random: it is the only credential of the overlay URL (§5.3). */
 export function generateOverlayToken(): string {
   return randomBytes(32).toString('base64url');

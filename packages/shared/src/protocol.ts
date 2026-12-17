@@ -301,13 +301,20 @@ export const pingMessageSchema = z.strictObject({ type: z.literal('ping') });
 export const pongMessageSchema = z.object({ type: z.literal('pong'), serverNow: epochMs });
 
 /**
- * Dashboard only: a command that couldn't be applied (e.g. "Continuar" with no saved game).
- * `reason` is technical; the dashboard shows its own copy.
+ * Why a dashboard command was rejected: no saved game to continue, a game already running
+ * (for "Continuar"), or anything unexpected (`internal`, details only in the server logs).
  */
+export const COMMAND_REJECTION_REASONS = ['noSavedGame', 'gameRunning', 'internal'] as const;
+
+export const commandRejectionReasonSchema = z.enum(COMMAND_REJECTION_REASONS);
+
+export type CommandRejectionReason = z.infer<typeof commandRejectionReasonSchema>;
+
+/** Dashboard only: a command that couldn't be applied; the dashboard shows its own copy. */
 export const commandRejectedMessageSchema = z.object({
   type: z.literal('command.rejected'),
   command: z.enum(commandSchema.options.map((option) => option.shape.type.value)),
-  reason: z.string(),
+  reason: commandRejectionReasonSchema,
 });
 
 export type CommandRejectedMessage = z.infer<typeof commandRejectedMessageSchema>;

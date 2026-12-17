@@ -12,7 +12,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 3 | Dictionary: words | `dictionary-words` | ✅ |
 | 4 | Dictionary: boards | `dictionary-boards` | ✅ |
 | 5 | Game engine | `game-engine` | ✅ |
-| 6 | Realtime and dev adapter | `realtime` | ⬜ |
+| 6 | Realtime and dev adapter | `realtime` | ✅ |
 | 7 | Design system | `design-system` | ⬜ |
 | 8 | Overlay | `overlay` | ⬜ |
 | 9 | Dashboard | `dashboard` | ⬜ |
@@ -108,6 +108,7 @@ Spec: §7.9.
 Spec: §3, §5.1, §8. Check the current docs with `platform-docs` first.
 - OAuth login and callback, streamer upsert, encrypted tokens, automatic refresh, "reconnect your account" on failure (add an auth-error value to `connection.status`). Make `TOKEN_ENCRYPTION_KEY` required.
 - EventSub WebSocket: welcome, keepalive, reconnect, `session_reconnect`, revocation; `channel.chat.message` subscription per channel.
+- Notes from step 6: the OAuth callback is a GET, so the Origin check doesn't cover it: verify the `state` parameter. Sessions are stateless (§8), so logout doesn't revoke a stolen cookie; if that matters, add a `sessionVersion` on `streamers` checked by `requireSession` and the dashboard upgrade (which could also check the streamer still exists).
 - Tests: payload fixtures from the docs, session handling with a fake WebSocket server, token refresh.
 
 ## 11. Kick — `adapters/kick`, `auth`
@@ -116,6 +117,7 @@ Spec: §3, §5.1, §8, §12. Check the current docs with `platform-docs` first.
 - `POST /webhooks/kick`: signature verification over the raw body, rejection of invalid requests, dedup by message id.
 - Subscribe/unsubscribe to `chat.message.sent` via API.
 - Local testing through a tunnel (cloudflared/ngrok).
+- Notes from step 6: `/webhooks/` is exempt from the Origin check, so the signature check must be the very first thing the webhook route does.
 - Tests: signature fixtures (valid, tampered, wrong key, missing header), payload parsing.
 
 ## 12. Lifecycle and restarts
@@ -123,6 +125,7 @@ Spec: §12.
 - On-demand subscription manager: subscribe when the dashboard opens or a game starts; unsubscribe after 5 min with no game and no dashboard; orphan Kick subscriptions cleaned on boot.
 - "Continuar desde el nivel X" / "Empezar de nuevo" from the saved snapshot.
 - SIGTERM: `connection.status: restarting`, save pending snapshots, close in < 10 s.
+- Notes from step 6: today `ChatService.connect` runs when a dashboard opens and nothing disconnects; build the idle teardown on `hub.clientCount` + the engine state, call `ChatService.disconnect`, and drop the channel's entry from the hub's `connections` map. Offer a retry after an `error` status (today only a new dashboard connection retries).
 - Tests: subscription manager timing, restore from snapshot.
 
 ## 13. Landing and sound

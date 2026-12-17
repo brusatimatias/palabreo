@@ -16,8 +16,12 @@ import { hasAllowedOrigin } from '../auth/origin';
 import { sessionStreamerId } from '../auth/session';
 import type { Database } from '../db/client';
 import type { ChatService } from '../adapters/chat-service';
-import { findStreamerById, findStreamerByOverlayToken } from '../db/repositories/streamers';
-import type { GameEngine } from '../engine';
+import {
+  OVERLAY_TOKEN_PATTERN,
+  findStreamerById,
+  findStreamerByOverlayToken,
+} from '../db/repositories/streamers';
+import { CommandRejectedError, type GameEngine } from '../engine';
 import type { ChannelEvents } from '../realtime/channel-events';
 import type { ClientKind, RealtimeHub } from '../realtime/hub';
 
@@ -36,13 +40,14 @@ const RESETTING_COMMANDS = new Set<Command['type']>(['game.start', 'game.restart
 export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, done) => {
   const { db, engine, hub, channelEvents, chat } = options;
   const allowedOrigin = new URL(options.publicBaseUrl).origin;
-  // The channel each authorized upgrade request belongs to, set before the upgrade.
-  const channels = new WeakMap<FastifyRequest, string>();
+  // The channel each authorized upgrade request belongs to, and when it was checked; set
+  // before the upgrade.
+  const channels = new WeakMap<FastifyRequest, { channelId: string; authorizedAt: number }>();
 
-  const channelOf = (request: FastifyRequest): string => {
-    const channelId = channels.get(request);
-    if (!channelId) throw new Error('WebSocket request without an authorized channel');
-    return channelId;
+  const channelOf = (request: FastifyRequest) => {
+    const channel = channels.get(request);
+    if (!channel) throw new Error('WebSocket request without an authorized channel');
+    return channel;
   };
 
   /** Reads JSON messages, validates them and drops anything else silently. */
@@ -66,8 +71,8 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
   }
 
   function start(socket: WebSocket, request: FastifyRequest, kind: ClientKind): string {
-    const channelId = channelOf(request);
-    hub.connect(channelId, kind, socket).catch((error: unknown) => {
+    const { channelId, authorizedAt } = channelOf(request);
+    hub.connect(channelId, kind, socket, authorizedAt).catch((error: unknown) => {
       request.log.error({ err: error, channelId }, 'websocket snapshot failed');
       socket.close(1011, 'snapshot failed');
     });
@@ -80,12 +85,14 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
       websocket: true,
       preValidation: async (request: FastifyRequest, reply: FastifyReply) => {
         const { token } = request.query as { token?: unknown };
+        const authorizedAt = Date.now();
+        // Malformed tokens are refused without a database query.
         const streamer =
-          typeof token === 'string' && token.length > 0
+          typeof token === 'string' && OVERLAY_TOKEN_PATTERN.test(token)
             ? await findStreamerByOverlayToken(db, token)
             : null;
         if (!streamer) return reply.code(401).send({ error: 'INVALID_OVERLAY_TOKEN' });
-        channels.set(request, streamer.id);
+        channels.set(request, { channelId: streamer.id, authorizedAt });
       },
     },
     (socket, request) => {
@@ -109,7 +116,7 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
         const streamerId = sessionStreamerId(request);
         const streamer = streamerId ? await findStreamerById(db, streamerId) : null;
         if (!streamer) return reply.code(401).send({ error: 'UNAUTHORIZED' });
-        channels.set(request, streamer.id);
+        channels.set(request, { channelId: streamer.id, authorizedAt: Date.now() });
         // An open dashboard is when the channel's chat is listened to (no-op if it already is).
         // Its status reaches the dashboard as `connection.status`.
         void chat.connect({
@@ -135,11 +142,15 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
             }
           })
           .catch((error: unknown) => {
-            request.log.info({ err: error, channelId, command: message.type }, 'command rejected');
+            // Only a closed set of reasons reaches the client; details stay in the logs.
+            const rejected = error instanceof CommandRejectedError;
+            const log = { err: error, channelId, command: message.type };
+            if (rejected) request.log.info(log, 'command rejected');
+            else request.log.error(log, 'command failed');
             hub.reply(socket, {
               type: 'command.rejected',
               command: message.type,
-              reason: error instanceof Error ? error.message : 'unknown error',
+              reason: rejected ? error.reason : 'internal',
             });
           });
       });

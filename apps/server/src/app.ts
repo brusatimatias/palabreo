@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import { existsSync } from 'node:fs';
@@ -24,6 +24,34 @@ import { regionsRoutes } from './routes/regions';
 import { settingsRoutes } from './routes/settings';
 import { wsRoutes } from './routes/ws';
 
+/**
+ * Request log line without the query string: `/ws/overlay?token=…` carries the overlay's only
+ * credential, which must never reach the logs (§8).
+ */
+export function serializeRequest(request: FastifyRequest) {
+  return {
+    method: request.method,
+    url: request.url.split('?')[0],
+    remoteAddress: request.ip,
+  };
+}
+
+/**
+ * The development login and chat simulator. They fail closed: only with NODE_ENV development
+ * or test *and* a localhost PUBLIC_BASE_URL, so a production box that misses NODE_ENV (it
+ * defaults to development) still never exposes them.
+ */
+export function devToolsEnabled(env: Env): boolean {
+  const { hostname } = new URL(env.PUBLIC_BASE_URL);
+  return (
+    (env.NODE_ENV === 'development' || env.NODE_ENV === 'test') &&
+    (hostname === 'localhost' || hostname === '127.0.0.1')
+  );
+}
+
+/** Largest WebSocket frame accepted: clients only send small JSON commands and pings. */
+export const WS_MAX_PAYLOAD_BYTES = 4096;
+
 // Server-side prefixes: never answered with the SPA's index.html.
 const API_PREFIXES = ['/api/', '/auth/', '/ws/', '/webhooks/'];
 
@@ -39,6 +67,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
         ? false
         : {
             level: env.LOG_LEVEL,
+            serializers: { req: serializeRequest },
             // Never log secrets: cookies, auth headers or OAuth tokens.
             redact: [
               'req.headers.authorization',
@@ -62,8 +91,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       secret: env.SESSION_SECRET,
       secure: env.NODE_ENV === 'production',
     });
-    // Development login and chat simulator: never in production.
-    const devTools = env.NODE_ENV !== 'production';
+    const devTools = devToolsEnabled(env);
     await app.register(authRoutes, { db, devLogin: devTools });
     await app.register(meRoutes, { db, publicBaseUrl: env.PUBLIC_BASE_URL });
 
@@ -93,6 +121,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       now: Date.now,
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'realtime error'),
     });
+    hub.startHeartbeat();
     app.addHook('preClose', (done) => {
       hub.closeAll();
       done();
@@ -108,7 +137,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     });
     if (devTools) await app.register(devChatRoutes, { devChat });
 
-    await app.register(fastifyWebsocket);
+    await app.register(fastifyWebsocket, { options: { maxPayload: WS_MAX_PAYLOAD_BYTES } });
     await app.register(wsRoutes, {
       db,
       engine,
