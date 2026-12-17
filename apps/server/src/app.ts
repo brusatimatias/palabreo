@@ -3,6 +3,8 @@ import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { ChatService } from './adapters/chat-service';
+import { DevChatAdapter } from './adapters/dev/dev-adapter';
 import { registerOriginCheck } from './auth/origin';
 import { registerSession } from './auth/session';
 import type { Env } from './config/env';
@@ -14,6 +16,7 @@ import { GameEngine, isGameRunning } from './engine';
 import { ChannelEvents } from './realtime/channel-events';
 import { RealtimeHub } from './realtime/hub';
 import { authRoutes } from './routes/auth';
+import { devChatRoutes } from './routes/dev-chat';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
 import { overlayTokenRoutes } from './routes/overlay-token';
@@ -59,7 +62,9 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       secret: env.SESSION_SECRET,
       secure: env.NODE_ENV === 'production',
     });
-    await app.register(authRoutes, { db, devLogin: env.NODE_ENV !== 'production' });
+    // Development login and chat simulator: never in production.
+    const devTools = env.NODE_ENV !== 'production';
+    await app.register(authRoutes, { db, devLogin: devTools });
     await app.register(meRoutes, { db, publicBaseUrl: env.PUBLIC_BASE_URL });
 
     const channelEvents = new ChannelEvents();
@@ -93,12 +98,23 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       done();
     });
 
+    const devChat = new DevChatAdapter();
+    const chat = new ChatService({
+      // Twitch and Kick join in steps 10 and 11; the dev chat never runs in production.
+      adapters: devTools ? [devChat] : [],
+      onMessage: (message) => engine.handleChatMessage(message),
+      onStatus: (channelId, status) => hub.setConnectionStatus(channelId, status),
+      onError: (channelId, error) => app.log.error({ err: error, channelId }, 'chat error'),
+    });
+    if (devTools) await app.register(devChatRoutes, { devChat });
+
     await app.register(fastifyWebsocket);
     await app.register(wsRoutes, {
       db,
       engine,
       hub,
       channelEvents,
+      chat,
       publicBaseUrl: env.PUBLIC_BASE_URL,
     });
 

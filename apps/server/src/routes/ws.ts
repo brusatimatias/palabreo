@@ -15,7 +15,8 @@ import type { z } from 'zod';
 import { hasAllowedOrigin } from '../auth/origin';
 import { sessionStreamerId } from '../auth/session';
 import type { Database } from '../db/client';
-import { findStreamerByOverlayToken } from '../db/repositories/streamers';
+import type { ChatService } from '../adapters/chat-service';
+import { findStreamerById, findStreamerByOverlayToken } from '../db/repositories/streamers';
 import type { GameEngine } from '../engine';
 import type { ChannelEvents } from '../realtime/channel-events';
 import type { ClientKind, RealtimeHub } from '../realtime/hub';
@@ -25,6 +26,7 @@ export type WsRoutesOptions = {
   engine: Pick<GameEngine, 'handleCommand'>;
   hub: RealtimeHub;
   channelEvents: ChannelEvents;
+  chat: Pick<ChatService, 'connect'>;
   publicBaseUrl: string;
 };
 
@@ -32,7 +34,7 @@ export type WsRoutesOptions = {
 const RESETTING_COMMANDS = new Set<Command['type']>(['game.start', 'game.restart', 'game.stop']);
 
 export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, done) => {
-  const { db, engine, hub, channelEvents } = options;
+  const { db, engine, hub, channelEvents, chat } = options;
   const allowedOrigin = new URL(options.publicBaseUrl).origin;
   // The channel each authorized upgrade request belongs to, set before the upgrade.
   const channels = new WeakMap<FastifyRequest, string>();
@@ -105,8 +107,17 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
           return reply.code(403).send({ error: 'FORBIDDEN_ORIGIN' });
         }
         const streamerId = sessionStreamerId(request);
-        if (!streamerId) return reply.code(401).send({ error: 'UNAUTHORIZED' });
-        channels.set(request, streamerId);
+        const streamer = streamerId ? await findStreamerById(db, streamerId) : null;
+        if (!streamer) return reply.code(401).send({ error: 'UNAUTHORIZED' });
+        channels.set(request, streamer.id);
+        // An open dashboard is when the channel's chat is listened to (no-op if it already is).
+        // Its status reaches the dashboard as `connection.status`.
+        void chat.connect({
+          channelId: streamer.id,
+          platform: streamer.platform,
+          platformUserId: streamer.platformUserId,
+          login: streamer.login,
+        });
       },
     },
     (socket, request) => {
