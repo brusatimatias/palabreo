@@ -25,6 +25,7 @@ import {
 import { CommandRejectedError, type GameEngine } from '../engine';
 import type { ChannelEvents } from '../realtime/channel-events';
 import type { ClientKind, RealtimeHub } from '../realtime/hub';
+import type { RateLimitHook } from '../http/rate-limit';
 
 export type WsRoutesOptions = {
   db: Database;
@@ -33,13 +34,15 @@ export type WsRoutesOptions = {
   channelEvents: ChannelEvents;
   chat: Pick<ChatService, 'connect'>;
   publicBaseUrl: string;
+  /** Upgrade attempts per IP, both endpoints together. */
+  rateLimit: RateLimitHook;
 };
 
 /** Commands after which the game was replaced or cleared: clients need a fresh snapshot. */
 const RESETTING_COMMANDS = new Set<Command['type']>(['game.start', 'game.restart', 'game.stop']);
 
 export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, done) => {
-  const { db, engine, hub, channelEvents, chat } = options;
+  const { db, engine, hub, channelEvents, chat, rateLimit } = options;
   const allowedOrigin = new URL(options.publicBaseUrl).origin;
   // The channel each authorized upgrade request belongs to, and when it was checked; set
   // before the upgrade.
@@ -87,6 +90,7 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
     '/ws/overlay',
     {
       websocket: true,
+      onRequest: rateLimit,
       preValidation: async (request: FastifyRequest) => {
         const { token } = request.query as { token?: unknown };
         const authorizedAt = Date.now();
@@ -116,6 +120,7 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
     '/ws/dashboard',
     {
       websocket: true,
+      onRequest: rateLimit,
       preValidation: async (request: FastifyRequest, reply: FastifyReply) => {
         // A browser always sends Origin on WebSocket upgrades: this blocks cross-site sockets
         // riding on the session cookie (§8).

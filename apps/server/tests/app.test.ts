@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { buildApp, devToolsEnabled, serializeRequest } from '../src/app';
 import { loadEnv } from '../src/config/env';
 import { describeWithDb } from './helpers/db';
-import { ORIGIN } from './helpers/app';
+import { ORIGIN, TEST_TOKEN_KEY } from './helpers/app';
 
 describe('serializeRequest', () => {
   it('logs the path without the query string', () => {
@@ -23,6 +23,7 @@ describe('devToolsEnabled', () => {
       ...vars,
       DATABASE_URL: 'postgres://db',
       SESSION_SECRET: 's'.repeat(32),
+      TOKEN_ENCRYPTION_KEY: TEST_TOKEN_KEY,
     });
 
   it('is on only in development or test, on localhost', () => {
@@ -46,6 +47,7 @@ describeWithDb('development routes in production', (db) => {
         LOG_LEVEL: 'fatal',
         DATABASE_URL: 'unused',
         SESSION_SECRET: 's'.repeat(40),
+        TOKEN_ENCRYPTION_KEY: TEST_TOKEN_KEY,
         PUBLIC_BASE_URL: 'https://palabreo-app.onrender.com',
       }),
       { db: db() },

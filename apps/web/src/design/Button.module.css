@@ -16,6 +16,8 @@
   font-size: var(--text-16);
   font-weight: var(--weight-extrabold);
   line-height: 1.5;
+  /* Also used on links (buttonClassName). */
+  text-decoration: none;
   cursor: pointer;
   transition:
     transform 80ms ease-out,

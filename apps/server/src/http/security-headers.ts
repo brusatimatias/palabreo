@@ -11,6 +11,9 @@ import helmet from '@fastify/helmet';
 import type { FastifyInstance } from 'fastify';
 import type { IncomingMessage } from 'node:http';
 
+/** Where platform avatars (`profile_image_url`) are served from. */
+export const AVATAR_HOSTS = ['https://static-cdn.jtvnw.net'];
+
 /** Pages that may be shown inside a same-origin frame (the dashboard's overlay preview). */
 export function isFramablePath(url: string | undefined): boolean {
   return url?.startsWith('/overlay/') ?? false;
@@ -37,8 +40,8 @@ export async function registerSecurityHeaders(
         scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
         fontSrc: ["'self'"],
-        // Steps 10 and 11 add the Twitch and Kick avatar CDNs.
-        imgSrc: ["'self'", 'data:'],
+        // Streamer avatars (dashboard "Cuenta"): Twitch's CDN; Kick's joins in step 11.
+        imgSrc: ["'self'", 'data:', ...AVATAR_HOSTS],
         connectSrc: ["'self'", webSocketOrigin(publicBaseUrl)],
         frameSrc: ["'self'"],
         frameAncestors: [frameAncestors],

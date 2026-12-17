@@ -41,6 +41,7 @@ export default defineConfig({
         DATABASE_URL: databaseUrl,
         DATABASE_URL_UNPOOLED: databaseUrl,
         SESSION_SECRET: randomBytes(32).toString('base64url'),
+        TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
       },
     },
     {

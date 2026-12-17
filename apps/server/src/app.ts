@@ -5,18 +5,27 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ChatService } from './adapters/chat-service';
 import { DevChatAdapter } from './adapters/dev/dev-adapter';
+import { createHelix } from './adapters/twitch/helix';
+import { TwitchTokens } from './adapters/twitch/tokens';
+import { TwitchChatAdapter } from './adapters/twitch/twitch-adapter';
+import type { ChatAdapter } from './adapters/types';
 import { registerOriginCheck } from './auth/origin';
 import { registerSession } from './auth/session';
+import { createTokenCipher } from './auth/token-cipher';
+import { createTwitchOAuth } from './auth/twitch-oauth';
 import type { Env } from './config/env';
 import { createDb, type Database } from './db/client';
+import { registerRateLimit } from './http/rate-limit';
 import { registerSecurityHeaders } from './http/security-headers';
 import { createEngineStore } from './db/engine-store';
 import { findResumableGame } from './db/repositories/game-sessions';
+import { findStreamerTokens, updateStreamerTokens } from './db/repositories/streamers';
 import { getSettings } from './db/repositories/settings';
 import { GameEngine, isGameRunning } from './engine';
 import { ChannelEvents } from './realtime/channel-events';
 import { RealtimeHub } from './realtime/hub';
 import { authRoutes } from './routes/auth';
+import { twitchAuthRoutes } from './routes/auth-twitch';
 import { devChatRoutes } from './routes/dev-chat';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
@@ -59,10 +68,18 @@ const API_PREFIXES = ['/api/', '/auth/', '/ws/', '/webhooks/'];
 export type AppOptions = {
   /** Database client; built from DATABASE_URL when not given (tests pass their own). */
   db?: Database;
+  /** HTTP client for Twitch's APIs; tests answer for Twitch with a fake. */
+  fetch?: typeof fetch;
 };
 
 export async function buildApp(env: Env, options: AppOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
+    // The client IP for rate limiting comes through this many trusted proxies (none locally):
+    // the hops nearest to the server are trusted, so a client can't pick its own IP.
+    trustProxy:
+      env.TRUST_PROXY_HOPS > 0
+        ? (_address: string, hop: number) => hop < env.TRUST_PROXY_HOPS
+        : false,
     logger:
       env.NODE_ENV === 'test'
         ? false
@@ -86,6 +103,8 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     production: env.NODE_ENV === 'production',
   });
 
+  const rateLimits = await registerRateLimit(app);
+
   await app.register(healthRoutes);
   await app.register(regionsRoutes);
   registerOriginCheck(app, env.PUBLIC_BASE_URL);
@@ -99,7 +118,26 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       secure: env.NODE_ENV === 'production',
     });
     const devTools = devToolsEnabled(env);
-    await app.register(authRoutes, { db, devLogin: devTools });
+    await app.register(authRoutes, { db, devLogin: devTools, rateLimit: rateLimits.auth });
+
+    // Platform logins need somewhere to keep their tokens encrypted (§8).
+    const cipher = env.TOKEN_ENCRYPTION_KEY ? createTokenCipher(env.TOKEN_ENCRYPTION_KEY) : null;
+    const twitchOAuth =
+      cipher && env.TWITCH_CLIENT_ID && env.TWITCH_CLIENT_SECRET
+        ? createTwitchOAuth(
+            {
+              clientId: env.TWITCH_CLIENT_ID,
+              clientSecret: env.TWITCH_CLIENT_SECRET,
+              redirectUri: new URL('/auth/twitch/callback', env.PUBLIC_BASE_URL).toString(),
+            },
+            { fetch: options.fetch },
+          )
+        : null;
+    await app.register(twitchAuthRoutes, {
+      db,
+      rateLimit: rateLimits.auth,
+      twitch: twitchOAuth && cipher ? { oauth: twitchOAuth, cipher } : null,
+    });
     await app.register(meRoutes, { db, publicBaseUrl: env.PUBLIC_BASE_URL });
 
     const channelEvents = new ChannelEvents();
@@ -135,9 +173,34 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     });
 
     const devChat = new DevChatAdapter();
+    const adapters: ChatAdapter[] = devTools ? [devChat] : [];
+    if (twitchOAuth && cipher && env.TWITCH_CLIENT_ID) {
+      const logChatError = (channelId: string, error: unknown) =>
+        app.log.warn({ err: error, channelId }, 'twitch chat');
+      const tokens = new TwitchTokens({
+        store: {
+          find: (channelId) => findStreamerTokens(db, channelId),
+          save: (channelId, stored) => updateStreamerTokens(db, channelId, stored),
+        },
+        cipher,
+        oauth: twitchOAuth,
+        onError: logChatError,
+      });
+      const twitchChat = new TwitchChatAdapter({
+        tokens,
+        helix: createHelix(env.TWITCH_CLIENT_ID, options.fetch),
+        onError: logChatError,
+      });
+      app.addHook('onClose', (_instance, done) => {
+        twitchChat.disconnectAll();
+        tokens.stopAll();
+        done();
+      });
+      adapters.push(twitchChat);
+    }
     const chat = new ChatService({
-      // Twitch and Kick join in steps 10 and 11; the dev chat never runs in production.
-      adapters: devTools ? [devChat] : [],
+      // Kick joins in step 11; the dev chat never runs in production.
+      adapters,
       onMessage: (message) => engine.handleChatMessage(message),
       onStatus: (channelId, status) => hub.setConnectionStatus(channelId, status),
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'chat error'),
@@ -152,6 +215,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       channelEvents,
       chat,
       publicBaseUrl: env.PUBLIC_BASE_URL,
+      rateLimit: rateLimits.upgrade,
     });
 
     await app.register(settingsRoutes, { db, engine, channelEvents });

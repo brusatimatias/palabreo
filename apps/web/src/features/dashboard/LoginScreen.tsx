@@ -1,7 +1,9 @@
+import { loginFailureSchema } from '@palabreo/shared';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { apiSend } from '../../api';
 import { copy } from '../../copy';
-import { Button } from '../../design/Button';
+import { Button, buttonClassName } from '../../design/Button';
 import { Logo } from '../../design/Logo';
 import { Panel } from '../../design/Panel';
 import styles from './LoginScreen.module.css';
@@ -12,12 +14,15 @@ export type LoginScreenProps = {
 };
 
 /**
- * `/dashboard` without a session (§7.9): Twitch and Kick (disabled until each integration
- * exists) and, in development only, the dev login with its fake streamer (§3).
+ * `/dashboard` without a session (§7.9): Twitch, Kick (disabled until step 11) and, in
+ * development only, the dev login with its fake streamer (§3). A platform login that failed
+ * comes back as `?login=<reason>`.
  */
 export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [searchParams] = useSearchParams();
+  const platformFailure = loginFailureSchema.safeParse(searchParams.get('login'));
 
   async function devLogIn() {
     setBusy(true);
@@ -39,10 +44,11 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
         <p className={styles.subtitle}>{copy.dashboard.login.subtitle}</p>
 
         <div className={styles.actions}>
-          {/* Steps 10 and 11 turn these into links to the OAuth login. */}
-          <Button size="lg" disabled aria-describedby="login-soon">
+          {/* A plain navigation: the server sends the browser on to Twitch. */}
+          <a className={buttonClassName('primary', 'lg')} href="/auth/twitch/login">
             {copy.dashboard.login.twitch}
-          </Button>
+          </a>
+          {/* Step 11 turns this into a link to the Kick login. */}
           <Button size="lg" disabled aria-describedby="login-soon">
             {copy.dashboard.login.kick}
           </Button>
@@ -58,6 +64,12 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
             </Button>
             <p className={styles.hint}>{copy.dashboard.login.devHint}</p>
           </div>
+        )}
+
+        {platformFailure.success && !failed && (
+          <p role="alert" className={styles.error}>
+            {copy.dashboard.login.failure[platformFailure.data]}
+          </p>
         )}
 
         {failed && (

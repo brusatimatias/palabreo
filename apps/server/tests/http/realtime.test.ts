@@ -178,4 +178,12 @@ describeWithDb('realtime', (db) => {
     const closed = new Promise<number>((resolve) => extra.on('close', (code) => resolve(code)));
     expect(await closed).toBe(1013);
   });
+
+  it('rate limits WebSocket upgrades by IP, across both endpoints', async () => {
+    // Malformed tokens: refused without a database query, so this is only the limit at work.
+    for (let i = 0; i < 60; i++) expect(await closeCodeOf(app, '/ws/overlay?token=bad')).toBe(4004);
+    await expect(
+      app.injectWS('/ws/dashboard', { headers: { cookie, origin: ORIGIN } }),
+    ).rejects.toThrow(/429/);
+  });
 });

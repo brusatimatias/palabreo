@@ -47,14 +47,22 @@ describe('/dashboard', () => {
     renderAt('/dashboard');
 
     expect(await screen.findByRole('heading', { name: login.title })).toBeTruthy();
-    // Twitch and Kick wait for their integrations (steps 10 and 11).
-    expect(screen.getByRole('button', { name: login.twitch })).toHaveProperty('disabled', true);
+    // Twitch is a plain navigation to the server's OAuth login; Kick waits for step 11.
+    expect(screen.getByRole('link', { name: login.twitch }).getAttribute('href')).toBe(
+      '/auth/twitch/login',
+    );
     expect(screen.getByRole('button', { name: login.kick })).toHaveProperty('disabled', true);
 
     fireEvent.click(screen.getByRole('button', { name: login.dev }));
     expect(await screen.findByRole('navigation', { name: nav.label })).toBeTruthy();
     expect(screen.getByRole('heading', { name: nav.game })).toBeTruthy();
     expect(sentBodies(fetchMock, '/auth/dev/login', 'POST')).toHaveLength(1);
+  });
+
+  it('explains why a platform login came back without a session', async () => {
+    mockFetch(() => jsonResponse({ error: 'UNAUTHORIZED' }, 401));
+    renderAt('/dashboard?login=denied');
+    expect((await screen.findByRole('alert')).textContent).toBe(login.failure.denied);
   });
 
   it('opens the section of the URL and marks it in the side bar', async () => {

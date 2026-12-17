@@ -2,7 +2,7 @@ import type { ChatMessage, ConnectionStatus } from '@palabreo/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { ChatService } from '../../src/adapters/chat-service';
 import { DevChatAdapter } from '../../src/adapters/dev/dev-adapter';
-import type { ChatAdapter, ConnectedChannel } from '../../src/adapters/types';
+import { type ChatAdapter, ChatAuthError, type ConnectedChannel } from '../../src/adapters/types';
 
 const CHANNEL: ConnectedChannel = {
   channelId: 'channel-1',
@@ -156,6 +156,59 @@ describe('ChatService', () => {
       'connecting',
       'connected',
       'disconnected',
+    ]);
+  });
+
+  it('reports authError when the platform no longer accepts the credentials', async () => {
+    const adapter: ChatAdapter = {
+      platform: 'twitch',
+      connect: () => Promise.reject(new ChatAuthError()),
+      disconnect: () => Promise.resolve(),
+      onMessage: () => {},
+    };
+    const { service, statuses } = setup([adapter]);
+    await service.connect({ ...CHANNEL, platform: 'twitch' });
+    expect(statuses.map(([, status]) => status)).toEqual(['connecting', 'authError']);
+    expect(service.isConnected('channel-1')).toBe(false);
+  });
+
+  it('leaves a channel alone while its adapter reconnects it, and counts it once back', async () => {
+    let report: (channelId: string, status: ConnectionStatus) => void = () => {};
+    const connect = vi.fn(() => Promise.resolve());
+    const adapter: ChatAdapter = {
+      platform: 'twitch',
+      connect,
+      disconnect: () => Promise.resolve(),
+      onMessage: () => {},
+      onStatusChange: (handler) => (report = handler),
+    };
+    const { service, statuses } = setup([adapter]);
+    const channel = { ...CHANNEL, platform: 'twitch' as const };
+    await service.connect(channel);
+
+    report('channel-1', 'connecting');
+    expect(service.isConnected('channel-1')).toBe(false);
+    // A dashboard opening meanwhile doesn't start a second connection nor report anything.
+    await service.connect(channel);
+    expect(connect).toHaveBeenCalledTimes(1);
+
+    report('channel-1', 'connected');
+    expect(service.isConnected('channel-1')).toBe(true);
+    await service.connect(channel);
+    expect(connect).toHaveBeenCalledTimes(1);
+
+    // Given up (authError): the next dashboard opening tries again.
+    report('channel-1', 'authError');
+    await service.connect(channel);
+    expect(connect).toHaveBeenCalledTimes(2);
+    expect(statuses.map(([, status]) => status)).toEqual([
+      'connecting',
+      'connected',
+      'connecting',
+      'connected',
+      'authError',
+      'connecting',
+      'connected',
     ]);
   });
 });

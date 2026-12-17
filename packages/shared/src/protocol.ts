@@ -83,9 +83,14 @@ export const CONNECTION_STATUSES = [
   'disconnected',
   'error',
   'restarting',
+  'authError',
 ] as const;
 
-/** State of the link with the chat platform (and `restarting` before a server shutdown). */
+/**
+ * State of the link with the chat platform (and `restarting` before a server shutdown).
+ * `authError`: the platform no longer accepts the streamer's token and it couldn't be refreshed;
+ * the dashboard asks them to reconnect their account (§8).
+ */
 export const connectionStatusSchema = z.enum(CONNECTION_STATUSES);
 
 export type ConnectionStatus = z.infer<typeof connectionStatusSchema>;

@@ -11,6 +11,14 @@ export type ButtonProps = ComponentProps<'button'> & {
   size?: 'md' | 'lg';
 };
 
+/** The button look for an element that isn't a `<button>` (e.g. a link to the OAuth login). */
+export function buttonClassName(
+  variant: ButtonVariant = 'primary',
+  size: 'md' | 'lg' = 'md',
+): string {
+  return cx(styles.button, styles[variant], styles[size]);
+}
+
 export function Button({
   variant = 'primary',
   size = 'md',

@@ -23,7 +23,7 @@ export function GameSection() {
     <Section title={copy.dashboard.nav.game}>
       {synced ? (
         <>
-          <GameStatus game={game.game} />
+          <GameStatus game={game.game} platform={me.platform} />
           <GameControls
             phase={game.game.phase}
             resumable={game.resumable}

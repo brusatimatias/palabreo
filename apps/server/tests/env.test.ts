@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/config/env';
 
 describe('loadEnv TOKEN_ENCRYPTION_KEY', () => {
-  it('is optional, and an empty value counts as unset', () => {
+  it('is optional only in tests, and an empty value counts as unset', () => {
     expect(loadEnv({ NODE_ENV: 'test' }).TOKEN_ENCRYPTION_KEY).toBeUndefined();
     expect(
       loadEnv({ NODE_ENV: 'test', TOKEN_ENCRYPTION_KEY: '' }).TOKEN_ENCRYPTION_KEY,
@@ -26,15 +26,30 @@ describe('loadEnv TOKEN_ENCRYPTION_KEY', () => {
 
 describe('loadEnv database and session', () => {
   const secret = 'x'.repeat(32);
+  const key = randomBytes(32).toString('base64');
 
-  it('requires DATABASE_URL and SESSION_SECRET outside tests', () => {
-    expect(() => loadEnv({ NODE_ENV: 'development' })).toThrow(/DATABASE_URL[\s\S]*SESSION_SECRET/);
+  it('requires DATABASE_URL, SESSION_SECRET and TOKEN_ENCRYPTION_KEY outside tests', () => {
+    expect(() => loadEnv({ NODE_ENV: 'development' })).toThrow(
+      /DATABASE_URL[\s\S]*SESSION_SECRET[\s\S]*TOKEN_ENCRYPTION_KEY/,
+    );
     expect(() =>
-      loadEnv({ NODE_ENV: 'production', DATABASE_URL: 'postgres://db', SESSION_SECRET: '' }),
+      loadEnv({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgres://db',
+        SESSION_SECRET: '',
+        TOKEN_ENCRYPTION_KEY: key,
+      }),
     ).toThrow(/SESSION_SECRET/);
+    expect(() =>
+      loadEnv({ NODE_ENV: 'production', DATABASE_URL: 'postgres://db', SESSION_SECRET: secret }),
+    ).toThrow(/TOKEN_ENCRYPTION_KEY/);
     expect(
-      loadEnv({ NODE_ENV: 'development', DATABASE_URL: 'postgres://db', SESSION_SECRET: secret })
-        .SESSION_SECRET,
+      loadEnv({
+        NODE_ENV: 'development',
+        DATABASE_URL: 'postgres://db',
+        SESSION_SECRET: secret,
+        TOKEN_ENCRYPTION_KEY: key,
+      }).SESSION_SECRET,
     ).toBe(secret);
   });
 
