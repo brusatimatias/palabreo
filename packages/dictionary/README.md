@@ -5,11 +5,17 @@ locally and loads the data into the database given by `DATABASE_URL_UNPOOLED` (l
 Neon's direct endpoint).
 
 ```sh
+pnpm dictionary:download      # only fetch and verify the pinned sources (load-words does it too)
 pnpm dictionary:load-words    # download, expand, merge and load the `words` table
 pnpm dictionary:build-boards  # generate the `boards` table
 ```
 
 Downloaded and intermediate files go to `packages/dictionary/data/` (ignored by git).
+
+Sources are pinned in `src/sources.ts`: the RLA-ES release and the FrequencyWords commit, with the
+SHA-256 of every file. A download that doesn't match its hash is rejected, so builds are
+reproducible. Files already in `data/` are reused (delete the folder to start over). To move to a
+new version, update the URLs and hashes together.
 
 ## Source and license
 
