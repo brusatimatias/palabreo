@@ -1,7 +1,13 @@
 // Round start and end (§2 "Tablero", "Ronda").
-import { LEVEL_END_MS, type Slot, goalCount, starsFor } from '@palabreo/shared';
+import {
+  type GameOverReason,
+  LEVEL_END_MS,
+  type Slot,
+  goalCount,
+  starsFor,
+} from '@palabreo/shared';
 import { topEntries } from './ranking';
-import type { GameState, LevelEnd, Random, Round, RoundBoard, Transition } from './state';
+import type { GameOver, GameState, LevelEnd, Random, Round, RoundBoard, Transition } from './state';
 
 /** Players listed on the level-end screen (§7). */
 export const LEVEL_TOP_SIZE = 3;
@@ -113,10 +119,30 @@ export function endRound(state: GameState, now: number): Transition {
       events,
     };
   }
-  const gameOver = {
-    level: round.level,
-    topPlayers: topEntries(state.ranking, GAME_OVER_TOP_SIZE),
-  };
+  const gameOver = gameOverOf(state, 'goalMissed', round.level);
   events.push({ type: 'game.over', ...gameOver });
   return { state: { ...state, phase: 'gameOver', round: endedRound, levelEnd, gameOver }, events };
+}
+
+function gameOverOf(state: GameState, reason: GameOverReason, level: number): GameOver {
+  return { reason, level, topPlayers: topEntries(state.ranking, GAME_OVER_TOP_SIZE) };
+}
+
+/**
+ * Ends the game when no board of any length is playable for the profile (§2): the runtime calls
+ * it after trying every length. The last round, if any, stays as it was shown.
+ */
+export function endGameWithoutBoards(state: GameState): Transition {
+  // Before the first round of a game nothing was reached yet: report the level it tried.
+  const level = state.round?.level ?? state.level;
+  const gameOver = gameOverOf(state, 'noBoards', level);
+  return {
+    state: {
+      ...state,
+      phase: 'gameOver',
+      gameOver,
+      round: state.round && { ...state.round, locks: [] },
+    },
+    events: [{ type: 'game.over', ...gameOver }],
+  };
 }

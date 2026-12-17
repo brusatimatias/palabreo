@@ -114,7 +114,18 @@ const roundEndedFields = {
   nextRoundAt: epochMs.nullable(),
 };
 
+/**
+ * Why a game ended: the goal wasn't reached ("Fin de la partida"), or no board of any length is
+ * playable for the profile, which the dashboard explains (§2).
+ */
+export const GAME_OVER_REASONS = ['goalMissed', 'noBoards'] as const;
+
+export const gameOverReasonSchema = z.enum(GAME_OVER_REASONS);
+
+export type GameOverReason = z.infer<typeof gameOverReasonSchema>;
+
 const gameOverFields = {
+  reason: gameOverReasonSchema,
   /** Highest level reached. */
   level: z.number().int().min(1),
   topPlayers: z.array(rankingEntrySchema),
