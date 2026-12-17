@@ -16,6 +16,11 @@ describe('routes', () => {
     expect(screen.getByRole('heading', { name: copy.landing.title })).toBeTruthy();
   });
 
+  it('serves the design preview in development', async () => {
+    renderAt('/dev/design');
+    expect(await screen.findByRole('heading', { name: 'Design system' })).toBeTruthy();
+  });
+
   it('renders the waiting state on the overlay', () => {
     renderAt('/overlay/some-token');
     expect(screen.getByText(copy.overlay.waiting)).toBeTruthy();
