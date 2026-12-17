@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
+import fastifyWebsocket from '@fastify/websocket';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { registerOriginCheck } from './auth/origin';
@@ -7,14 +8,18 @@ import { registerSession } from './auth/session';
 import type { Env } from './config/env';
 import { createDb, type Database } from './db/client';
 import { createEngineStore } from './db/engine-store';
-import { GameEngine } from './engine';
+import { findResumableGame } from './db/repositories/game-sessions';
+import { getSettings } from './db/repositories/settings';
+import { GameEngine, isGameRunning } from './engine';
 import { ChannelEvents } from './realtime/channel-events';
+import { RealtimeHub } from './realtime/hub';
 import { authRoutes } from './routes/auth';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
 import { overlayTokenRoutes } from './routes/overlay-token';
 import { regionsRoutes } from './routes/regions';
 import { settingsRoutes } from './routes/settings';
+import { wsRoutes } from './routes/ws';
 
 // Server-side prefixes: never answered with the SPA's index.html.
 const API_PREFIXES = ['/api/', '/auth/', '/ws/', '/webhooks/'];
@@ -63,7 +68,39 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       emit: (channelId, events) => channelEvents.publishEvents(channelId, events),
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'game engine error'),
     });
-    app.addHook('onClose', () => engine.shutdown());
+    app.addHook('onClose', (_instance, done) => {
+      engine.shutdown();
+      done();
+    });
+
+    const hub = new RealtimeHub({
+      channelEvents,
+      getState: (channelId) => engine.getState(channelId),
+      // Read on connect and on settings changes or game resets: never per chat message (§12).
+      loadContext: async (channelId, state) => {
+        const settings = await getSettings(db, channelId);
+        const saved = state && isGameRunning(state) ? null : await findResumableGame(db, channelId);
+        return {
+          overlay: { layout: settings.overlayLayout, soundEnabled: settings.soundEnabled },
+          resumable: saved ? { level: saved.snapshot.level } : null,
+        };
+      },
+      now: Date.now,
+      onError: (channelId, error) => app.log.error({ err: error, channelId }, 'realtime error'),
+    });
+    app.addHook('preClose', (done) => {
+      hub.closeAll();
+      done();
+    });
+
+    await app.register(fastifyWebsocket);
+    await app.register(wsRoutes, {
+      db,
+      engine,
+      hub,
+      channelEvents,
+      publicBaseUrl: env.PUBLIC_BASE_URL,
+    });
 
     await app.register(settingsRoutes, { db, engine, channelEvents });
     await app.register(overlayTokenRoutes, {

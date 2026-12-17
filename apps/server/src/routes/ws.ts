@@ -1,0 +1,139 @@
+// WebSocket endpoints (§5.3):
+// - /ws/overlay?token=… — read-only, authorized by the overlay token (no login).
+// - /ws/dashboard — the channel owner, by session cookie and same-origin check (§8); it sends
+//   the dashboard commands (§5.5).
+// Both get a `state.snapshot` on connect, then incremental events, and answer `ping` with
+// `pong` carrying the server clock.
+import {
+  type Command,
+  dashboardClientMessageSchema,
+  overlayClientMessageSchema,
+} from '@palabreo/shared';
+import type { WebSocket } from '@fastify/websocket';
+import type { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
+import type { z } from 'zod';
+import { hasAllowedOrigin } from '../auth/origin';
+import { sessionStreamerId } from '../auth/session';
+import type { Database } from '../db/client';
+import { findStreamerByOverlayToken } from '../db/repositories/streamers';
+import type { GameEngine } from '../engine';
+import type { ChannelEvents } from '../realtime/channel-events';
+import type { ClientKind, RealtimeHub } from '../realtime/hub';
+
+export type WsRoutesOptions = {
+  db: Database;
+  engine: Pick<GameEngine, 'handleCommand'>;
+  hub: RealtimeHub;
+  channelEvents: ChannelEvents;
+  publicBaseUrl: string;
+};
+
+/** Commands after which the game was replaced or cleared: clients need a fresh snapshot. */
+const RESETTING_COMMANDS = new Set<Command['type']>(['game.start', 'game.restart', 'game.stop']);
+
+export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, done) => {
+  const { db, engine, hub, channelEvents } = options;
+  const allowedOrigin = new URL(options.publicBaseUrl).origin;
+  // The channel each authorized upgrade request belongs to, set before the upgrade.
+  const channels = new WeakMap<FastifyRequest, string>();
+
+  const channelOf = (request: FastifyRequest): string => {
+    const channelId = channels.get(request);
+    if (!channelId) throw new Error('WebSocket request without an authorized channel');
+    return channelId;
+  };
+
+  /** Reads JSON messages, validates them and drops anything else silently. */
+  function onMessages<S extends z.ZodType>(
+    socket: WebSocket,
+    schema: S,
+    handle: (message: z.infer<S>) => void,
+  ): void {
+    socket.on('message', (data, isBinary) => {
+      // Text frames arrive as a Buffer (ws' default binaryType); anything else is not ours.
+      if (isBinary || !Buffer.isBuffer(data)) return;
+      let json: unknown;
+      try {
+        json = JSON.parse(data.toString('utf8'));
+      } catch {
+        return;
+      }
+      const parsed = schema.safeParse(json);
+      if (parsed.success) handle(parsed.data);
+    });
+  }
+
+  function start(socket: WebSocket, request: FastifyRequest, kind: ClientKind): string {
+    const channelId = channelOf(request);
+    hub.connect(channelId, kind, socket).catch((error: unknown) => {
+      request.log.error({ err: error, channelId }, 'websocket snapshot failed');
+      socket.close(1011, 'snapshot failed');
+    });
+    return channelId;
+  }
+
+  app.get(
+    '/ws/overlay',
+    {
+      websocket: true,
+      preValidation: async (request: FastifyRequest, reply: FastifyReply) => {
+        const { token } = request.query as { token?: unknown };
+        const streamer =
+          typeof token === 'string' && token.length > 0
+            ? await findStreamerByOverlayToken(db, token)
+            : null;
+        if (!streamer) return reply.code(401).send({ error: 'INVALID_OVERLAY_TOKEN' });
+        channels.set(request, streamer.id);
+      },
+    },
+    (socket, request) => {
+      start(socket, request, 'overlay');
+      onMessages(socket, overlayClientMessageSchema, () => {
+        hub.reply(socket, { type: 'pong', serverNow: Date.now() });
+      });
+    },
+  );
+
+  app.get(
+    '/ws/dashboard',
+    {
+      websocket: true,
+      preValidation: async (request: FastifyRequest, reply: FastifyReply) => {
+        // A browser always sends Origin on WebSocket upgrades: this blocks cross-site sockets
+        // riding on the session cookie (§8).
+        if (!hasAllowedOrigin(request, allowedOrigin)) {
+          return reply.code(403).send({ error: 'FORBIDDEN_ORIGIN' });
+        }
+        const streamerId = sessionStreamerId(request);
+        if (!streamerId) return reply.code(401).send({ error: 'UNAUTHORIZED' });
+        channels.set(request, streamerId);
+      },
+    },
+    (socket, request) => {
+      const channelId = start(socket, request, 'dashboard');
+      onMessages(socket, dashboardClientMessageSchema, (message) => {
+        if (message.type === 'ping') {
+          hub.reply(socket, { type: 'pong', serverNow: Date.now() });
+          return;
+        }
+        engine
+          .handleCommand(channelId, message)
+          .then(() => {
+            if (RESETTING_COMMANDS.has(message.type)) {
+              channelEvents.notify(channelId, { type: 'game.reset' });
+            }
+          })
+          .catch((error: unknown) => {
+            request.log.info({ err: error, channelId, command: message.type }, 'command rejected');
+            hub.reply(socket, {
+              type: 'command.rejected',
+              command: message.type,
+              reason: error instanceof Error ? error.message : 'unknown error',
+            });
+          });
+      });
+    },
+  );
+
+  done();
+};

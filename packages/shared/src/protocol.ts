@@ -300,6 +300,18 @@ export const pingMessageSchema = z.strictObject({ type: z.literal('ping') });
 
 export const pongMessageSchema = z.object({ type: z.literal('pong'), serverNow: epochMs });
 
+/**
+ * Dashboard only: a command that couldn't be applied (e.g. "Continuar" with no saved game).
+ * `reason` is technical; the dashboard shows its own copy.
+ */
+export const commandRejectedMessageSchema = z.object({
+  type: z.literal('command.rejected'),
+  command: z.enum(commandSchema.options.map((option) => option.shape.type.value)),
+  reason: z.string(),
+});
+
+export type CommandRejectedMessage = z.infer<typeof commandRejectedMessageSchema>;
+
 // ---------------------------------------------------------------------------
 // Messages per socket
 // ---------------------------------------------------------------------------
@@ -308,6 +320,7 @@ export const pongMessageSchema = z.object({ type: z.literal('pong'), serverNow: 
 export const serverMessageSchema = z.discriminatedUnion('type', [
   ...serverEventSchema.options,
   pongMessageSchema,
+  commandRejectedMessageSchema,
 ]);
 
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
