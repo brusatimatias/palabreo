@@ -40,7 +40,9 @@
 }
 
 .player {
+  min-inline-size: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--mustard-400);
   font-size: var(--text-20);
   font-weight: var(--weight-extrabold);

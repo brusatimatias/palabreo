@@ -380,7 +380,7 @@ Reglas:
 **HUD (barra superior)**
 - Nivel: badge mostaza con texto navy.
 - Timer: crema; por debajo de 15 s pasa a **coral con pulso**.
-- Progreso: "12 / 18" + barra mostaza sobre `--navy-700`, con una marca vertical crema en la meta.
+- Progreso: "12 / 18" (encontradas / total de palabras del tablero) + barra mostaza sobre `--navy-700` en la misma escala, con una marca vertical crema en la meta.
 - Región: badge pequeño contorneado `--navy-400` con el nombre del perfil (p. ej. "Rioplatense").
 
 **Barra de candados**
@@ -406,7 +406,7 @@ Reglas:
 ### 7.6 Overlay (Browser Source de OBS)
 - Ruta `/overlay/:token`. Lienzo de diseño de **1920×1080**, escalado proporcionalmente a cualquier tamaño de Browser Source.
 - Fondo **transparente**; los paneles tienen fondo `--navy-900` al 92 % de opacidad.
-- Variantes: `full` (todo el ancho, ~60 % de la altura) y `compact` (columna lateral de 640 px).
+- Variantes: `full` (todo el ancho, ~60 % de la altura, arriba del lienzo; el cartel de acierto va en el espacio libre de abajo) y `compact` (columna de 640 px a la derecha, todo el alto).
 
 Layout `full`:
 ```

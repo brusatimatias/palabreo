@@ -18,6 +18,16 @@ export const copy = {
     offline: 'Sin conexión, reconectando…',
     rejected: 'Esta URL del overlay ya no sirve: copiá la nueva desde el dashboard.',
   },
+  hud: {
+    level: (level: number) => `Nivel ${level}`,
+    timeLeft: 'Tiempo restante',
+    progress: (found: number, total: number) => `${found} / ${total}`,
+    progressLabel: (goal: number) => `Palabras encontradas (meta: ${goal})`,
+  },
+  board: {
+    letters: 'Letras de la ronda',
+    answers: 'Palabras escondidas',
+  },
   slots: {
     empty: (length: number) => `Palabra de ${length} letras sin encontrar`,
     found: (word: string, player: string) => `${word}, la encontró ${player}`,

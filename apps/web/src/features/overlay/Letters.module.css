@@ -1,0 +1,15 @@
+.letters {
+  display: flex;
+  justify-content: center;
+
+  /* Room for the tiles' bottom edge. */
+  padding-block-end: var(--tile-edge);
+}
+
+.full {
+  gap: var(--space-4);
+}
+
+.compact {
+  gap: var(--space-2);
+}
