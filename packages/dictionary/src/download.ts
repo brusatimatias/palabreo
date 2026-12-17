@@ -38,7 +38,7 @@ async function writeAtomically(path: string, data: Uint8Array): Promise<void> {
 }
 
 /** Returns the file at `path` if its hash matches, downloading it first when needed. */
-async function fetchVerified(
+export async function fetchVerified(
   url: string,
   expectedSha256: string,
   path: string,

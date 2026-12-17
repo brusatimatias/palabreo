@@ -13,10 +13,14 @@ import type { WordRecord } from './select';
 export const WORD_COLUMNS = ['normalized', 'display', 'regions', 'frequency'] as const;
 
 /**
- * One COPY text-format line. Words only hold Spanish letters (checked by acceptForm), so no
- * value can contain a tab, newline or backslash that would need escaping.
+ * One COPY text-format line. The pipeline's words only hold Spanish letters (acceptForm), so
+ * nothing needs escaping; anything that would (tab, newline, backslash) is refused rather
+ * than silently corrupting the load.
  */
 export function toCopyLine(word: WordRecord): string {
+  if (/[\t\n\r\\]/.test(word.normalized + word.display)) {
+    throw new Error(`Word "${word.normalized}" contains a character COPY would need escaped`);
+  }
   return `${word.normalized}\t${word.display}\t${word.regions}\t${word.frequency}\n`;
 }
 

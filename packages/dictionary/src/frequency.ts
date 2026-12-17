@@ -3,6 +3,11 @@
 import { normalize } from '@palabreo/shared';
 import { acceptForm } from './words';
 
+/** `words.frequency` is a Postgres integer: counts are capped so a sum can't overflow it. */
+const MAX_FREQUENCY = 2_147_483_647;
+const addCount = (map: Map<string, number>, key: string, count: number) =>
+  map.set(key, Math.min((map.get(key) ?? 0) + count, MAX_FREQUENCY));
+
 export type FrequencyTable = {
   /** Occurrences of each exact visible form ("canción"): used to pick the `display`. */
   byForm: Map<string, number>;
@@ -26,28 +31,32 @@ export function parseFrequencyList(text: string): FrequencyTable {
     const form = acceptForm(word);
     const count = Number(countText);
     if (form === null || !Number.isSafeInteger(count) || count <= 0) continue;
-    byForm.set(form, (byForm.get(form) ?? 0) + count);
-    const normalized = normalize(form);
-    byNormalized.set(normalized, (byNormalized.get(normalized) ?? 0) + count);
+    addCount(byForm, form, count);
+    addCount(byNormalized, normalize(form), count);
   }
   return { byForm, byNormalized };
 }
 
 /**
  * The visible form to show for a word: the most frequent of its dictionary forms
- * ("papá" over "papa"). Unseen forms or ties fall back to alphabetical order, so the
- * result is stable from one run to the next.
+ * ("papá" over "papa"). On a tie (including forms never seen in the subtitles) the form
+ * with accents wins, since it's the spelled one, then alphabetical order, so the result is
+ * stable from one run to the next.
  */
 export function pickDisplay(forms: Iterable<string>, table: FrequencyTable): string {
-  let best: string | undefined;
-  let bestCount = -1;
-  for (const form of [...forms].sort()) {
-    const count = table.byForm.get(form) ?? 0;
-    if (count > bestCount) {
-      best = form;
-      bestCount = count;
-    }
-  }
-  if (best === undefined) throw new Error('A word needs at least one form');
-  return best;
+  const ranked = [...forms]
+    .map((form) => ({
+      form,
+      count: table.byForm.get(form) ?? 0,
+      accented: form !== normalize(form),
+    }))
+    .sort(
+      (a, b) =>
+        b.count - a.count ||
+        Number(b.accented) - Number(a.accented) ||
+        (a.form < b.form ? -1 : a.form > b.form ? 1 : 0),
+    );
+  const best = ranked[0];
+  if (!best) throw new Error('A word needs at least one form');
+  return best.form;
 }

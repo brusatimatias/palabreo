@@ -6,6 +6,7 @@
 //   --dry-run          run everything and print the report, without touching the database
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
+import { readAbbreviations } from './abbreviations';
 import { downloadSources } from './download';
 import { collectRegionWords } from './expand';
 import { parseFrequencyList } from './frequency';
@@ -13,6 +14,7 @@ import { loadWords } from './load';
 import { buildReport } from './report';
 import { selectWords } from './select';
 import { readWhitelists } from './whitelists';
+import { excludeForms } from './words';
 
 /**
  * Default frequency threshold, chosen on the real data (2026-12-17): at 20 the dictionary keeps
@@ -38,6 +40,9 @@ const sources = await downloadSources();
 
 console.log('2. Expansion, filters and union by region');
 const collection = await collectRegionWords(sources.hunspell);
+const abbreviations = await readAbbreviations();
+const dropped = excludeForms(collection, abbreviations);
+console.log(`  ${abbreviations.length} abbreviations excluded (${dropped} words dropped)`);
 
 console.log(`3. Frequency (threshold ${minFrequency}) and whitelists`);
 const frequencies = parseFrequencyList(await readFile(sources.frequencyList, 'utf8'));
@@ -50,10 +55,12 @@ for (const line of buildReport(words)) console.log(`  ${line}`);
 if (values['dry-run']) {
   console.log('Dry run: the database was not touched.');
 } else {
-  // Direct endpoint: COPY and a long transaction don't work through Neon's pooler (§12).
-  const databaseUrl = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
-  if (!databaseUrl)
-    throw new Error('Set DATABASE_URL_UNPOOLED (or DATABASE_URL) to load the words.');
+  // Direct endpoint only: COPY and a long transaction don't work through Neon's pooler (§12).
+  const databaseUrl = process.env.DATABASE_URL_UNPOOLED;
+  if (!databaseUrl) throw new Error('Set DATABASE_URL_UNPOOLED to load the words.');
+  if (new URL(databaseUrl).hostname.includes('-pooler')) {
+    throw new Error("DATABASE_URL_UNPOOLED points to Neon's pooler: use the direct endpoint.");
+  }
   console.log('4. Loading `words`');
   const { rows, tableSize } = await loadWords(databaseUrl, words);
   console.log(`  ${rows} rows loaded, table size ${tableSize}`);

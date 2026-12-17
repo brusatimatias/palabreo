@@ -17,7 +17,6 @@ export default defineConfig({
           root: './packages/dictionary',
           include: ['tests/**/*.test.ts'],
           environment: 'node',
-          passWithNoTests: true,
         },
       },
       {

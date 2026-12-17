@@ -2,11 +2,14 @@ Palabreo
 ========
 
 This product includes word data derived from the RLA-ES project
-(Recursos Lingüísticos Abiertos del Español):
+(Recursos Lingüísticos Abiertos del Español), release v2.9:
 https://github.com/sbosio/rla-es
+https://github.com/sbosio/rla-es/releases/tag/v2.9
 
 RLA-ES is distributed under a triple license, at the user's choice:
-LGPL-3.0-or-later, GPL-3.0-or-later or MPL-1.1.
+LGPL-3.0-or-later, GPL-3.0-or-later or MPL-1.1. Palabreo uses it under
+the GNU Lesser General Public License, version 3 or later:
+https://www.gnu.org/licenses/lgpl-3.0.html
 
 This product includes word frequency data derived from FrequencyWords
 by Hermit Dave, built from the OpenSubtitles 2018 corpus:
@@ -17,3 +20,7 @@ Attribution-ShareAlike 4.0 International license (CC BY-SA 4.0):
 https://creativecommons.org/licenses/by-sa/4.0/
 The frequencies are used to select which dictionary words the game uses
 and are stored, adapted, in the `words.frequency` column.
+
+The derived word list (the `words` and `boards` tables) is used by the
+game server and is not published or redistributed as a dataset. If it
+ever is, it must be shared under CC BY-SA 4.0 and keep these notices.

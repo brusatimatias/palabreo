@@ -2,6 +2,9 @@
   "name": "@palabreo/dictionary",
   "private": true,
   "type": "module",
+  "exports": {
+    "./load": "./src/load.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "download": "tsx src/download-sources.ts",

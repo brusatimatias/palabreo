@@ -30,6 +30,24 @@ export type CollectedWord = {
 /** Normalized word → its regions and visible forms. */
 export type WordCollection = Map<string, CollectedWord>;
 
+/**
+ * Removes the given visible forms (abbreviations) from every word; a word left without
+ * forms is dropped. Returns how many words were dropped.
+ */
+export function excludeForms(collection: WordCollection, forms: Iterable<string>): number {
+  let dropped = 0;
+  for (const form of forms) {
+    const normalized = normalize(form);
+    const entry = collection.get(normalized);
+    if (!entry?.forms.delete(form)) continue;
+    if (entry.forms.size === 0) {
+      collection.delete(normalized);
+      dropped += 1;
+    }
+  }
+  return dropped;
+}
+
 /** Adds one region's expanded words to the collection; returns how many forms were accepted. */
 export function addRegionWords(
   collection: WordCollection,
