@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import { isValidTokenKey } from '../auth/token-cipher';
+
+/** Optional variable; an empty value (`KEY=` in .env) counts as unset. */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
 
 // Variables become required as the features that use them land (docs/SPEC.md §9).
 const envSchema = z.object({
@@ -7,6 +12,10 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   PUBLIC_BASE_URL: z.url().default('http://localhost:5173'),
   DATABASE_URL: z.string().optional(),
+  /** AES-256-GCM key for the OAuth tokens: 32 bytes in base64. Required once login exists. */
+  TOKEN_ENCRYPTION_KEY: optional(
+    z.string().refine(isValidTokenKey, { message: 'must be 32 bytes encoded in base64' }),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;
