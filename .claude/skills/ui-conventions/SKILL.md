@@ -13,9 +13,9 @@ effort: low
 - **CSS Modules + custom properties only.** Every color, font, size, spacing, radius, shadow and easing comes from `apps/web/src/design/tokens.css` (`var(--mustard-500)`, `var(--space-4)`…). No hex values, font stacks or magic shadows in component CSS, no inline style colors, no Tailwind. A value the spec needs that isn't a token yet goes into `tokens.css` first.
 - Translucent token colors (e.g. panels at 92 %, coral chips at 15 %) use `color-mix(in srgb, var(--navy-900) 92%, transparent)`, so the hex stays in one place.
 - **Color semantics are fixed:** mustard = success/progress/primary, coral = urgency/locks/errors/low time. Coral never marks a success, mustard never an error. Neutral states use the navy scale; no new brand colors.
-- **Contrast:** WCAG AA (4.5:1) for all text; coral text on navy only at ≥ 18 px or bold.
+- **Contrast:** WCAG AA (4.5:1) for all text; coral text on navy only at ≥ 18 px or bold. The only exceptions (§7.2) are decorative: tile point values and revealed answer letters.
 - **Hard board-game shadows** on tiles and buttons: `0 4px 0 <element's -600 tone>` (no blur); pressed = `translateY(2px)` + 2 px shadow. Panels use `var(--shadow-panel)`.
-- Fonts: `var(--font-display)` (Fredoka 600–700) for tiles, numbers, titles and the timer (with `font-variant-numeric: tabular-nums` on numbers that change); `var(--font-ui)` (Nunito) for everything else.
+- Fonts: `var(--font-display)` (Fredoka 600–700) for tiles, numbers, titles and the timer (with `font-variant-numeric: tabular-nums` on numbers that change); `var(--font-ui)` (Nunito) for everything else. Both are self-hosted through `@fontsource` (latin subset) in `src/design/fonts.ts`; never link Google Fonts or another font CDN.
 
 ## Components
 

@@ -1,0 +1,48 @@
+/* Answer slot (docs/SPEC.md §7.5): one box per letter, S tile size. */
+.slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.boxes {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+
+  /* Room for the tiles' 4 px bottom edge, so found and empty rows keep the same height. */
+  padding-block-end: var(--tile-edge);
+}
+
+.emptyBox,
+.revealedBox {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--tile-s);
+  block-size: var(--tile-s);
+  border-radius: var(--radius-sm);
+}
+
+.emptyBox {
+  border: 1px solid var(--navy-600);
+  background: var(--navy-700);
+}
+
+.revealedBox {
+  border: 1px solid var(--navy-700);
+  background: var(--navy-800);
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: calc(var(--tile-s) * 0.6);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+.player {
+  overflow: hidden;
+  color: var(--mustard-400);
+  font-size: var(--text-20);
+  font-weight: var(--weight-extrabold);
+  white-space: nowrap;
+}

@@ -16,4 +16,13 @@ export const copy = {
   overlay: {
     waiting: 'Esperando que arranque la partida…',
   },
+  slots: {
+    empty: (length: number) => `Palabra de ${length} letras sin encontrar`,
+    found: (word: string, player: string) => `${word}, la encontró ${player}`,
+    revealed: (word: string) => `${word}, nadie la encontró`,
+  },
+  locks: {
+    name: (player: string) => `@${player}`,
+    locked: (player: string) => `@${player} tiene candado`,
+  },
 } as const;

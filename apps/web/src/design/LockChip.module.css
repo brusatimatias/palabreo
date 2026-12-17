@@ -1,0 +1,49 @@
+/* Lock chip (docs/SPEC.md §7.5): coral at 15 % with a coral-500 border, and a
+   progress ring that empties linearly until the lock is released (§7.7). */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border: 2px solid var(--coral-500);
+  border-radius: var(--radius-full);
+  background: var(--lock-background);
+  color: var(--text-primary);
+  font-size: var(--text-20);
+  font-weight: var(--weight-extrabold);
+  white-space: nowrap;
+}
+
+.ring {
+  inline-size: 1.1em;
+  block-size: 1.1em;
+  flex: none;
+  transform: rotate(-90deg);
+}
+
+.track,
+.remaining {
+  fill: none;
+  stroke-width: 3;
+}
+
+.track {
+  /* Stronger than the chip's 15 % background, so the elapsed share stays visible. */
+  stroke: color-mix(in srgb, var(--coral-500) 30%, transparent);
+}
+
+.remaining {
+  stroke: var(--coral-500);
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+
+  /* The overlay updates progress every second; this fills the gap linearly. With
+     reduced motion the global safety net shortens it, so the ring steps each second. */
+  transition: stroke-dashoffset 1s linear;
+}
+
+/* The name is already cut to 14 characters in JS; this only guards a narrow bar. */
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

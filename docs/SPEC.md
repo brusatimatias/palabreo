@@ -347,10 +347,12 @@ Tests obligatorios: `canción → cancion`, `PINGÜINO → pinguino`, `Ñandú �
 
 Reglas:
 - Contraste mínimo WCAG AA (4.5:1) en todo el texto. El coral sobre navy solo se usa en textos de 18 px o más, o en negrita.
+  - Excepciones decorativas (decididas el 2026-12-17): el valor en puntos de las fichas (`--coral-600` sobre `--cream-100`, ~3.8:1) y las letras de las palabras reveladas (`--text-muted` sobre `--navy-800`, ~4:1). Los puntos son un detalle visual (el valor real aparece en el cartel de acierto) y las reveladas son apagadas a propósito; su texto accesible va en la etiqueta del casillero. Fuera de estos dos casos la regla no tiene excepciones.
 - El coral **nunca** se usa para aciertos y el mostaza **nunca** para errores.
 - No se agregan colores de marca nuevos; los estados neutros usan la escala navy.
 
-### 7.3 Tipografía (Google Fonts)
+### 7.3 Tipografía (Google Fonts, servidas desde nuestro dominio)
+- Las fuentes se sirven desde el propio dominio con los paquetes `@fontsource` (los mismos archivos de Google Fonts, solo el subconjunto `latin`, que cubre ñ, tildes, ü, ¡ y ¿): el overlay no depende de un servidor externo dentro de OBS, la CSP queda en el mismo origen y los visitantes no le pasan su IP a Google.
 - **Display, fichas y números**: `Fredoka` (600–700).
 - **UI y texto**: `Nunito` (400, 600, 800).
 - Timer y contadores: `Fredoka` con `font-variant-numeric: tabular-nums`.

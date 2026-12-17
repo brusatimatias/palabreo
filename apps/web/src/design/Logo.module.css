@@ -1,0 +1,37 @@
+/* Logo (docs/SPEC.md §7.11): Fredoka 700 letters on cream tiles. */
+.logo {
+  --logo-tile: 40px;
+
+  display: inline-flex;
+  gap: calc(var(--logo-tile) * 0.1);
+
+  /* Room for the tiles' bottom edge. */
+  padding-block-end: calc(var(--logo-tile) * 0.08);
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  inline-size: var(--logo-tile);
+  block-size: var(--logo-tile);
+  border-radius: calc(var(--logo-tile) * 0.2);
+  background: var(--cream-100);
+  box-shadow: 0 calc(var(--logo-tile) * 0.08) 0 var(--cream-300);
+  color: var(--text-on-light);
+  font-family: var(--font-display);
+  font-size: calc(var(--logo-tile) * 0.62);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+/* The final "O", as if it were still being put in place. */
+.settling {
+  transform: rotate(8deg) translateY(-4%);
+}
+
+.mono .tile {
+  border: calc(var(--logo-tile) * 0.06) solid var(--cream-100);
+  background: transparent;
+  box-shadow: none;
+  color: var(--cream-100);
+}

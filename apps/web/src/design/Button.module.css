@@ -1,0 +1,77 @@
+/* Buttons (docs/SPEC.md §7.5): hard shadow in the element's 600 tone; pressed moves
+   down 2 px with a 2 px shadow; focus ring comes from global.css; disabled 40 %. */
+.button {
+  --button-shadow: none;
+  --button-shadow-pressed: none;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-6);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  box-shadow: var(--button-shadow);
+  font-family: var(--font-ui);
+  font-size: var(--text-16);
+  font-weight: var(--weight-extrabold);
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    transform 80ms ease-out,
+    box-shadow 80ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.button:active:not(:disabled) {
+  box-shadow: var(--button-shadow-pressed);
+  transform: translateY(var(--press-offset));
+}
+
+.button:disabled {
+  box-shadow: none;
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.lg {
+  padding: var(--space-3) var(--space-8);
+  font-size: var(--text-20);
+}
+
+.primary {
+  --button-shadow: var(--shadow-hard-mustard);
+  --button-shadow-pressed: var(--shadow-hard-mustard-pressed);
+
+  background: var(--mustard-500);
+  color: var(--text-on-light);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--mustard-400);
+}
+
+.secondary {
+  --button-shadow: var(--shadow-hard-navy);
+  --button-shadow-pressed: var(--shadow-hard-navy-pressed);
+
+  border-color: var(--navy-400);
+  background: var(--navy-800);
+  color: var(--text-primary);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--navy-700);
+}
+
+.danger {
+  --button-shadow: var(--shadow-hard-coral);
+  --button-shadow-pressed: var(--shadow-hard-coral-pressed);
+
+  background: var(--coral-500);
+  color: var(--text-on-light);
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--coral-400);
+}
