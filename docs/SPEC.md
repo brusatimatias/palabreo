@@ -1,0 +1,562 @@
+# Especificación general — Palabreo
+
+Juego cooperativo de anagramas en tiempo real para el chat de Twitch y Kick, completamente en español.
+
+## 1. Visión del producto
+
+Palabreo es un juego para streamers de habla hispana. El streamer agrega un overlay en OBS y su audiencia juega escribiendo palabras en el chat de **Twitch** o **Kick**. En pantalla aparece un conjunto de letras desordenadas y el chat tiene que encontrar todas las palabras válidas que se forman con ellas antes de que se termine el tiempo.
+
+**Todo el producto está en español**: palabras, interfaz, textos del juego, mensajes y documentación para el usuario. El diccionario abarca el español de España y de toda Latinoamérica, y el streamer elige con qué variante regional jugar.
+
+### Público
+- **Streamer**: se loguea, conecta su canal, copia la URL del overlay a OBS, configura la partida y la arranca.
+- **Espectador**: no se registra. Juega escribiendo en el chat.
+
+### Alcance del MVP
+- Plataformas: Twitch y Kick.
+- Partidas cooperativas por rondas con timer, meta de palabras por nivel y progresión de niveles.
+- Sistema de candados por jugador.
+- Diccionario multirregional con selección de región.
+- Overlay para OBS (Browser Source).
+- Dashboard del streamer con controles y configuración.
+- Landing pública.
+
+### Fuera del MVP (no implementar ahora)
+- Letras ocultas (?) y letras trampa.
+- Modo Party (jugar desde el celular con QR).
+- YouTube y otras plataformas.
+- Rankings globales o históricos entre canales.
+- Monetización, suscripciones, traducción a otros idiomas.
+- Múltiples instancias o escalado horizontal.
+
+---
+
+## 2. Reglas del juego
+
+Todos los valores marcados como *configurable* se editan desde el dashboard (§7.9) y se guardan en `settings` (§6.1). Los valores indicados son los defaults.
+
+### Tablero
+- Cada tablero tiene una **palabra semilla** de 6 a 9 letras. Las letras se muestran desordenadas.
+- Las **respuestas** son todas las palabras válidas, de 3 letras o más, que se forman con esas letras (cada letra se usa como máximo la cantidad de veces que aparece en la semilla), **filtradas por la región del diccionario elegida** (§6.3).
+- Un tablero es apto para una región si, después del filtro, tiene **entre 15 y 40 respuestas**.
+- Las respuestas se muestran como casilleros vacíos, ordenados por longitud (ascendente) y luego alfabéticamente. El largo de cada palabra es visible desde el inicio.
+- No se repite un tablero que el mismo canal haya jugado en los últimos 30 días, salvo que no queden tableros disponibles.
+
+### Ronda
+- Duración: **120 s** (*configurable*: 60 a 300 s).
+- **Meta del nivel**: un porcentaje de las respuestas, redondeado hacia arriba: **60 %** (*configurable*: 30 a 100 %). Si se alcanza antes de que termine el tiempo, el nivel se supera.
+- La ronda termina cuando se acaba el tiempo o cuando se encontraron todas las palabras.
+- Al terminar se muestra la **pantalla de fin de nivel** durante 8 s, con las palabras no encontradas reveladas. Si el nivel se superó, arranca automáticamente el siguiente.
+- **Estrellas**: 1 ★ si se llegó a la meta, 2 ★ con el 80 % de las respuestas, 3 ★ con el 100 %.
+- Si no se llega a la meta: "Fin de la partida". El streamer puede reiniciar desde el nivel 1.
+- Dificultad por nivel: niveles 1–3 con semillas de 6 letras, 4–6 con 7, 7–9 con 8, y del 10 en adelante con 9.
+
+### Intentos del chat
+- Se toma el **primer token** del mensaje. Se ignoran los mensajes que empiezan con `!` y los que tienen menos de 3 letras o más letras que la semilla.
+- El token se normaliza con la función compartida (§6.5): minúsculas, sin tildes ni diéresis, **la ñ se conserva como letra distinta de la n**, solo letras a–z más ñ.
+- Un intento es **acierto** si la palabra está entre las respuestas de la ronda, no fue encontrada antes y el jugador no tiene candado.
+- Los intentos inválidos o repetidos se ignoran en silencio, sin penalización.
+
+### Candados
+- Cuando un jugador acierta, recibe un **candado** y no puede volver a acertar hasta que se libere.
+- El candado se libera al pasar **15 s** (*configurable*: 0 a 60 s; con 0 se desactiva el sistema) **o** cuando otros 2 jugadores distintos aciertan una palabra, lo que ocurra primero.
+- Mientras un jugador tiene candado, sus mensajes se ignoran.
+
+### Puntaje
+- Cada letra tiene un valor (tabla en `packages/shared`):
+  - 1 pt: A E O I S N R U L T
+  - 2 pt: D G
+  - 3 pt: C B M P
+  - 4 pt: H F V Y
+  - 5 pt: Q
+  - 8 pt: J Ñ X
+  - 10 pt: Z K W
+- Puntos de una palabra = suma de los valores de sus letras. Si la palabra usa todas las letras de la semilla: **×2**.
+- El ranking de jugadores es **por partida** y se reinicia al arrancar desde el nivel 1.
+
+---
+
+## 3. Stack
+
+| Capa | Tecnología |
+|---|---|
+| Lenguaje | TypeScript en todo el monorepo (modo `strict`) |
+| Monorepo | pnpm workspaces, un único repositorio |
+| Backend | Node.js 22 LTS + Fastify |
+| Tiempo real | WebSocket nativo (`@fastify/websocket`) |
+| Base de datos | PostgreSQL 16 + Drizzle ORM + migraciones de Drizzle Kit |
+| Validación | Zod (incluye los esquemas de eventos compartidos) |
+| Frontend | React 19 + Vite + React Router |
+| Estilos | CSS Modules + custom properties (design tokens de §7). Sin Tailwind |
+| Animaciones | CSS (keyframes/transitions); Framer Motion solo si hace falta orquestar secuencias |
+| Twitch | OAuth + EventSub WebSocket (`channel.chat.message`) |
+| Kick | OAuth 2.1 con PKCE + webhooks `chat.message.sent`, con verificación de firma |
+| Diccionario | Diccionarios Hunspell de RLA-ES + scripts offline en `packages/dictionary` |
+| Tests | Vitest (unit e integración) y Playwright (smoke test del overlay) |
+| Lint/format | ESLint + Prettier |
+| Logs | pino (JSON estructurado) |
+| Deploy | Un único servicio (Railway, Render o Fly.io) + Postgres administrado + HTTPS |
+
+> Antes de implementar cada integración, el agente debe **consultar la documentación oficial vigente** de Twitch (dev.twitch.tv) y Kick (docs.kick.com), porque los scopes, endpoints y formatos de evento pueden haber cambiado.
+
+---
+
+## 4. Repositorio y despliegue
+
+### Estructura
+```
+palabreo/
+├── apps/
+│   ├── server/              # Fastify: API REST, WebSocket, webhooks, motor
+│   │   └── src/
+│   │       ├── adapters/    # twitch/, kick/, dev/  → ChatMessage normalizado
+│   │       ├── engine/      # GameEngine, GameState, reglas puras, timers
+│   │       ├── auth/        # OAuth Twitch y Kick, sesiones
+│   │       ├── realtime/    # hub de WebSocket por canal
+│   │       ├── routes/      # REST y webhooks
+│   │       └── db/          # esquema Drizzle, repositorios
+│   └── web/                 # React: landing, dashboard, overlay
+│       └── src/
+│           ├── routes/      # /, /dashboard, /overlay/:token
+│           ├── design/      # tokens.css, componentes base (Tile, Button…)
+│           └── features/    # board, hud, locks, toast, level-end…
+├── packages/
+│   ├── shared/              # tipos, esquemas Zod, normalize(), puntajes, regiones
+│   └── dictionary/          # pipeline offline del diccionario y los tableros
+├── docs/
+└── .env.example
+```
+
+### Despliegue
+- **Un único proceso** en producción: Fastify sirve la API, el WebSocket, los webhooks de Kick y el build estático de `apps/web` (landing, dashboard y overlay bajo el mismo dominio).
+- `packages/dictionary` **no se despliega**: se ejecuta en local para generar los datos y cargarlos en la base con un comando.
+- La estructura permite, más adelante, mover el frontend a un CDN o separar el motor en otro servicio sin reorganizar el repo.
+
+---
+
+## 5. Arquitectura
+
+```
+ Twitch EventSub WS ─┐
+ Kick Webhooks ──────┼─► Adaptadores ─► ChatMessage ─► GameEngine (memoria) ─► Hub WS ─► Overlay (OBS)
+ Simulador (dev) ────┘                                     │                         └─► Dashboard
+                                                           ▼
+                                              PostgreSQL (palabras, tableros, streamers, configuración, estadísticas)
+```
+
+### 5.1 Adaptadores de chat
+Interfaz común:
+
+```ts
+interface ChatAdapter {
+  platform: 'twitch' | 'kick' | 'dev';
+  connect(channel: ConnectedChannel): Promise<void>;
+  disconnect(channelId: string): Promise<void>;
+  onMessage(handler: (msg: ChatMessage) => void): void;
+}
+
+type ChatMessage = {
+  platform: 'twitch' | 'kick' | 'dev';
+  channelId: string;    // id del streamer en nuestra base
+  userId: string;       // id del usuario en la plataforma
+  username: string;     // nombre visible
+  text: string;
+  receivedAt: number;   // epoch ms
+};
+```
+
+- **Twitch**: una conexión EventSub WebSocket por instancia; suscripción a `channel.chat.message` para cada canal conectado, con el token del streamer. Maneja keepalive, reconexión y `session_reconnect`.
+- **Kick**: endpoint `POST /webhooks/kick`. Verifica la firma de cada request con la clave pública de Kick y rechaza las inválidas. Al conectar un canal se suscribe al evento vía API y al desconectarlo se desuscribe. Deduplica por id de mensaje.
+- **Dev**: simulador de chat que recibe mensajes desde un panel del dashboard. Solo existe con `NODE_ENV=development`.
+
+### 5.2 Motor del juego
+- `GameEngine` mantiene un `Map<channelId, GameState>` en memoria.
+- Cada partida tiene su propio timer en el servidor, que es la fuente de verdad. Los clientes solo muestran el estado que reciben.
+- Al iniciar cada ronda, el motor elige un tablero apto para la región configurada y calcula el set de respuestas filtrado (§6.3). Ese set queda fijo durante la ronda.
+- Las reglas se implementan como **funciones puras** (`applyGuess(state, msg, now) → { state, events }`, `tick(state, now)`, etc.), testeables sin I/O.
+- Cada cambio relevante emite eventos al hub de WebSocket del canal.
+- Al terminar cada partida se guardan estadísticas básicas.
+- Si el servidor se reinicia, las partidas en curso se pierden (aceptable en el MVP); el overlay pasa a "esperando partida".
+
+### 5.3 Tiempo real
+- Overlay: `wss://…/ws/overlay?token=<overlayToken>`. El token es largo, aleatorio y regenerable desde el dashboard, y no requiere login. Solo da acceso de lectura al estado del juego de ese canal.
+- Dashboard: `wss://…/ws/dashboard`, autenticado con la cookie de sesión.
+- Al conectarse, el cliente recibe un `state.snapshot` completo y después eventos incrementales. El timer viaja como `endsAt` (epoch ms) junto con `serverNow`; el cliente lo anima localmente compensando el desfase de reloj.
+
+### 5.4 Eventos servidor → cliente (esquemas Zod en `shared`)
+
+| Evento | Payload principal |
+|---|---|
+| `state.snapshot` | estado completo visible |
+| `round.started` | nivel, letras desordenadas, slots `{index, length}[]`, meta, `endsAt`, región |
+| `letters.shuffled` | nuevo orden de las letras |
+| `word.found` | índice del slot, palabra (forma visible), jugador, puntos, `isFullWord` |
+| `lock.added` / `lock.released` | jugador, `releasesAt` |
+| `goal.reached` | nivel |
+| `round.ended` | resultado, estrellas, encontradas/total, palabras no encontradas |
+| `game.over` | nivel alcanzado, top jugadores |
+| `game.paused` / `game.resumed` | `endsAt` recalculado |
+| `connection.status` | estado de la conexión con la plataforma de chat |
+
+### 5.5 Comandos dashboard → servidor
+`game.start`, `game.pause`, `game.resume`, `game.skipLevel`, `game.restart`, `game.stop`, `letters.shuffle`. Solo los acepta el dueño autenticado del canal.
+
+### 5.6 API REST
+- `GET /auth/twitch`, `GET /auth/twitch/callback`
+- `GET /auth/kick`, `GET /auth/kick/callback`
+- `POST /auth/logout`
+- `GET /api/me`
+- `GET /api/settings`, `PATCH /api/settings`
+- `GET /api/regions` (lista de regiones y perfiles disponibles para el selector)
+- `POST /api/overlay-token/rotate`
+- `POST /webhooks/kick`
+- `GET /health`
+
+---
+
+## 6. Datos y diccionario
+
+### 6.1 Modelo de datos (Drizzle/Postgres)
+- **streamers**: `id`, `platform`, `platform_user_id`, `login`, `display_name`, `avatar_url`, `access_token` (cifrado), `refresh_token` (cifrado), `token_expires_at`, `overlay_token`, `created_at`. Único por (`platform`, `platform_user_id`).
+- **settings**: `streamer_id`, `round_seconds` (120), `goal_percent` (60), `lock_seconds` (15), `dictionary_region` (`general`), `overlay_layout` (`full` | `compact`), `sound_enabled` (true).
+- **words**: `id`, `normalized` (única), `display` (forma con tildes para mostrar), `regions` (integer, bitmask), `frequency` (número).
+- **boards**: `id`, `seed` (normalizada), `display_letters`, `length`, `answers` (jsonb: `[{ normalized, display, regions }]`), `difficulty`.
+- **game_sessions**: `id`, `streamer_id`, `region`, `started_at`, `ended_at`, `max_level`, `total_words`, `players_count`.
+- **played_boards**: `streamer_id`, `board_id`, `played_at`.
+
+Los tokens OAuth se guardan cifrados con AES-256-GCM, usando una clave de entorno.
+
+### 6.2 Regiones
+Fuente: diccionarios Hunspell del proyecto **RLA-ES** (github.com/sbosio/rla-es), una variante por país. Licencia: LGPL-3.0+ / GPL-3.0+ / MPL-1.1, a elección. La atribución y la licencia deben quedar en `packages/dictionary/README.md` y en un archivo `NOTICE` del repo.
+
+Cada región es un bit del bitmask `regions` (definido en `shared/regions.ts`):
+
+| Código | Región | Código | Región |
+|---|---|---|---|
+| `es_ES` | España | `es_HN` | Honduras |
+| `es_AR` | Argentina | `es_MX` | México |
+| `es_BO` | Bolivia | `es_NI` | Nicaragua |
+| `es_CL` | Chile | `es_PA` | Panamá |
+| `es_CO` | Colombia | `es_PE` | Perú |
+| `es_CR` | Costa Rica | `es_PR` | Puerto Rico |
+| `es_CU` | Cuba | `es_PY` | Paraguay |
+| `es_DO` | República Dominicana | `es_SV` | El Salvador |
+| `es_EC` | Ecuador | `es_US` | Estados Unidos |
+| `es_GT` | Guatemala | `es_UY` | Uruguay |
+| | | `es_VE` | Venezuela |
+
+**Perfiles seleccionables** (valor de `dictionary_region`):
+
+| Perfil | Palabras válidas |
+|---|---|
+| `general` (default) | válidas en **todas** las regiones (intersección) |
+| `todo` | válidas en **alguna** región (unión) |
+| `rioplatense` | válidas en `es_AR` o `es_UY` |
+| `espana` | válidas en `es_ES` |
+| `mexico` | válidas en `es_MX` |
+| `es_XX` | cualquier país individual de la tabla |
+
+Una palabra es válida para un perfil si `(word.regions & perfil.mask) != 0`. El perfil `general` es la excepción: exige todos los bits.
+
+### 6.3 Pipeline del diccionario (`packages/dictionary`)
+Pipeline offline, reproducible y con un comando por paso:
+
+1. **Descarga** de los diccionarios `.dic`/`.aff` de cada región de RLA-ES (versión fijada en la configuración).
+2. **Expansión** de cada diccionario a todas sus formas flexionadas (con `unmunch` de Hunspell o una librería equivalente que interprete `.aff`).
+3. **Unión**: una entrada por palabra normalizada, con el bitmask de las regiones donde aparece. Si varias formas visibles colapsan en la misma normalizada (p. ej. "papa" y "papá"), se guarda como `display` la más frecuente.
+4. **Filtros**: se descartan nombres propios, siglas, palabras con caracteres fuera de `[a-zñáéíóúü]`, y palabras de menos de 3 o más de 9 letras.
+5. **Frecuencia**: se asigna a cada palabra su frecuencia de uso en español (con una lista de frecuencias de licencia libre). Las palabras por debajo de un umbral configurable se descartan, para que el juego use palabras que la gente conoce.
+6. **Agregados manuales por región**: `whitelist.<codigo>.txt` (p. ej. `whitelist.es_AR.txt`) para voseo, lunfardo y regionalismos que no estén en Hunspell o que el filtro de frecuencia haya descartado. Esas palabras se suman con el bit de su región y ignoran el umbral de frecuencia.
+7. **No hay lista negra**: no se filtran palabras por ser groseras, ofensivas o vulgares. Si existen en el diccionario y en el uso, son válidas.
+8. **Salida**: carga de la tabla `words` (`pnpm dictionary:load-words`).
+
+### 6.4 Generación de tableros
+- Las **semillas** se eligen **solo entre palabras del perfil `general`**, de 6 a 9 letras, para que un mismo tablero sirva en cualquier región.
+- Para cada semilla se calculan sus subanagramas (comparando multiconjuntos de letras) contra **toda** la tabla `words`, y cada respuesta se guarda con su bitmask.
+- Una semilla se guarda como tablero si, para el perfil `general`, tiene entre 15 y 40 respuestas.
+- En tiempo de juego, las respuestas se filtran por el perfil del canal; si un tablero queda fuera del rango 15–40 para ese perfil, se descarta y se elige otro.
+- Objetivo: al menos 300 tableros por cada largo de semilla.
+- Comando: `pnpm dictionary:build-boards`.
+
+### 6.5 Normalización (única fuente de verdad, en `shared`)
+1. `toLocaleLowerCase('es')`.
+2. Reemplazar `ñ` por un marcador temporal.
+3. NFD y eliminar marcas diacríticas (tildes y diéresis).
+4. Restaurar `ñ`.
+5. Eliminar todo lo que no sea `[a-zñ]`.
+
+Tests obligatorios: `canción → cancion`, `PINGÜINO → pinguino`, `Ñandú → ñandu`, `año ≠ ano`, `¡Hola! → hola`.
+
+---
+
+## 7. Diseño
+
+### 7.1 Concepto visual
+"Mesa de juego de noche": fondo **azul noche** profundo, **fichas color crema** como piezas físicas, **amarillo mostaza** para lo positivo y el progreso, **coral** para la urgencia y lo que pide atención (candados, tiempo bajo, alertas). Estética de juego de mesa moderno: plana, con profundidad sutil (sombras duras hacia abajo), sin perspectiva isométrica ni neón.
+
+### 7.2 Paleta (design tokens en `apps/web/src/design/tokens.css`)
+
+**Azul noche — fondos y superficies**
+| Token | Hex | Uso |
+|---|---|---|
+| `--navy-950` | `#070D1A` | fondo más profundo, viñetas |
+| `--navy-900` | `#0B1426` | fondo principal |
+| `--navy-800` | `#13213A` | paneles y superficies |
+| `--navy-700` | `#1C2E4D` | superficies elevadas, casilleros vacíos |
+| `--navy-600` | `#2A3F63` | bordes, divisores |
+| `--navy-400` | `#4A6290` | bordes activos, íconos secundarios |
+
+**Amarillo mostaza — primario, progreso y aciertos**
+| Token | Hex | Uso |
+|---|---|---|
+| `--mustard-600` | `#B9851C` | borde y sombra de elementos mostaza |
+| `--mustard-500` | `#E3A72F` | primario: botones, barra de progreso, palabra encontrada |
+| `--mustard-400` | `#F0B940` | hover, brillo, nombres de jugadores |
+| `--mustard-200` | `#F6D98A` | highlights suaves, contorno de estrellas vacías |
+
+**Coral — acento, urgencia y alertas**
+| Token | Hex | Uso |
+|---|---|---|
+| `--coral-600` | `#D94E40` | borde y sombra del coral, valor en puntos de las fichas |
+| `--coral-500` | `#FF6B5B` | candados, timer bajo, errores, badges |
+| `--coral-400` | `#FF8577` | hover |
+| `--coral-200` | `#FFC2BA` | fondos suaves de alerta (sobre navy, con opacidad) |
+
+**Crema y textos**
+| Token | Hex | Uso |
+|---|---|---|
+| `--cream-100` | `#FFF4DC` | cara de las fichas |
+| `--cream-300` | `#E8D9B5` | canto/sombra de las fichas |
+| `--text-primary` | `#F5F1E6` | texto principal sobre navy |
+| `--text-secondary` | `#A9B6CC` | texto secundario |
+| `--text-muted` | `#6E7F9C` | texto deshabilitado o de ayuda |
+| `--text-on-light` | `#0B1426` | texto sobre crema o mostaza |
+
+Reglas:
+- Contraste mínimo WCAG AA (4.5:1) en todo el texto. El coral sobre navy solo se usa en textos de 18 px o más, o en negrita.
+- El coral **nunca** se usa para aciertos y el mostaza **nunca** para errores.
+- No se agregan colores de marca nuevos; los estados neutros usan la escala navy.
+
+### 7.3 Tipografía (Google Fonts)
+- **Display, fichas y números**: `Fredoka` (600–700).
+- **UI y texto**: `Nunito` (400, 600, 800).
+- Timer y contadores: `Fredoka` con `font-variant-numeric: tabular-nums`.
+- Escala: 12 / 14 / 16 / 20 / 24 / 32 / 48 / 64 / 96 px (en el overlay, relativa al lienzo de 1920×1080).
+
+### 7.4 Espaciado, bordes y sombras
+- Espaciado en escala de 4 px: 4, 8, 12, 16, 24, 32, 48, 64.
+- Radios: `--radius-sm 6px` (casilleros), `--radius-md 10px` (fichas, botones), `--radius-lg 16px` (paneles), `--radius-full` (badges, avatares).
+- **Sombra dura** de juego de mesa (sin blur) en fichas y botones: `0 4px 0 <tono-600 del elemento>`. Al presionar: desplazamiento de 2 px hacia abajo y sombra de 2 px.
+- Sombra de paneles: `0 12px 32px rgba(7, 13, 26, 0.5)`.
+
+### 7.5 Componentes clave
+
+**Ficha de letra (`Tile`)**
+- Cara `--cream-100`, letra en `--text-on-light` (Fredoka 700, mayúscula), canto inferior de 4 px `--cream-300`, `--radius-md`.
+- Valor en puntos en la esquina inferior derecha, en `--coral-600`, a ~28 % del tamaño de la letra.
+- Tamaños: L 96 px (letras principales del overlay), M 56 px (landing, pantallas intermedias), S 28 px (dentro de los casilleros).
+- La Ñ se muestra como Ñ. Las letras de la semilla nunca llevan tilde; las palabras encontradas o reveladas se muestran con su forma visible (`display`, con tildes).
+
+**Casillero de respuesta (`AnswerSlot`)**
+- Vacío: fila de cuadrados `--navy-700` con borde `--navy-600`, uno por letra.
+- Encontrado: los cuadrados se convierten en fichas S crema con la palabra, y a la derecha aparece el nombre del jugador en `--mustard-400` (truncado a 14 caracteres con "…").
+- Revelado al final sin encontrar: letras en `--text-muted` sobre `--navy-800`, sin nombre.
+
+**HUD (barra superior)**
+- Nivel: badge mostaza con texto navy.
+- Timer: crema; por debajo de 15 s pasa a **coral con pulso**.
+- Progreso: "12 / 18" + barra mostaza sobre `--navy-700`, con una marca vertical crema en la meta.
+- Región: badge pequeño contorneado `--navy-400` con el nombre del perfil (p. ej. "Rioplatense").
+
+**Barra de candados**
+- Chips con 🔒 + nombre, fondo coral al 15 % de opacidad, borde `--coral-500`, y un anillo de progreso que se vacía hasta `releasesAt`.
+- Máximo 6 visibles, el resto como "+N".
+
+**Cartel de acierto (`FoundToast`)**
+- "¡@usuario encontró **CANCIÓN**! +18", en el centro-bajo del overlay.
+- Fondo `--mustard-500`, texto `--text-on-light`, sombra dura `--mustard-600`.
+- Palabra completa: borde de 3 px coral y el texto "¡PALABRA COMPLETA! ×2".
+- Si llegan varios aciertos seguidos, se encolan (máximo 3 en cola; los más viejos se descartan).
+
+**Pantalla de fin de nivel**
+- Panel centrado `--navy-800`, `--radius-lg`.
+- Título: "¡Nivel superado!" (mostaza) o "Fin de la partida" (coral).
+- 3 estrellas: llenas en mostaza, vacías con contorno `--mustard-200`.
+- Palabras X/Y, top 3 jugadores del nivel con sus puntos y cuenta regresiva al siguiente nivel.
+
+**Botones (dashboard y landing)**
+- Primario: mostaza con texto navy. Secundario: contorno `--navy-400` con texto crema. Peligro: coral con texto navy.
+- Todos con sombra dura y estados hover, active, focus-visible (anillo de 2 px `--mustard-400`) y disabled (opacidad 40 %, sin sombra).
+
+### 7.6 Overlay (Browser Source de OBS)
+- Ruta `/overlay/:token`. Lienzo de diseño de **1920×1080**, escalado proporcionalmente a cualquier tamaño de Browser Source.
+- Fondo **transparente**; los paneles tienen fondo `--navy-900` al 92 % de opacidad.
+- Variantes: `full` (todo el ancho, ~60 % de la altura) y `compact` (columna lateral de 640 px).
+
+Layout `full`:
+```
+┌──────────────────────────────────────────────────────────┐
+│ [NIVEL 3]  [Rioplatense]     ⏱ 01:24      12 / 18 ▓▓▓░░  │  HUD
+├──────────────────────────────────────────────────────────┤
+│          [C] [A] [N] [C] [I] [O] [N]                      │  fichas L
+├─────────────────────────────┬────────────────────────────┤
+│ ▢▢▢   SOL      @juli        │ ▢▢▢▢▢   ▢▢▢▢▢              │  slots en columnas,
+│ ▢▢▢▢  ▢▢▢▢                  │ ▢▢▢▢▢▢  CANCIÓN  @pepe     │  ordenados por largo
+├─────────────────────────────┴────────────────────────────┤
+│ 🔒 @juli  🔒 @pepe                                         │  candados
+└──────────────────────────────────────────────────────────┘
+            ┌──────────────────────────────────┐
+            │ ¡@pepe encontró CANCIÓN! +18     │  toast
+            └──────────────────────────────────┘
+```
+- Los slots se reparten en 2 a 4 columnas según la cantidad de respuestas. Nunca hay scroll.
+- Estados del overlay:
+  - **Esperando partida**: logo de Palabreo + "Esperando que arranque la partida…".
+  - **En juego**.
+  - **Pausa**: velo navy al 60 % + "Pausa".
+  - **Fin de nivel** y **fin de partida**.
+  - **Sin conexión**: aviso coral pequeño en una esquina, sin tapar el juego.
+
+### 7.7 Animaciones
+| Momento | Animación | Duración / easing |
+|---|---|---|
+| Inicio de ronda | las fichas entran de a una (escala 0.6→1 + fade), escalonadas cada 60 ms | 300 ms, `cubic-bezier(.34,1.56,.64,1)` |
+| Mezcla de letras | las fichas intercambian posiciones (técnica FLIP) | 400 ms, ease-in-out |
+| Palabra encontrada | flip en Y de cada ficha del slot (40 ms de escalonado) + destello mostaza | 350 ms |
+| Toast | entra desde abajo con rebote, permanece 2.5 s, sale con fade | 250 ms / 200 ms |
+| Candado | el chip entra con un "shake" corto; el anillo se vacía en forma lineal | 200 ms / lineal |
+| Timer < 15 s | pulso de escala 1→1.06 cada segundo, en coral | 1 s en loop |
+| Meta alcanzada | brillo en la barra de progreso + badge "¡Meta!" | 600 ms |
+| Fin de nivel | el panel entra desde arriba; las estrellas aparecen con pop escalonado | 400 ms + 3×200 ms |
+
+Con `prefers-reduced-motion`, todas las animaciones se reemplazan por fades de 150 ms.
+
+### 7.8 Sonido (desactivable)
+Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos finales y fin de nivel. Volumen bajo por defecto; se silencian con `sound_enabled = false`. Solo efectos libres de derechos, con su licencia documentada.
+
+### 7.9 Dashboard
+- Layout: barra lateral `--navy-800` (Partida, Configuración, Overlay, Cuenta) y contenido sobre `--navy-900`.
+- **Partida**: estado de la conexión con el chat (punto mostaza = conectado, coral = error, con texto), botones grandes Iniciar / Pausar / Reanudar / Mezclar / Saltar nivel / Terminar, vista previa en vivo del overlay (iframe escalado) y ranking de la partida.
+- **Configuración**:
+  - Duración de la ronda (slider, 60–300 s).
+  - Meta (slider, 30–100 %).
+  - Segundos de candado (slider, 0–60 s; 0 = desactivado).
+  - **Región del diccionario**: selector con los perfiles primero (General, Todo el español, Rioplatense, España, México) y después los países en orden alfabético. Cada opción muestra una línea de ayuda (p. ej. "Solo palabras que se usan en todos los países").
+  - Layout del overlay (`full` / `compact`) y sonido (on/off).
+  - Los cambios se guardan solos, con una confirmación visual ("Guardado ✓"). La región y la duración no se pueden cambiar con una ronda en curso: el control queda deshabilitado con el texto "Se aplica en la próxima partida".
+- **Overlay**: URL oculta por defecto (botón "Mostrar") con botón de copiar, instrucciones paso a paso para OBS (Browser Source, 1920×1080) y botón "Regenerar URL" con confirmación.
+- **Simulador de chat** (solo en desarrollo): input para mandar mensajes como un usuario ficticio, con un selector de nombre.
+
+### 7.10 Landing
+- **Hero**: logo de Palabreo, título "Jugá con tu chat a encontrar palabras", un subtítulo corto y dos CTA ("Entrar con Twitch", "Entrar con Kick"). Fondo navy con fichas crema flotando sutilmente.
+- **Cómo se juega**: 4 bloques (Letras, Palabras escondidas, Candados, Niveles), cada uno ilustrado con un componente real del juego en miniatura.
+- **Tu español, tus palabras**: bloque que explica la selección de región.
+- **Para streamers**: 2 pasos (conectá tu cuenta → pegá el overlay en OBS y arrancá).
+- **Footer**: contacto, privacidad, términos y créditos del diccionario (RLA-ES).
+- Responsive mobile first. El overlay no necesita ser responsive porque se escala.
+
+### 7.11 Logo
+Wordmark "PALABREO" en Fredoka 700, con cada letra sobre una ficha crema; la "O" final ligeramente rotada, como si se estuviera acomodando. Versiones: completa, ícono (una ficha con la "P") y monocromática crema.
+
+### 7.12 Tono de los textos
+Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡Bien ahí, @juli!", "Faltan 3 para la meta", "Se terminó el tiempo", "Tu chat la rompió: ¡nivel superado!". Toda la UI en español (excepto nombres propios como Twitch, Kick y OBS). Los textos viven centralizados en `apps/web/src/copy.ts` para poder editarlos sin tocar los componentes.
+
+---
+
+## 8. Seguridad y robustez
+- Verificación de firma en todos los webhooks de Kick y deduplicación de eventos.
+- Validación con Zod de todo input externo (webhooks, eventos de Twitch, comandos y configuración del dashboard).
+- Tokens OAuth cifrados en la base, con refresco automático antes de que venzan. Si el refresco falla, el dashboard avisa que hay que reconectar la cuenta.
+- Cookie de sesión `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado.
+- Rate limit por usuario de chat (se ignoran más de 5 mensajes por segundo de un mismo usuario) y por canal.
+- El overlay token da acceso solo de lectura al estado del juego de ese canal.
+- Logs estructurados sin tokens ni datos sensibles.
+
+## 9. Variables de entorno
+`DATABASE_URL`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `PUBLIC_BASE_URL`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `NODE_ENV`, `LOG_LEVEL`. Todas documentadas en `.env.example`.
+
+## 10. Testing
+- **Unit** (Vitest): normalización, puntajes, bitmask y perfiles de región, cálculo de subanagramas, filtrado de respuestas por región, y todas las reglas del motor: acierto, repetido, candado, liberación por tiempo y por aciertos ajenos, meta, fin de ronda, estrellas, progresión de dificultad y pausa/reanudación.
+- **Diccionario**: tests sobre un mini-diccionario fixture con 3 regiones para verificar la unión, los bitmasks, los whitelists y la selección de `display`.
+- **Integración**: adaptador `dev` → motor → hub WS → un cliente de prueba que recibe los eventos esperados. Verificación de firma de Kick con fixtures válidos e inválidos.
+- **E2E smoke** (Playwright): abrir el overlay con un token de prueba, simular una ronda con el adaptador `dev` y comprobar que se renderizan las fichas, los slots, el toast, los candados y la pantalla de fin de nivel.
+- CI (GitHub Actions): lint, typecheck y tests en cada push.
+
+## 11. Criterios de aceptación del MVP
+1. Un streamer puede loguearse con Twitch o con Kick, copiar la URL del overlay, pegarla en OBS y ver "Esperando que arranque la partida…".
+2. Al apretar Iniciar en el dashboard arranca una ronda; los mensajes reales del chat de su canal se validan y los aciertos aparecen en el overlay en menos de 1 s.
+3. Las palabras con y sin tilde se aceptan igual, y la ñ se distingue de la n.
+4. Candados, meta, estrellas, progresión de niveles y fin de partida funcionan según §2, con todos los valores configurables desde el dashboard.
+5. Cambiar la región del diccionario modifica las respuestas válidas desde la siguiente partida (p. ej. una forma con voseo como "tenés" es válida en Rioplatense y no en España).
+6. No hay ningún filtro de palabras por contenido: toda palabra presente en el diccionario de la región es válida.
+7. El overlay respeta la paleta, la tipografía, los componentes y las animaciones de §7, se ve bien en 1920×1080 y en 1280×720, y se lee bien con la compresión del stream.
+8. Los créditos y la licencia de RLA-ES figuran en el repo y en la landing.
+9. Todos los tests pasan en CI.
+
+## 12. Infraestructura y despliegue (costo cero)
+
+### Principio
+Todo corre en planes gratuitos y **solo consume recursos mientras alguien está usando Palabreo**. Cuando no hay streamers conectados ni partidas activas, el servidor y la base se apagan solos. No se usan cron jobs ni pings externos para mantenerlos despiertos.
+
+### Servicios
+| Componente | Plataforma (plan gratuito) | Comportamiento |
+|---|---|---|
+| Landing (`apps/web`, build estático solo de la landing) | Render Static Site | siempre disponible, sin apagado |
+| App: API + WebSocket + webhooks + dashboard + overlay (`apps/server` sirviendo el build de dashboard y overlay) | Render Web Service (Free) | se apaga tras 15 min sin tráfico entrante; despierta en ~1 min con el siguiente request |
+| Base de datos | Neon Postgres (Free) | se suspende tras 5 min sin consultas; despierta en milisegundos |
+
+- Dominios: `palabreo.onrender.com` (landing) y `palabreo-app.onrender.com` (app) mientras no haya dominio propio. Con dominio propio: `palabreo.gg` y `app.palabreo.gg`.
+- El dashboard y el overlay se sirven desde el **mismo origen** que la API (no hace falta CORS ni cookies entre dominios). La landing solo enlaza a `https://<app>/auth/twitch` y `https://<app>/auth/kick`.
+- Una sola instancia del servidor (el estado de las partidas está en memoria).
+
+### Ciclo de vida del servidor
+1. **Despertar**: cualquier request al dominio de la app (login, dashboard, overlay) despierta el servidor.
+2. **Mantener despierto mientras se usa**: el dashboard y el overlay envían un mensaje `ping` por WebSocket cada 60 s; el servidor responde `pong`. Esto cuenta como tráfico entrante.
+3. **Suscripción al chat bajo demanda**:
+   - El servidor se suscribe al chat del canal (EventSub de Twitch / webhooks de Kick) cuando el streamer abre el dashboard o inicia una partida.
+   - Se desuscribe cuando se cumplen las dos condiciones: no hay partida en curso y no hay dashboards conectados para ese canal durante 5 min.
+   - Al arrancar, el servidor elimina las suscripciones huérfanas de Kick que hayan quedado de una ejecución anterior.
+4. **Dormir**: sin clientes conectados ni suscripciones activas, el servidor no recibe tráfico y Render lo apaga a los 15 min. Neon se suspende solo.
+
+### Experiencia mientras el servidor despierta
+- La landing muestra, al tocar "Entrar con Twitch/Kick", un aviso: "Estamos despertando el servidor, puede tardar hasta un minuto 😴".
+- El dashboard muestra un estado "Conectando…" hasta recibir el `state.snapshot`.
+- En la pantalla Overlay del dashboard, las instrucciones indican el orden: **1) abrir el dashboard, 2) abrir OBS**. Si OBS carga el overlay con el servidor dormido, el overlay reintenta la conexión con backoff exponencial (1 s → 30 s máximo) y se recupera solo.
+
+### Tolerancia a reinicios
+- Render puede reiniciar el servicio gratuito en cualquier momento.
+- Al terminar cada nivel se guarda en `game_sessions` un snapshot de la partida: nivel actual, ranking, región y configuración.
+- Si el servidor se reinicia con una partida en curso, el dashboard ofrece "Continuar desde el nivel X" o "Empezar de nuevo". La ronda interrumpida se pierde.
+- Ante `SIGTERM`: avisar a los clientes (`connection.status: restarting`), guardar los snapshots pendientes y cerrar en menos de 10 s.
+
+### Base de datos (Neon)
+- Conexión con `DATABASE_URL` usando el endpoint con pooling de Neon y SSL.
+- El servidor tolera la primera consulta lenta después de la suspensión (timeout de conexión de 10 s y un reintento).
+- Las consultas a la base se concentran en momentos puntuales (login, configuración, inicio y fin de ronda); nunca en cada mensaje del chat.
+- Las tablas `words` y `boards` deben entrar holgadas en el límite de 1 GB del plan. El pipeline del diccionario informa el tamaño final.
+
+### Límites del plan gratuito a vigilar
+- Render: 750 horas de instancia por mes por workspace (alcanza para un servicio aunque estuviera encendido todo el mes).
+- Neon: 100 CU-hours por proyecto por mes y 1 GB de almacenamiento. Si se alcanza un límite, Neon suspende el cómputo hasta el mes siguiente.
+- Kick y Twitch: respetar los límites de suscripciones y de requests de sus APIs.
+
+### Build y arranque (Render)
+- Landing (Static Site): `pnpm install --frozen-lockfile && pnpm --filter web build:landing`, publicando `apps/web/dist-landing`.
+- App (Web Service): build con `pnpm install --frozen-lockfile && pnpm build`; pre-deploy con `pnpm --filter server db:migrate`; start con `node apps/server/dist/index.js`; health check en `GET /health`.
+- Despliegue automático desde `main` cuando pasa CI (GitHub Actions: lint, typecheck, tests y smoke test).
+
+### Datos del diccionario en producción
+Los comandos `dictionary:load-words` y `dictionary:build-boards` se ejecutan en local contra la base de Neon (vía `DATABASE_URL`). No corren en cada deploy.
+
+### Desarrollo local
+- `docker-compose.yml` con Postgres 16.
+- `pnpm dev` levanta server y web con recarga automática; Vite hace de proxy de `/api`, `/auth`, `/ws` y `/webhooks`.
+- Webhooks de Kick en local: túnel HTTPS (`cloudflared` o `ngrok`) con una app OAuth de Kick de desarrollo.
+- Simulador de chat (adaptador `dev`) para desarrollar sin plataformas.
+
+### Monitoreo
+- Logs estructurados (pino) en el panel de Render.
+- Errores no manejados a Sentry (plan gratuito), sin datos sensibles.
+
+### Costo
+0 USD/mes. El único gasto opcional es un dominio propio.
