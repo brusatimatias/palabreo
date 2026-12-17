@@ -1,3 +1,5 @@
+# Local development only: Postgres runs here, the Node apps run on the host
+# (`pnpm dev`). Production doesn't use Docker (Render + Neon, docs/SPEC.md §12).
 services:
   db:
     image: postgres:16
@@ -6,11 +8,14 @@ services:
       POSTGRES_PASSWORD: palabreo
       POSTGRES_DB: palabreo
     ports:
-      - '5432:5432'
+      # 5433 on the host so it doesn't clash with a system Postgres on 5432.
+      # Override with DB_PORT in .env (and update DATABASE_URL).
+      - '${DB_PORT:-5433}:5432'
     volumes:
       - palabreo-db:/var/lib/postgresql/data
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U palabreo']
+      test: ['CMD-SHELL', 'pg_isready -U palabreo -d palabreo']
       interval: 5s
       timeout: 5s
       retries: 10

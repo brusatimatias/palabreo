@@ -1,52 +1,118 @@
 # Palabreo
 
-Juego cooperativo de anagramas en tiempo real para el chat de Twitch y Kick, completamente en
-español. El streamer agrega un overlay en OBS y su audiencia juega escribiendo palabras en el chat.
+Cooperative real-time anagram game for Twitch and Kick chat, entirely in Spanish. The streamer adds
+an overlay to OBS and their audience plays by typing words in chat.
 
-La especificación completa está en [`docs/SPEC.md`](docs/SPEC.md).
+The full specification lives in [`docs/SPEC.md`](docs/SPEC.md) (in Spanish).
 
-## Requisitos
+## Requirements
 
 - Node.js 22 LTS (`.nvmrc`)
-- pnpm 10 (`npm i -g pnpm@10` o `corepack enable`)
-- Docker (para Postgres en local)
+- pnpm 10 (`npm i -g pnpm@10` or `corepack enable`)
+- Docker with Compose (only for Postgres)
 
-## Desarrollo local
+## Local development
+
+The setup is hybrid: **Postgres runs in Docker and the Node apps run directly on your machine**
+(instant reload, direct debugging, and no pnpm-workspace issues inside containers). Production
+doesn't use Docker: Render runs native Node and the database is Neon.
 
 ```sh
 pnpm install
-cp .env.example .env    # completar los valores
-pnpm db:up              # Postgres 16 en docker
-pnpm dev                # server en :3000 + web en :5173
+cp .env.example .env    # fill in the values
+pnpm db:up              # Postgres 16 in Docker (waits until it's ready)
+pnpm --filter server db:migrate
+pnpm dev                # server on :3000 + web on :5173
 ```
 
-Abrí http://localhost:5173. Vite hace de proxy de `/api`, `/auth`, `/ws` y `/webhooks` hacia el
+Open http://localhost:5173. Vite proxies `/api`, `/auth`, `/ws`, `/webhooks` and `/health` to the
 server.
+
+### Local database
+
+- Postgres 16 listens on **`localhost:5433`** (not 5432, so it doesn't clash with a Postgres
+  installed on the system). Change it with `DB_PORT` in `.env`, together with the port in the
+  database URLs.
+- User, password and database: `palabreo` / `palabreo` / `palabreo`.
+- When the volume is created, a separate **`palabreo_test`** database is created too, for
+  integration tests (`docker/postgres/init-test-db.sql`).
+- Data persists in the `palabreo-db` volume across restarts.
+
+| Command         | What it does                                                |
+| --------------- | ----------------------------------------------------------- |
+| `pnpm db:up`    | starts Postgres and waits until it's healthy                |
+| `pnpm db:down`  | stops it (data is kept)                                     |
+| `pnpm db:reset` | deletes the volume and recreates it empty (reruns the init) |
+| `pnpm db:logs`  | follows the container logs                                  |
+| `pnpm db:psql`  | opens `psql` inside the container                           |
+
+### Database URLs
+
+The app never knows where the database is: it only reads environment variables. Locally they come
+from `.env`; in production they're set in Render's dashboard.
+
+| Variable                | Local           | Production (Neon)                             |
+| ----------------------- | --------------- | --------------------------------------------- |
+| `DATABASE_URL`          | Docker Postgres | **pooled** endpoint (host contains `-pooler`) |
+| `DATABASE_URL_UNPOOLED` | same as above   | **direct** endpoint                           |
+
+The running app uses the pooled URL. Migrations and the dictionary pipeline use the direct one,
+because they need a real session that Neon's pooler (PgBouncer in transaction mode) doesn't
+provide. Create the Neon project with **Postgres 16** to match local development.
+
+### Migrations
+
+- `pnpm --filter server db:generate` creates a SQL migration in `apps/server/drizzle/` from the
+  Drizzle schema (`apps/server/src/db/schema.ts`). Commit the generated files.
+- `pnpm --filter server db:migrate` applies pending migrations, using `DATABASE_URL_UNPOOLED`
+  (falling back to `DATABASE_URL`).
 
 ## Scripts
 
-| Comando                        | Qué hace                                  |
-| ------------------------------ | ----------------------------------------- |
-| `pnpm dev`                     | server y web con recarga automática       |
-| `pnpm lint`                    | ESLint                                    |
-| `pnpm format`                  | Prettier                                  |
-| `pnpm typecheck`               | TypeScript en todos los paquetes          |
-| `pnpm test`                    | Vitest                                    |
-| `pnpm build`                   | build de web y server                     |
-| `pnpm start`                   | arranca el build de producción            |
-| `pnpm dictionary:load-words`   | carga el diccionario en la base (offline) |
-| `pnpm dictionary:build-boards` | genera los tableros (offline)             |
+| Command                        | What it does                                     |
+| ------------------------------ | ------------------------------------------------ |
+| `pnpm dev`                     | server and web with live reload                  |
+| `pnpm lint`                    | ESLint                                           |
+| `pnpm format`                  | Prettier                                         |
+| `pnpm typecheck`               | TypeScript in every package                      |
+| `pnpm test`                    | Vitest                                           |
+| `pnpm build`                   | web and server builds                            |
+| `pnpm start`                   | runs the production build                        |
+| `pnpm dictionary:load-words`   | loads the dictionary into the database (offline) |
+| `pnpm dictionary:build-boards` | generates the boards (offline)                   |
 
-## Estructura
+## Deployment (Render + Neon)
+
+Branches: `main` deploys, `develop` integrates feature branches through PRs.
+
+**App** (Render Web Service, Free):
+
+- Build command: `pnpm install --frozen-lockfile && pnpm build && pnpm --filter server db:migrate`
+  (Render's pre-deploy command is only available on paid instances, so migrations run at the end of
+  the build; if the build fails, nothing is migrated).
+- Start command: `pnpm start` (sets `NODE_ENV=production`).
+- Health check path: `/health`.
+- Environment: every variable in `.env.example` except `NODE_ENV`, `DB_PORT` and
+  `TEST_DATABASE_URL`. **Don't set `NODE_ENV` on Render**: during the build it would make pnpm skip
+  the devDependencies the build needs.
+
+**Landing** (Render Static Site): build command
+`pnpm install --frozen-lockfile && pnpm --filter web build:landing`, publish directory
+`apps/web/dist-landing`.
+
+The dictionary data (`dictionary:load-words`, `dictionary:build-boards`) is loaded from a local
+machine against Neon with `DATABASE_URL_UNPOOLED`; it doesn't run on deploy.
+
+## Structure
 
 ```
-apps/server         Fastify: API REST, WebSocket, webhooks y motor del juego
-apps/web            React: landing, dashboard y overlay
-packages/shared     tipos, esquemas Zod, normalización, puntajes y regiones
-packages/dictionary pipeline offline del diccionario y los tableros
+apps/server         Fastify: REST API, WebSocket, webhooks and the game engine
+apps/web            React: landing, dashboard and overlay
+packages/shared     types, Zod schemas, normalization, scoring and regions
+packages/dictionary offline dictionary and board pipeline
 ```
 
-## Créditos
+## Credits
 
-El diccionario se construye a partir de [RLA-ES](https://github.com/sbosio/rla-es) (LGPL-3.0+ /
-GPL-3.0+ / MPL-1.1). Ver [`NOTICE`](NOTICE).
+The dictionary is built from [RLA-ES](https://github.com/sbosio/rla-es) (LGPL-3.0+ / GPL-3.0+ /
+MPL-1.1). See [`NOTICE`](NOTICE).

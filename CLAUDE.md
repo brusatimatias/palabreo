@@ -9,7 +9,9 @@ Cooperative real-time anagram game for Twitch and Kick chat, entirely in Spanish
 ## Commands
 
 - `pnpm dev` — server (tsx watch, :3000) + web (Vite, :5173). Vite proxies `/api`, `/auth`, `/ws`, `/webhooks` and `/health` to the server; open http://localhost:5173.
-- `pnpm db:up` — local Postgres 16 (docker compose). `pnpm --filter server db:generate` / `db:migrate` — Drizzle Kit migrations (`apps/server/drizzle/`).
+- Local setup is hybrid: **only Postgres runs in Docker** (`docker-compose.yml`); server and web run on the host. Don't dockerize the Node apps (production is native Node on Render + Neon, no Docker). Postgres 16 is on host port **5433** (5432 is taken by a system Postgres on this machine; `DB_PORT` overrides it), user/password/db `palabreo`. The init script `docker/postgres/init-test-db.sql` also creates `palabreo_test` for integration tests (`TEST_DATABASE_URL`); it only runs when the volume is created.
+- `pnpm db:up` (waits until healthy) · `db:down` · `db:reset` (drops the volume) · `db:logs` · `db:psql`.
+- `pnpm --filter server db:generate` — Drizzle Kit generates SQL migrations into `apps/server/drizzle/` (committed). `pnpm --filter server db:migrate` — applies them with the programmatic migrator (`src/db/migrate.ts`: single session, 10 s timeout, one retry, no-op when there are no migrations).
 - `pnpm lint` (ESLint, type-aware) · `pnpm format` / `pnpm format:check` (Prettier) · `pnpm typecheck` (`tsc --noEmit` in every package).
 - `pnpm test` — Vitest, one project per package (`vitest.config.ts`). One file: `pnpm test apps/server/tests/health.test.ts`; one project: `pnpm test --project server`; by name: `pnpm test -t "pattern"`.
 - `pnpm build` — web (`apps/web/dist`) + server bundle (`apps/server/dist/index.js`, esbuild). `pnpm start` runs it; with `NODE_ENV=production` Fastify also serves the web build with SPA fallback.
@@ -22,7 +24,7 @@ A project `Stop` hook (`.claude/hooks/verify.sh`) runs lint + format:check + typ
 
 - Git flow: `main` deploys (Render auto-deploys from it once CI passes); `develop` is the integration branch; each step of the plan is a feature branch off `develop`, merged by PR. **The user makes the commits and PRs**; only commit when they explicitly ask for that case, and never add a Co-Authored-By/Claude trailer.
 - Work in plan steps: functional code first, tests as the last sub-step, then close with a suggested commit message: one English summary line, no body.
-- Chat with the user in Spanish; code, comments, commits, skills and agents in English. Product copy (UI) is rioplatense Spanish and lives in `apps/web/src/copy.ts`.
+- Chat with the user in Spanish; code, comments, commits, skills, agents and repo docs (README files, CLAUDE.md) in English. `docs/SPEC.md` stays in Spanish as written. Product copy (UI) is rioplatense Spanish and lives in `apps/web/src/copy.ts`.
 - Before finishing a change to the engine, `shared`, the WebSocket protocol, auth/OAuth, webhooks, the DB schema or the overlay, delegate a review to the `palabreo-reviewer` subagent.
 - Before implementing or changing a Twitch or Kick integration, use the `platform-docs` subagent to check the current official docs (dev.twitch.tv, docs.kick.com): scopes, endpoints and event payloads change (§3).
 
@@ -41,7 +43,9 @@ pnpm workspaces (pnpm 10, pinned in `packageManager`; Node ≥ 22.22, `.nvmrc` =
 - Imports are extensionless (`moduleResolution: Bundler`); don't add `.js` suffixes.
 - TypeScript is pinned to `~6.0` because typescript-eslint doesn't support TS 7 yet. pnpm is pinned to 10 (pnpm 12 is a rewrite; revisit deliberately, not as a drive-by upgrade). Only `esbuild` may run install scripts (`onlyBuiltDependencies` in `pnpm-workspace.yaml`); approve others there explicitly.
 - `docs/` is excluded from Prettier: it holds hand-written specs, don't reformat them.
-- The DB client uses `postgres` (postgres.js) with `prepare: false` (Neon's pooled endpoint is PgBouncer in transaction mode) and a 10 s connect timeout (Neon wakes from suspension, §12).
+- Two database URLs: `DATABASE_URL` (Neon's **pooled** endpoint in production) for the running app, and `DATABASE_URL_UNPOOLED` (direct endpoint) for migrations and the dictionary pipeline, which need a real session (locks, long transactions) that PgBouncer's transaction mode doesn't give. Locally both point to the Docker database. Code reads them only from the environment; `drizzle.config.ts` loads the repo's `.env` itself when it exists, because Drizzle Kit doesn't.
+- The DB client uses `postgres` (postgres.js) with `prepare: false` (pooled endpoint) and a 10 s connect timeout (Neon wakes from suspension, §12).
+- Deploy on Render Free: **pre-deploy commands are paid-only**, so `db:migrate` runs at the end of the build command (`pnpm install --frozen-lockfile && pnpm build && pnpm --filter server db:migrate`); the spec's §12 pre-deploy step is replaced by this. `NODE_ENV` is not set on Render (it would make pnpm skip devDependencies during the build); `pnpm start` sets `NODE_ENV=production` at runtime. Migrations apply before the new code is live, so destructive schema changes need expand/contract across two deploys.
 - `GET /health` must never touch the database, so Render's health check doesn't keep Neon awake. More generally, DB queries happen only at login, settings, and round start/end; **never per chat message** (§12).
 - The game engine (`apps/server/src/engine/`) is pure functions (`applyGuess(state, msg, now) → { state, events }`, `tick`…): no I/O, timers or logging inside the rules. ESLint enforces it with `no-restricted-imports` on that folder. The server timer is the source of truth; clients only render `endsAt`/`serverNow`.
 - All external input (webhooks, Twitch events, dashboard commands, settings, env) is parsed with Zod before use. Event and command schemas live in `shared` and are shared with the web client.

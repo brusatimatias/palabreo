@@ -1,20 +1,21 @@
 # @palabreo/dictionary
 
-Pipeline offline que genera el diccionario y los tableros de Palabreo. **No se despliega**: se
-ejecuta en local y carga los datos en la base indicada por `DATABASE_URL` (local o Neon).
+Offline pipeline that builds Palabreo's dictionary and boards. **It is not deployed**: it runs
+locally and loads the data into the database given by `DATABASE_URL_UNPOOLED` (local Docker or
+Neon's direct endpoint).
 
 ```sh
-pnpm dictionary:load-words    # descarga, expande, une y carga la tabla `words`
-pnpm dictionary:build-boards  # genera la tabla `boards`
+pnpm dictionary:load-words    # download, expand, merge and load the `words` table
+pnpm dictionary:build-boards  # generate the `boards` table
 ```
 
-Los archivos descargados e intermedios van a `packages/dictionary/data/` (ignorado por git).
+Downloaded and intermediate files go to `packages/dictionary/data/` (ignored by git).
 
-## Fuente y licencia
+## Source and license
 
-Las palabras provienen de los diccionarios Hunspell del proyecto **RLA-ES** (Recursos
-Lingüísticos Abiertos del Español), https://github.com/sbosio/rla-es, una variante por país.
+The words come from the Hunspell dictionaries of the **RLA-ES** project (Recursos Lingüísticos
+Abiertos del Español), https://github.com/sbosio/rla-es, one variant per country.
 
-RLA-ES se distribuye bajo una triple licencia, a elección: **LGPL-3.0-or-later**,
-**GPL-3.0-or-later** o **MPL-1.1**. Palabreo usa los datos derivados bajo esos términos; ver
-también el archivo `NOTICE` en la raíz del repositorio.
+RLA-ES is distributed under a triple license, at the user's choice: **LGPL-3.0-or-later**,
+**GPL-3.0-or-later** or **MPL-1.1**. Palabreo uses the derived data under those terms; see also the
+`NOTICE` file at the repository root.
