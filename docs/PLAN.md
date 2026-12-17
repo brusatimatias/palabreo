@@ -7,7 +7,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | # | Step | Branch | Status |
 |---|---|---|---|
 | 0 | Monorepo base and Claude Code tooling | — (on `main`) | ✅ |
-| 1 | Shared core | `shared-core` | ⬜ |
+| 1 | Shared core | `shared-core` | ✅ |
 | 2 | Data model | `data-model` | ⬜ |
 | 3 | Dictionary: words | `dictionary-words` | ⬜ |
 | 4 | Dictionary: boards | `dictionary-boards` | ⬜ |
@@ -65,6 +65,7 @@ Spec: §6.4, §2 "Tablero".
 ## 5. Game engine — `apps/server/src/engine`
 Spec: §2, §5.2.
 - Pure rules: start round (board choice with injected RNG, shuffled letters, sorted slots, goal rounded up), guess handling (first token, `!`, length bounds, normalization, repeats, locks), lock release by time and by 2 other distinct players, goal reached, round end (time or all found), stars, level progression and difficulty by level, game over, restart, pause/resume, shuffle, skip level, per-game ranking.
+- Rule helpers shared by the engine and the board builder, in `shared`: goal count and the 80 % star threshold (both rounded up), seed length by level, 8 s level end, 15–40 answers.
 - `GameEngine` runtime: `Map<channelId, GameState>`, timers armed from state deadlines, level-end countdown (8 s), event forwarding, stats and per-level snapshot persistence at the allowed moments.
 - Tests: every rule listed in §10 with explicit `now` values, using fixture boards.
 
@@ -103,7 +104,7 @@ Spec: §7.9.
 
 ## 10. Twitch — `adapters/twitch`, `auth`
 Spec: §3, §5.1, §8. Check the current docs with `platform-docs` first.
-- OAuth login and callback, streamer upsert, encrypted tokens, automatic refresh, "reconnect your account" on failure.
+- OAuth login and callback, streamer upsert, encrypted tokens, automatic refresh, "reconnect your account" on failure (add an auth-error value to `connection.status`).
 - EventSub WebSocket: welcome, keepalive, reconnect, `session_reconnect`, revocation; `channel.chat.message` subscription per channel.
 - Tests: payload fixtures from the docs, session handling with a fake WebSocket server, token refresh.
 
