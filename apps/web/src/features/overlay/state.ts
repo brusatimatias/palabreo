@@ -220,7 +220,8 @@ function applyMessage(
         remainingMs: null,
         locks: [],
       };
-      return { ...state, phase: 'levelEnd', round, levelEnd: withoutMissed(message) };
+      // The end screen takes over: queued toasts would cover it.
+      return { ...state, phase: 'levelEnd', round, levelEnd: withoutMissed(message), toasts: [] };
     }
 
     case 'game.over':

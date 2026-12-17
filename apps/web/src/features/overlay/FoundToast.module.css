@@ -1,0 +1,57 @@
+/* Found toast (docs/SPEC.md §7.5): mustard with navy text and a hard mustard-600 shadow. */
+.toast {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-8);
+  border: 3px solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--mustard-500);
+  box-shadow: var(--shadow-hard-mustard);
+  color: var(--text-on-light);
+  text-align: center;
+}
+
+/* Centered in the free space under the full panel. */
+.full {
+  inset-block-end: var(--space-16);
+  inset-inline-start: 50%;
+  max-inline-size: 1400px;
+  transform: translateX(-50%);
+}
+
+/* At the bottom of the 640 px column. */
+.compact {
+  inset-block-end: var(--space-16);
+  inset-inline-end: calc(var(--space-8) + var(--space-4));
+  inline-size: calc(640px - var(--space-8));
+}
+
+.fullWord {
+  border-color: var(--coral-500);
+}
+
+.badge {
+  font-family: var(--font-display);
+  font-size: var(--text-24);
+  font-weight: var(--weight-bold);
+}
+
+.text {
+  font-size: var(--text-32);
+  font-weight: var(--weight-extrabold);
+}
+
+.compact .text {
+  font-size: var(--text-24);
+}
+
+.word {
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+}
+
+.leaving {
+  opacity: 0;
+}

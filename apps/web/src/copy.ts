@@ -36,5 +36,31 @@ export const copy = {
   locks: {
     name: (player: string) => `@${player}`,
     locked: (player: string) => `@${player} tiene candado`,
+    more: (count: number) => `+${count}`,
+    moreLabel: (count: number) => `${count} jugadores más con candado`,
+    bar: 'Jugadores con candado',
+  },
+  toast: {
+    /** "¡@pepe encontró CANCIÓN! +18": the word goes in bold between lead and tail. */
+    lead: (player: string) => `¡@${player} encontró`,
+    tail: (points: number) => `! +${points}`,
+    fullWord: '¡PALABRA COMPLETA! ×2',
+  },
+  paused: 'Pausa',
+  levelEnd: {
+    passed: '¡Nivel superado!',
+    failed: 'Fin de la partida',
+    stars: (stars: number) => `${stars} de 3 estrellas`,
+    words: (found: number, total: number) => `Palabras ${found}/${total}`,
+    top: 'Los que más sumaron',
+    points: (points: number) => `${points} pts`,
+    next: (seconds: number) => `Siguiente nivel en ${seconds}…`,
+    starting: 'Arrancando el siguiente nivel…',
+  },
+  gameOver: {
+    title: 'Fin de la partida',
+    reached: (level: number) => `Llegaron hasta el nivel ${level}`,
+    noBoards: 'Nos quedamos sin tableros para esta región',
+    top: 'Ranking de la partida',
   },
 } as const;

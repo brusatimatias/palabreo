@@ -1,0 +1,23 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+
+  /* One chip high even when empty, so the panel doesn't jump when the first lock comes. */
+  min-block-size: var(--space-12);
+}
+
+.item {
+  display: contents;
+}
+
+.more {
+  padding: var(--space-1) var(--space-4);
+  border: 2px solid var(--coral-500);
+  border-radius: var(--radius-full);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: var(--text-20);
+  font-weight: var(--weight-bold);
+}
