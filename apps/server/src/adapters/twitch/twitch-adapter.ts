@@ -36,6 +36,8 @@ export type EventSubSocket = {
 
 /** Extra wait past the keepalive window before a silent connection counts as dead. */
 export const KEEPALIVE_GRACE_MS = 5_000;
+/** How long a new socket may take to connect and say welcome before it counts as failed. */
+export const WELCOME_TIMEOUT_MS = 15_000;
 export const RECONNECT_BASE_MS = 1_000;
 export const RECONNECT_MAX_MS = 30_000;
 /** Recent notification ids kept to drop the occasional duplicate delivery. */
@@ -60,6 +62,8 @@ type ChannelSession = {
   channel: ConnectedChannel;
   /** The socket whose messages count; a reconnect's new socket replaces it on welcome. */
   socket: EventSubSocket | null;
+  /** Sockets still waiting for their welcome, each with how to abandon it (close and reject). */
+  pending: Map<EventSubSocket, (reason: Error) => void>;
   watchdog: ReturnType<typeof setTimeout> | null;
   /** Twitch's keepalive window for the current socket, from its welcome. */
   keepaliveMs: number;
@@ -100,6 +104,7 @@ export class TwitchChatAdapter implements ChatAdapter {
     const session: ChannelSession = {
       channel,
       socket: null,
+      pending: new Map(),
       watchdog: null,
       keepaliveMs: KEEPALIVE_TIMEOUT_SECONDS * 1000,
       reconnectTimer: null,
@@ -111,6 +116,8 @@ export class TwitchChatAdapter implements ChatAdapter {
     try {
       await this.options.tokens.validate(channel.channelId);
       await this.openSession(session, EVENTSUB_URL, true);
+      // Disconnected while connecting: nothing to watch, and not connected.
+      if (session.ended) throw new Error('Channel disconnected while connecting');
     } catch (error) {
       this.end(session);
       throw error;
@@ -142,8 +149,26 @@ export class TwitchChatAdapter implements ChatAdapter {
    */
   private openSession(session: ChannelSession, url: string, subscribe: boolean): Promise<void> {
     return new Promise((resolve, reject) => {
+      if (session.ended) {
+        reject(new Error('Channel disconnected'));
+        return;
+      }
       const socket = this.createSocket(url);
       let welcomed = false;
+      const abandon = (reason: Error) => {
+        clearTimeout(deadline);
+        session.pending.delete(socket);
+        socket.onmessage = null;
+        socket.onclose = null;
+        socket.close(1000, 'abandoned');
+        reject(reason);
+      };
+      // A connection that never says welcome (stalled TLS, silent server) must not hang.
+      const deadline = setTimeout(
+        () => abandon(new Error('EventSub socket got no welcome in time')),
+        WELCOME_TIMEOUT_MS,
+      );
+      session.pending.set(socket, abandon);
 
       socket.onmessage = (event) => {
         if (session.ended) return;
@@ -153,6 +178,8 @@ export class TwitchChatAdapter implements ChatAdapter {
         if (!welcomed) {
           if (message.message_type !== 'session_welcome') return;
           welcomed = true;
+          clearTimeout(deadline);
+          session.pending.delete(socket);
           const { id, keepalive_timeout_seconds } = message.payload.session;
           this.adopt(session, socket, keepalive_timeout_seconds ?? KEEPALIVE_TIMEOUT_SECONDS);
           if (!subscribe) {
@@ -171,6 +198,8 @@ export class TwitchChatAdapter implements ChatAdapter {
 
       socket.onclose = (event) => {
         if (!welcomed) {
+          clearTimeout(deadline);
+          session.pending.delete(socket);
           reject(new Error(`EventSub socket closed before welcome (${event.code})`));
           return;
         }
@@ -208,6 +237,10 @@ export class TwitchChatAdapter implements ChatAdapter {
         request,
       );
     } catch (error) {
+      if (error instanceof TwitchApiError && error.status === 403) {
+        // The token lacks the scope or isn't the broadcaster's: only a new login fixes it.
+        throw new ChatAuthError('Twitch refused the chat subscription (403)');
+      }
       if (!(error instanceof TwitchApiError) || error.status !== 401) throw error;
       // The token was rejected before its expiry (revoked password change, clock): renew once.
       try {
@@ -216,7 +249,10 @@ export class TwitchChatAdapter implements ChatAdapter {
           request,
         );
       } catch (retryError) {
-        if (retryError instanceof TwitchApiError && retryError.status === 401) {
+        if (
+          retryError instanceof TwitchApiError &&
+          (retryError.status === 401 || retryError.status === 403)
+        ) {
           throw new ChatAuthError('Twitch rejected the renewed token');
         }
         throw retryError;
@@ -235,10 +271,12 @@ export class TwitchChatAdapter implements ChatAdapter {
         return;
       case 'session_reconnect': {
         const url = message.payload.session.reconnect_url;
-        if (!url) return;
+        // One move at a time: a second request while the first is pending is ignored.
+        if (!url || session.pending.size > 0) return;
         // Subscriptions carry over to the new URL: no subscribe; on failure, start over.
         this.openSession(session, url, false).catch((error: unknown) => {
-          if (session.ended) return;
+          // Ended, or abandoned because a reconnect from scratch is already under way.
+          if (session.ended || session.reconnectTimer) return;
           this.options.onError(session.channel.channelId, error);
           this.detach(session)?.close(1000, 'reconnect failed');
           this.scheduleReconnect(session);
@@ -283,6 +321,9 @@ export class TwitchChatAdapter implements ChatAdapter {
 
   private scheduleReconnect(session: ChannelSession): void {
     if (session.ended || session.reconnectTimer) return;
+    // Starting over: a `session_reconnect` socket still waiting must not be adopted later
+    // (without its subscription, if the old session is gone, it would never get chat).
+    this.abandonPending(session);
     this.emitStatus(session.channel.channelId, 'connecting');
     const delay = reconnectDelay(session.attempt, this.random);
     session.attempt += 1;
@@ -323,11 +364,16 @@ export class TwitchChatAdapter implements ChatAdapter {
     session.ended = true;
     if (session.reconnectTimer) clearTimeout(session.reconnectTimer);
     session.reconnectTimer = null;
+    this.abandonPending(session);
     this.detach(session)?.close(1000, 'channel disconnected');
     this.options.tokens.unwatch(session.channel.channelId);
     if (this.sessions.get(session.channel.channelId) === session) {
       this.sessions.delete(session.channel.channelId);
     }
+  }
+
+  private abandonPending(session: ChannelSession): void {
+    for (const abandon of [...session.pending.values()]) abandon(new Error('Socket abandoned'));
   }
 
   /** Forgets the session's socket and watchdog; returns the socket so the caller can close it. */

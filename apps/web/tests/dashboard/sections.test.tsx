@@ -48,6 +48,34 @@ describe('GameSection', () => {
     expect(context.send).toHaveBeenCalledWith({ type: 'game.start', from: 'new' });
   });
 
+  it('offers to reconnect the account when the platform rejected it', () => {
+    renderSection(
+      <GameSection />,
+      dashboardContext({
+        me: { ...me, platform: 'twitch' },
+        game: gameState({ phase: 'idle', chat: 'authError' }),
+      }),
+    );
+    expect(screen.getByText(gameText.chat.authError)).toBeTruthy();
+    const link = screen.getByRole('link', { name: gameText.reconnect('Twitch') });
+    expect(link.getAttribute('href')).toBe('/auth/twitch/login');
+  });
+
+  it('offers no reconnect while the chat works, nor for the dev login', () => {
+    renderSection(
+      <GameSection />,
+      dashboardContext({
+        me: { ...me, platform: 'twitch' },
+        game: gameState({ phase: 'idle', chat: 'error' }),
+      }),
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    cleanup();
+
+    renderSection(<GameSection />, dashboardContext({ game: gameState({ chat: 'authError' }) }));
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('disables the buttons while the game socket is down', () => {
     renderSection(
       <GameSection />,

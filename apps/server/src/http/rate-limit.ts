@@ -12,17 +12,25 @@ import type { FastifyInstance } from 'fastify';
 const MINUTE_MS = 60_000;
 
 /** Every /auth/* route shares one budget per IP: logins, OAuth callbacks and logouts. */
-export const AUTH_RATE_LIMIT = { max: 20, timeWindow: MINUTE_MS, groupId: 'auth' };
+export const AUTH_RATE_LIMIT = { max: 20, timeWindow: MINUTE_MS };
 
 /**
  * WebSocket upgrades per IP: generous, since one streamer may have OBS, the dashboard and its
  * preview reconnecting at once (with backoff), but enough to stop a flood of upgrades.
  */
-export const UPGRADE_RATE_LIMIT = { max: 60, timeWindow: MINUTE_MS, groupId: 'ws' };
+export const UPGRADE_RATE_LIMIT = { max: 60, timeWindow: MINUTE_MS };
 
-export async function registerRateLimit(app: FastifyInstance): Promise<void> {
+export type RateLimitHook = ReturnType<FastifyInstance['rateLimit']>;
+
+/**
+ * The `onRequest` hooks of each group. One hook is one counter, shared by every route that uses
+ * it (the plugin's per-route `config.rateLimit` would give each route its own).
+ */
+export type RateLimits = { auth: RateLimitHook; upgrade: RateLimitHook };
+
+export async function registerRateLimit(app: FastifyInstance): Promise<RateLimits> {
   await app.register(rateLimit, {
-    // Only the routes that opt in through `config.rateLimit`.
+    // Only the routes that carry one of the hooks below.
     global: false,
     // `request.ip` is undefined when the socket is already gone (and on injected WebSockets):
     // the plugin's own key generator would throw and answer 500.
@@ -33,4 +41,5 @@ export async function registerRateLimit(app: FastifyInstance): Promise<void> {
       message: `Too many requests, retry in ${context.after}`,
     }),
   });
+  return { auth: app.rateLimit(AUTH_RATE_LIMIT), upgrade: app.rateLimit(UPGRADE_RATE_LIMIT) };
 }

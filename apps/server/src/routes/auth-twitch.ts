@@ -10,12 +10,14 @@ import type { TokenCipher } from '../auth/token-cipher';
 import { TWITCH_SCOPES, type TwitchOAuthClient } from '../auth/twitch-oauth';
 import type { Database } from '../db/client';
 import { upsertPlatformStreamer } from '../db/repositories/streamers';
-import { AUTH_RATE_LIMIT } from '../http/rate-limit';
+import type { RateLimitHook } from '../http/rate-limit';
 
 export type TwitchAuthRoutesOptions = {
   db: Database;
   /** Null when this server has no Twitch app configured: the login says so. */
   twitch: { oauth: TwitchOAuthClient; cipher: TokenCipher } | null;
+  /** The /auth/* group's limit, shared with the other login routes. */
+  rateLimit: RateLimitHook;
 };
 
 function toLoginScreen(reply: FastifyReply, failure: LoginFailure) {
@@ -24,10 +26,10 @@ function toLoginScreen(reply: FastifyReply, failure: LoginFailure) {
 
 export const twitchAuthRoutes: FastifyPluginCallback<TwitchAuthRoutesOptions> = (
   app,
-  { db, twitch },
+  { db, twitch, rateLimit },
   done,
 ) => {
-  const limited = { config: { rateLimit: AUTH_RATE_LIMIT } };
+  const limited = { onRequest: rateLimit };
 
   app.get('/auth/twitch/login', limited, (request, reply) => {
     if (!twitch) return toLoginScreen(reply, 'unavailable');

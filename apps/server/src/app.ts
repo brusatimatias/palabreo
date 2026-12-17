@@ -68,6 +68,8 @@ const API_PREFIXES = ['/api/', '/auth/', '/ws/', '/webhooks/'];
 export type AppOptions = {
   /** Database client; built from DATABASE_URL when not given (tests pass their own). */
   db?: Database;
+  /** HTTP client for Twitch's APIs; tests answer for Twitch with a fake. */
+  fetch?: typeof fetch;
 };
 
 export async function buildApp(env: Env, options: AppOptions = {}): Promise<FastifyInstance> {
@@ -101,7 +103,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     production: env.NODE_ENV === 'production',
   });
 
-  await registerRateLimit(app);
+  const rateLimits = await registerRateLimit(app);
 
   await app.register(healthRoutes);
   await app.register(regionsRoutes);
@@ -116,20 +118,24 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       secure: env.NODE_ENV === 'production',
     });
     const devTools = devToolsEnabled(env);
-    await app.register(authRoutes, { db, devLogin: devTools });
+    await app.register(authRoutes, { db, devLogin: devTools, rateLimit: rateLimits.auth });
 
     // Platform logins need somewhere to keep their tokens encrypted (§8).
     const cipher = env.TOKEN_ENCRYPTION_KEY ? createTokenCipher(env.TOKEN_ENCRYPTION_KEY) : null;
     const twitchOAuth =
       cipher && env.TWITCH_CLIENT_ID && env.TWITCH_CLIENT_SECRET
-        ? createTwitchOAuth({
-            clientId: env.TWITCH_CLIENT_ID,
-            clientSecret: env.TWITCH_CLIENT_SECRET,
-            redirectUri: new URL('/auth/twitch/callback', env.PUBLIC_BASE_URL).toString(),
-          })
+        ? createTwitchOAuth(
+            {
+              clientId: env.TWITCH_CLIENT_ID,
+              clientSecret: env.TWITCH_CLIENT_SECRET,
+              redirectUri: new URL('/auth/twitch/callback', env.PUBLIC_BASE_URL).toString(),
+            },
+            { fetch: options.fetch },
+          )
         : null;
     await app.register(twitchAuthRoutes, {
       db,
+      rateLimit: rateLimits.auth,
       twitch: twitchOAuth && cipher ? { oauth: twitchOAuth, cipher } : null,
     });
     await app.register(meRoutes, { db, publicBaseUrl: env.PUBLIC_BASE_URL });
@@ -182,7 +188,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       });
       const twitchChat = new TwitchChatAdapter({
         tokens,
-        helix: createHelix(env.TWITCH_CLIENT_ID),
+        helix: createHelix(env.TWITCH_CLIENT_ID, options.fetch),
         onError: logChatError,
       });
       app.addHook('onClose', (_instance, done) => {
@@ -209,6 +215,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       channelEvents,
       chat,
       publicBaseUrl: env.PUBLIC_BASE_URL,
+      rateLimit: rateLimits.upgrade,
     });
 
     await app.register(settingsRoutes, { db, engine, channelEvents });

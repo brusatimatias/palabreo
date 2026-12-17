@@ -16,7 +16,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 7 | Design system | `design-system` | ✅ |
 | 8 | Overlay | `overlay` | ✅ |
 | 9 | Dashboard | `dashboard` | ✅ |
-| 10 | Twitch | `twitch` | 🟨 |
+| 10 | Twitch | `twitch` | ✅ |
 | 11 | Kick | `kick` | ⬜ |
 | 12 | Lifecycle and restarts | `lifecycle` | ⬜ |
 | 13 | Landing and sound | `landing` | ⬜ |
@@ -141,6 +141,7 @@ Spec: §7.8, §7.10.
 ## 14. Deploy and acceptance
 Spec: §11, §12.
 - Neon project (Postgres 16), Render Web Service and Static Site, environment variables, OAuth apps' production redirect URLs, Kick webhook URL.
+- `TRUST_PROXY_HOPS` on Render: count the `X-Forwarded-For` entries its proxies append (log one real request) and set it. Left at 0, every client shares the proxy's IP and one rate-limit budget; set too high, clients can spoof their IP (§8).
 - Load the dictionary and boards into Neon.
 - Sentry (free plan, no sensitive data).
 - CI: smoke test included; Render auto-deploys from `main`.
