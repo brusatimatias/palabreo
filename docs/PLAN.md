@@ -11,7 +11,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 2 | Data model | `data-model` | ✅ |
 | 3 | Dictionary: words | `dictionary-words` | ✅ |
 | 4 | Dictionary: boards | `dictionary-boards` | ✅ |
-| 5 | Game engine | `game-engine` | ⬜ |
+| 5 | Game engine | `game-engine` | ✅ |
 | 6 | Realtime and dev adapter | `realtime` | ⬜ |
 | 7 | Design system | `design-system` | ⬜ |
 | 8 | Overlay | `overlay` | ⬜ |
@@ -78,6 +78,7 @@ Spec: §5.1, §5.3, §5.5, §8, §12.
 - Dev adapter fed by a simulator endpoint/command.
 - Rate limits: 5 msg/s per chat user, plus a per-channel cap.
 - REST: `/api/me`, `/api/settings` (GET/PATCH, region and duration locked mid-round), `/api/regions`, `/api/overlay-token/rotate`.
+- Engine wiring (notes from step 5): build `GameEngine` with `createEngineStore(db)`, `emit` → hub and `onError` → logger, and call `updateSettings` after `PATCH /api/settings`. `game.stop` has no event: push a fresh `state.snapshot` after `game.start`, `game.restart` and `game.stop` resolve. A `noBoards` `game.over` can arrive without a `round.ended` before it. Build `state.snapshot` from `GameState` (locks with `releasesAt`/`remainingMs`; `resumable` from `findResumableGame` when no game is running).
 - Tests: integration dev adapter → engine → hub → test WebSocket client; command authorization; settings validation.
 
 ## 7. Design system — `apps/web/src/design`

@@ -77,6 +77,9 @@ export type EngineDeps = {
 export const BOARD_CANDIDATES_PAGE = 50;
 const ALL_BOARDS = 100_000;
 
+/** Wait before trying again to start the next round when the database failed. */
+export const NEXT_ROUND_RETRY_MS = 5_000;
+
 const storedAnswersSchema = z.array(boardAnswerSchema);
 
 type ChannelGame = {
@@ -95,6 +98,11 @@ const defaultSetTimer = (callback: () => void, delayMs: number): Timer => {
 function gameSettings(settings: Settings): GameSettings {
   const { roundSeconds, goalPercent, lockSeconds, dictionaryRegion } = settings;
   return { roundSeconds, goalPercent, lockSeconds, dictionaryRegion };
+}
+
+/** A round in progress (playing or paused) or the level-end screen before the next one. */
+function isRunning(state: GameState): boolean {
+  return state.phase === 'playing' || state.phase === 'paused' || state.phase === 'levelEnd';
 }
 
 function statsOf(state: GameState): GameStats {
@@ -173,6 +181,8 @@ export class GameEngine {
     const game = this.games.get(channelId);
     if (!game) return;
     const { goalPercent, lockSeconds } = settings;
+    // The snapshot saves game.settings: keep it in step, so a continued game keeps the change.
+    game.settings = { ...game.settings, goalPercent, lockSeconds };
     game.state = { ...game.state, settings: { ...game.state.settings, goalPercent, lockSeconds } };
   }
 
@@ -187,17 +197,22 @@ export class GameEngine {
 
   private async startGame(channelId: string, from: 'new' | 'saved'): Promise<void> {
     const previous = this.games.get(channelId);
-    const now = this.now();
-
+    if (from === 'saved' && previous && isRunning(previous.state)) {
+      throw new Error("A game is running: it can't be continued from a saved level");
+    }
     // A saved game is looked up before createGameSession, which would close it.
     const resumable = from === 'saved' ? await this.store.findResumableGame(channelId) : null;
     if (from === 'saved' && !resumable) throw new Error('There is no saved game to continue');
 
-    if (previous?.sessionId != null) {
-      previous.timer?.cancel();
-      await this.store.endGameSession(previous.sessionId, statsOf(previous.state), new Date(now));
+    // Detach the previous game before any other await: chat stops reaching it, its timer
+    // stops, and its session is closed exactly once. If a write below fails, the channel is
+    // left without a game (idle) instead of with a half-stopped one.
+    if (previous) {
+      this.games.delete(channelId);
+      await this.closeGame(previous);
     }
 
+    const now = this.now();
     const settings = resumable?.saved.settings ?? (await this.store.getSettings(channelId));
     const sessionId =
       resumable?.sessionId ??
@@ -211,14 +226,26 @@ export class GameEngine {
     await this.startNextRound(channelId, game);
   }
 
+  /**
+   * "Terminar" (§2): closes the game with its stats and leaves the channel idle. No event
+   * carries it: the realtime layer pushes a fresh `state.snapshot` after the command.
+   */
   private async stopGame(channelId: string): Promise<void> {
     const game = this.games.get(channelId);
     if (!game) return;
+    const closing = { ...game };
+    game.timer = null;
+    game.sessionId = null;
+    game.state = createGameState(game.state.settings);
+    await this.closeGame(closing);
+  }
+
+  /** Cancels a game's timer and closes its session with the stats it reached. */
+  private async closeGame(game: ChannelGame): Promise<void> {
     game.timer?.cancel();
     game.timer = null;
     const { sessionId } = game;
     game.sessionId = null;
-    game.state = createGameState(game.state.settings);
     if (sessionId !== null) {
       await this.store.endGameSession(sessionId, statsOf(game.state), new Date(this.now()));
     }
@@ -231,7 +258,9 @@ export class GameEngine {
       game.state.level,
       game.state.settings.dictionaryRegion,
     );
-    // The state may have moved on while the board was being fetched: read it again.
+    // The game may have been replaced or stopped while the board was being fetched.
+    if (this.games.get(channelId) !== game) return;
+    if (game.state.phase !== 'idle' && game.state.phase !== 'levelEnd') return;
     const now = this.now();
     const transition = board
       ? startRound(game.state, board, now, this.random)
@@ -253,6 +282,16 @@ export class GameEngine {
 
     const level = round.level + 1;
     const board = await this.pickBoard(channelId, level, game.state.settings.dictionaryRegion);
+    // Chat isn't queued: the round may have ended (every answer found) during the lookup.
+    const current = game.state;
+    if (
+      this.games.get(channelId) !== game ||
+      !isRunning(current) ||
+      current.phase === 'levelEnd' ||
+      current.round?.level !== round.level
+    ) {
+      return;
+    }
     const now = this.now();
     if (!board) {
       this.commit(channelId, game, endGameWithoutBoards(game.state));
@@ -305,8 +344,15 @@ export class GameEngine {
   private commit(channelId: string, game: ChannelGame, { state, events }: Transition): void {
     if (state === game.state && events.length === 0) return;
     game.state = state;
-    if (events.length > 0) this.emitEvents(channelId, events);
     this.armTimer(channelId, game);
+    if (events.length > 0) {
+      try {
+        this.emitEvents(channelId, events);
+      } catch (error) {
+        // A broken sink must not stop the game: timers are armed and persistence still runs.
+        this.onError(channelId, error);
+      }
+    }
 
     for (const event of events) {
       if (event.type === 'round.ended' && event.result === 'passed') {
@@ -341,10 +387,28 @@ export class GameEngine {
     const game = this.games.get(channelId);
     if (!game) return;
     if (isNextRoundDue(game.state, this.now())) {
-      await this.startNextRound(channelId, game);
+      try {
+        await this.startNextRound(channelId, game);
+      } catch (error) {
+        // The database may be waking up (§12): try again shortly instead of hanging on the
+        // level-end screen.
+        this.onError(channelId, error);
+        if (this.games.get(channelId) === game) {
+          game.timer?.cancel();
+          game.timer = this.setTimer(() => {
+            this.enqueue(channelId, () => this.onTimer(channelId)).catch((retryError: unknown) =>
+              this.onError(channelId, retryError),
+            );
+          }, NEXT_ROUND_RETRY_MS);
+        }
+        return;
+      }
     } else {
       this.commit(channelId, game, tick(game.state, this.now()));
     }
+    // A timer may fire a little before its deadline, leaving nothing to apply: arm it again so
+    // the round, the lock or the level-end screen still ends.
+    if (this.games.get(channelId) === game) this.armTimer(channelId, game);
   }
 
   /** Saves the snapshot to continue from the level the game is now on (§12). */
