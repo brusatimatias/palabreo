@@ -33,7 +33,7 @@ export const twitchAuthRoutes: FastifyPluginCallback<TwitchAuthRoutesOptions> = 
 
   app.get('/auth/twitch/login', limited, (request, reply) => {
     if (!twitch) return toLoginScreen(reply, 'unavailable');
-    return reply.redirect(twitch.oauth.authorizeUrl(beginOAuth(request)));
+    return reply.redirect(twitch.oauth.authorizeUrl(beginOAuth(request, 'twitch').state));
   });
 
   app.get('/auth/twitch/callback', limited, async (request, reply) => {
@@ -41,7 +41,7 @@ export const twitchAuthRoutes: FastifyPluginCallback<TwitchAuthRoutesOptions> = 
     const query = request.query as Record<string, unknown>;
 
     // Checked first, also on errors: a callback this browser didn't start is dropped.
-    if (!consumeOAuthState(request, query.state)) {
+    if (!consumeOAuthState(request, 'twitch', query.state)) {
       request.log.warn('twitch login with a missing, expired or foreign state');
       return toLoginScreen(reply, 'failed');
     }

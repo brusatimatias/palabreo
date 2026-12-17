@@ -24,7 +24,6 @@ export const copy = {
       subtitle: 'Conectá tu cuenta y jugá con tu chat.',
       twitch: 'Entrar con Twitch',
       kick: 'Entrar con Kick',
-      soon: 'Muy pronto',
       dev: 'Entrar como streamer de prueba',
       devHint: 'Solo en desarrollo',
       failed: 'No pudimos iniciar sesión. Probá de nuevo.',

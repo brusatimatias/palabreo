@@ -47,11 +47,13 @@ describe('/dashboard', () => {
     renderAt('/dashboard');
 
     expect(await screen.findByRole('heading', { name: login.title })).toBeTruthy();
-    // Twitch is a plain navigation to the server's OAuth login; Kick waits for step 11.
+    // Both platforms are plain navigations to the server's OAuth logins.
     expect(screen.getByRole('link', { name: login.twitch }).getAttribute('href')).toBe(
       '/auth/twitch/login',
     );
-    expect(screen.getByRole('button', { name: login.kick })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('link', { name: login.kick }).getAttribute('href')).toBe(
+      '/auth/kick/login',
+    );
 
     fireEvent.click(screen.getByRole('button', { name: login.dev }));
     expect(await screen.findByRole('navigation', { name: nav.label })).toBeTruthy();

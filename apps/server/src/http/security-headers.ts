@@ -11,8 +11,12 @@ import helmet from '@fastify/helmet';
 import type { FastifyInstance } from 'fastify';
 import type { IncomingMessage } from 'node:http';
 
-/** Where platform avatars (`profile_image_url`) are served from. */
-export const AVATAR_HOSTS = ['https://static-cdn.jtvnw.net'];
+/**
+ * Where platform avatars are served from: Twitch's `profile_image_url` and Kick's
+ * `profile_picture`. Kick doesn't document its host; files.kick.com is where its profile pictures
+ * live, to be confirmed against a real login.
+ */
+export const AVATAR_HOSTS = ['https://static-cdn.jtvnw.net', 'https://files.kick.com'];
 
 /** Pages that may be shown inside a same-origin frame (the dashboard's overlay preview). */
 export function isFramablePath(url: string | undefined): boolean {
@@ -40,7 +44,7 @@ export async function registerSecurityHeaders(
         scriptSrc: ["'self'"],
         styleSrc: ["'self'"],
         fontSrc: ["'self'"],
-        // Streamer avatars (dashboard "Cuenta"): Twitch's CDN; Kick's joins in step 11.
+        // Streamer avatars (dashboard "Cuenta"): Twitch's and Kick's CDNs.
         imgSrc: ["'self'", 'data:', ...AVATAR_HOSTS],
         connectSrc: ["'self'", webSocketOrigin(publicBaseUrl)],
         frameSrc: ["'self'"],

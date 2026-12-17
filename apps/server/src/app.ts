@@ -12,6 +12,7 @@ import type { ChatAdapter } from './adapters/types';
 import { registerOriginCheck } from './auth/origin';
 import { registerSession } from './auth/session';
 import { createTokenCipher } from './auth/token-cipher';
+import { createKickOAuth } from './auth/kick-oauth';
 import { createTwitchOAuth } from './auth/twitch-oauth';
 import type { Env } from './config/env';
 import { createDb, type Database } from './db/client';
@@ -25,6 +26,7 @@ import { GameEngine, isGameRunning } from './engine';
 import { ChannelEvents } from './realtime/channel-events';
 import { RealtimeHub } from './realtime/hub';
 import { authRoutes } from './routes/auth';
+import { kickAuthRoutes } from './routes/auth-kick';
 import { twitchAuthRoutes } from './routes/auth-twitch';
 import { devChatRoutes } from './routes/dev-chat';
 import { healthRoutes } from './routes/health';
@@ -68,7 +70,7 @@ const API_PREFIXES = ['/api/', '/auth/', '/ws/', '/webhooks/'];
 export type AppOptions = {
   /** Database client; built from DATABASE_URL when not given (tests pass their own). */
   db?: Database;
-  /** HTTP client for Twitch's APIs; tests answer for Twitch with a fake. */
+  /** HTTP client for Twitch's and Kick's APIs; tests answer for them with a fake. */
   fetch?: typeof fetch;
 };
 
@@ -137,6 +139,22 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       db,
       rateLimit: rateLimits.auth,
       twitch: twitchOAuth && cipher ? { oauth: twitchOAuth, cipher } : null,
+    });
+    const kickOAuth =
+      cipher && env.KICK_CLIENT_ID && env.KICK_CLIENT_SECRET
+        ? createKickOAuth(
+            {
+              clientId: env.KICK_CLIENT_ID,
+              clientSecret: env.KICK_CLIENT_SECRET,
+              redirectUri: new URL('/auth/kick/callback', env.PUBLIC_BASE_URL).toString(),
+            },
+            { fetch: options.fetch },
+          )
+        : null;
+    await app.register(kickAuthRoutes, {
+      db,
+      rateLimit: rateLimits.auth,
+      kick: kickOAuth && cipher ? { oauth: kickOAuth, cipher } : null,
     });
     await app.register(meRoutes, { db, publicBaseUrl: env.PUBLIC_BASE_URL });
 
