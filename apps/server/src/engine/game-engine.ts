@@ -1,0 +1,380 @@
+// GameEngine runtime (§5.2): one GameState per channel in memory, a single timer per game armed
+// from the state's next deadline, board choice, and persistence at the allowed moments (game
+// start, level end, game end; never per chat message, §12).
+//
+// It stays free of I/O imports: the database, the clock, the random source and the event sink
+// are injected, so the runtime is testable with fakes and the engine folder stays pure.
+import {
+  type ChatMessage,
+  type Command,
+  type RegionProfileId,
+  type RankingEntry,
+  SEED_LENGTH,
+  type Settings,
+  boardAnswerSchema,
+  playableAnswers,
+  seedLengthForLevel,
+} from '@palabreo/shared';
+import { z } from 'zod';
+import { pauseGame, resumeGame, shuffleRound, skipLevel } from './commands';
+import { applyGuess } from './guess';
+import { endGameWithoutBoards, startRound } from './round';
+import {
+  createGameState,
+  type EngineEvent,
+  type GameSettings,
+  type GameState,
+  type Random,
+  type RoundBoard,
+  type Transition,
+} from './state';
+import { isNextRoundDue, nextDeadline, tick } from './tick';
+
+/** A stored board as the database returns it; `answers` is parsed before use. */
+export type StoredBoard = { id: number; seed: string; answers: unknown };
+
+export type GameStats = { maxLevel: number; totalWords: number; playersCount: number };
+
+/** What a game saves at the end of each level to continue after a restart (§12). */
+export type SavedGame = {
+  level: number;
+  region: RegionProfileId;
+  settings: Settings;
+  ranking: RankingEntry[];
+};
+
+/** Database access the runtime needs; wired to the repositories in `db/engine-store.ts`. */
+export type EngineStore = {
+  getSettings(channelId: string): Promise<Settings>;
+  /** Fresh boards first, then recently played ones (§2), at most `limit`. */
+  findBoardCandidates(
+    channelId: string,
+    length: number,
+    now: Date,
+    limit: number,
+  ): Promise<StoredBoard[]>;
+  markBoardPlayed(channelId: string, boardId: number, playedAt: Date): Promise<void>;
+  createGameSession(channelId: string, region: RegionProfileId, startedAt: Date): Promise<number>;
+  saveLevelSnapshot(sessionId: number, saved: SavedGame, stats: GameStats): Promise<void>;
+  endGameSession(sessionId: number, stats: GameStats, endedAt: Date): Promise<void>;
+  findResumableGame(channelId: string): Promise<{ sessionId: number; saved: SavedGame } | null>;
+};
+
+export type Timer = { cancel(): void };
+
+export type EngineDeps = {
+  store: EngineStore;
+  /** Receives every event, in order, for the channel's WebSocket hub. */
+  emit: (channelId: string, events: EngineEvent[]) => void;
+  /** Failures of background work (database writes, board choice); the engine keeps going. */
+  onError: (channelId: string, error: unknown) => void;
+  now?: () => number;
+  random?: Random;
+  setTimer?: (callback: () => void, delayMs: number) => Timer;
+};
+
+/** Candidates fetched per board lookup; when none fits the profile, every board is asked for. */
+export const BOARD_CANDIDATES_PAGE = 50;
+const ALL_BOARDS = 100_000;
+
+const storedAnswersSchema = z.array(boardAnswerSchema);
+
+type ChannelGame = {
+  state: GameState;
+  /** The full settings the game started with (saved in each level snapshot). */
+  settings: Settings;
+  sessionId: number | null;
+  timer: Timer | null;
+};
+
+const defaultSetTimer = (callback: () => void, delayMs: number): Timer => {
+  const handle = setTimeout(callback, delayMs);
+  return { cancel: () => clearTimeout(handle) };
+};
+
+function gameSettings(settings: Settings): GameSettings {
+  const { roundSeconds, goalPercent, lockSeconds, dictionaryRegion } = settings;
+  return { roundSeconds, goalPercent, lockSeconds, dictionaryRegion };
+}
+
+function statsOf(state: GameState): GameStats {
+  return {
+    maxLevel: state.round?.level ?? state.level,
+    totalWords: state.ranking.reduce((sum, entry) => sum + entry.words, 0),
+    playersCount: state.ranking.length,
+  };
+}
+
+export class GameEngine {
+  private readonly games = new Map<string, ChannelGame>();
+  /** Commands and timer work run one at a time per channel, in arrival order. */
+  private readonly queues = new Map<string, Promise<void>>();
+  private readonly store: EngineStore;
+  private readonly emitEvents: EngineDeps['emit'];
+  private readonly onError: EngineDeps['onError'];
+  private readonly now: () => number;
+  private readonly random: Random;
+  private readonly setTimer: NonNullable<EngineDeps['setTimer']>;
+
+  constructor(deps: EngineDeps) {
+    this.store = deps.store;
+    this.emitEvents = deps.emit;
+    this.onError = deps.onError;
+    this.now = deps.now ?? Date.now;
+    this.random = deps.random ?? Math.random;
+    this.setTimer = deps.setTimer ?? defaultSetTimer;
+  }
+
+  /** The channel's game state, or undefined when no game was started since the server booted. */
+  getState(channelId: string): GameState | undefined {
+    return this.games.get(channelId)?.state;
+  }
+
+  /**
+   * A chat message: applied synchronously against the in-memory state, with no database access
+   * (§12). Messages for channels without a game are ignored.
+   */
+  handleChatMessage(message: ChatMessage): void {
+    const game = this.games.get(message.channelId);
+    if (!game) return;
+    this.commit(message.channelId, game, applyGuess(game.state, message, this.now()));
+  }
+
+  /**
+   * A dashboard command from the channel owner (§5.5). Resolves once it has been applied and
+   * rejects if it failed (e.g. no saved game to continue); later commands still run.
+   */
+  handleCommand(channelId: string, command: Command): Promise<void> {
+    return this.enqueue(channelId, async () => {
+      switch (command.type) {
+        case 'game.start':
+          return this.startGame(channelId, command.from);
+        case 'game.restart':
+          return this.startGame(channelId, 'new');
+        case 'game.stop':
+          return this.stopGame(channelId);
+        case 'game.pause':
+          return this.apply(channelId, (state, now) => pauseGame(state, now));
+        case 'game.resume':
+          return this.apply(channelId, (state, now) => resumeGame(state, now));
+        case 'letters.shuffle':
+          return this.apply(channelId, (state) => shuffleRound(state, this.random));
+        case 'game.skipLevel':
+          return this.skip(channelId);
+      }
+    });
+  }
+
+  /**
+   * New settings saved from the dashboard. Goal and lock seconds apply from the next round and
+   * the next lock; region and round length only from the next game (§7.9).
+   */
+  updateSettings(channelId: string, settings: Settings): void {
+    const game = this.games.get(channelId);
+    if (!game) return;
+    const { goalPercent, lockSeconds } = settings;
+    game.state = { ...game.state, settings: { ...game.state.settings, goalPercent, lockSeconds } };
+  }
+
+  /** Stops every timer (graceful shutdown); level snapshots are already saved as levels end. */
+  shutdown(): void {
+    for (const game of this.games.values()) game.timer?.cancel();
+  }
+
+  // -------------------------------------------------------------------------
+  // Game lifecycle
+  // -------------------------------------------------------------------------
+
+  private async startGame(channelId: string, from: 'new' | 'saved'): Promise<void> {
+    const previous = this.games.get(channelId);
+    const now = this.now();
+
+    // A saved game is looked up before createGameSession, which would close it.
+    const resumable = from === 'saved' ? await this.store.findResumableGame(channelId) : null;
+    if (from === 'saved' && !resumable) throw new Error('There is no saved game to continue');
+
+    if (previous?.sessionId != null) {
+      previous.timer?.cancel();
+      await this.store.endGameSession(previous.sessionId, statsOf(previous.state), new Date(now));
+    }
+
+    const settings = resumable?.saved.settings ?? (await this.store.getSettings(channelId));
+    const sessionId =
+      resumable?.sessionId ??
+      (await this.store.createGameSession(channelId, settings.dictionaryRegion, new Date(now)));
+    const state = createGameState(
+      gameSettings(settings),
+      resumable ? { level: resumable.saved.level, ranking: resumable.saved.ranking } : {},
+    );
+    const game: ChannelGame = { state, settings, sessionId, timer: null };
+    this.games.set(channelId, game);
+    await this.startNextRound(channelId, game);
+  }
+
+  private async stopGame(channelId: string): Promise<void> {
+    const game = this.games.get(channelId);
+    if (!game) return;
+    game.timer?.cancel();
+    game.timer = null;
+    const { sessionId } = game;
+    game.sessionId = null;
+    game.state = createGameState(game.state.settings);
+    if (sessionId !== null) {
+      await this.store.endGameSession(sessionId, statsOf(game.state), new Date(this.now()));
+    }
+  }
+
+  /** Starts `state.level` on a board for its length, or ends the game when there is none. */
+  private async startNextRound(channelId: string, game: ChannelGame): Promise<void> {
+    const board = await this.pickBoard(
+      channelId,
+      game.state.level,
+      game.state.settings.dictionaryRegion,
+    );
+    // The state may have moved on while the board was being fetched: read it again.
+    const now = this.now();
+    const transition = board
+      ? startRound(game.state, board, now, this.random)
+      : endGameWithoutBoards(game.state);
+    this.commit(channelId, game, transition);
+    if (board) {
+      this.background(
+        channelId,
+        this.store.markBoardPlayed(channelId, board.boardId, new Date(now)),
+      );
+    }
+  }
+
+  private async skip(channelId: string): Promise<void> {
+    const game = this.games.get(channelId);
+    const round = game?.state.round;
+    if (!game || !round || (game.state.phase !== 'playing' && game.state.phase !== 'paused'))
+      return;
+
+    const level = round.level + 1;
+    const board = await this.pickBoard(channelId, level, game.state.settings.dictionaryRegion);
+    const now = this.now();
+    if (!board) {
+      this.commit(channelId, game, endGameWithoutBoards(game.state));
+      return;
+    }
+    this.commit(channelId, game, skipLevel(game.state, board, now, this.random));
+    this.background(channelId, this.store.markBoardPlayed(channelId, board.boardId, new Date(now)));
+    this.background(channelId, this.saveLevel(game));
+  }
+
+  /**
+   * A board for `level` that stays playable (15–40 answers) under the profile, its answers
+   * filtered and in slot order. Walks the candidates of the level's seed length, asking for
+   * every board of that length when the first page has none, then shorter lengths (§2).
+   */
+  private async pickBoard(
+    channelId: string,
+    level: number,
+    region: RegionProfileId,
+  ): Promise<RoundBoard | null> {
+    const now = new Date(this.now());
+    for (let length = seedLengthForLevel(level); length >= SEED_LENGTH.min; length--) {
+      for (const limit of [BOARD_CANDIDATES_PAGE, ALL_BOARDS]) {
+        const candidates = await this.store.findBoardCandidates(channelId, length, now, limit);
+        for (const candidate of candidates) {
+          const parsed = storedAnswersSchema.safeParse(candidate.answers);
+          if (!parsed.success) {
+            this.onError(channelId, new Error(`Board ${candidate.id} has malformed answers`));
+            continue;
+          }
+          const answers = playableAnswers(parsed.data, region);
+          if (answers) return { boardId: candidate.id, seed: candidate.seed, answers };
+        }
+        if (candidates.length < limit) break;
+      }
+    }
+    return null;
+  }
+
+  // -------------------------------------------------------------------------
+  // Transitions, timers and persistence
+  // -------------------------------------------------------------------------
+
+  private apply(channelId: string, rule: (state: GameState, now: number) => Transition): void {
+    const game = this.games.get(channelId);
+    if (game) this.commit(channelId, game, rule(game.state, this.now()));
+  }
+
+  /** Stores the new state, forwards its events, re-arms the timer and persists what is due. */
+  private commit(channelId: string, game: ChannelGame, { state, events }: Transition): void {
+    if (state === game.state && events.length === 0) return;
+    game.state = state;
+    if (events.length > 0) this.emitEvents(channelId, events);
+    this.armTimer(channelId, game);
+
+    for (const event of events) {
+      if (event.type === 'round.ended' && event.result === 'passed') {
+        this.background(channelId, this.saveLevel(game));
+      } else if (event.type === 'game.over' && game.sessionId !== null) {
+        const sessionId = game.sessionId;
+        game.sessionId = null;
+        this.background(
+          channelId,
+          this.store.endGameSession(sessionId, statsOf(state), new Date(this.now())),
+        );
+      }
+    }
+  }
+
+  private armTimer(channelId: string, game: ChannelGame): void {
+    game.timer?.cancel();
+    game.timer = null;
+    const deadline = nextDeadline(game.state);
+    if (deadline === null) return;
+    game.timer = this.setTimer(
+      () => {
+        this.enqueue(channelId, () => this.onTimer(channelId)).catch((error: unknown) =>
+          this.onError(channelId, error),
+        );
+      },
+      Math.max(0, deadline - this.now()),
+    );
+  }
+
+  private async onTimer(channelId: string): Promise<void> {
+    const game = this.games.get(channelId);
+    if (!game) return;
+    if (isNextRoundDue(game.state, this.now())) {
+      await this.startNextRound(channelId, game);
+    } else {
+      this.commit(channelId, game, tick(game.state, this.now()));
+    }
+  }
+
+  /** Saves the snapshot to continue from the level the game is now on (§12). */
+  private async saveLevel(game: ChannelGame): Promise<void> {
+    if (game.sessionId === null) return;
+    const { state } = game;
+    await this.store.saveLevelSnapshot(
+      game.sessionId,
+      {
+        level: state.level,
+        region: state.settings.dictionaryRegion,
+        settings: game.settings,
+        ranking: [...state.ranking],
+      },
+      statsOf(state),
+    );
+  }
+
+  /** Runs `work` after everything already queued for the channel. */
+  private enqueue(channelId: string, work: () => Promise<void> | void): Promise<void> {
+    const result = (this.queues.get(channelId) ?? Promise.resolve()).then(work);
+    // A failure rejects this call only; the queue goes on with the next one.
+    this.queues.set(
+      channelId,
+      result.catch(() => {}),
+    );
+    return result;
+  }
+
+  private background(channelId: string, work: Promise<void>): void {
+    work.catch((error: unknown) => this.onError(channelId, error));
+  }
+}
