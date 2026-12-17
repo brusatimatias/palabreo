@@ -15,6 +15,7 @@ import { createTokenCipher } from './auth/token-cipher';
 import { createTwitchOAuth } from './auth/twitch-oauth';
 import type { Env } from './config/env';
 import { createDb, type Database } from './db/client';
+import { registerRateLimit } from './http/rate-limit';
 import { registerSecurityHeaders } from './http/security-headers';
 import { createEngineStore } from './db/engine-store';
 import { findResumableGame } from './db/repositories/game-sessions';
@@ -71,6 +72,12 @@ export type AppOptions = {
 
 export async function buildApp(env: Env, options: AppOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
+    // The client IP for rate limiting comes through this many trusted proxies (none locally):
+    // the hops nearest to the server are trusted, so a client can't pick its own IP.
+    trustProxy:
+      env.TRUST_PROXY_HOPS > 0
+        ? (_address: string, hop: number) => hop < env.TRUST_PROXY_HOPS
+        : false,
     logger:
       env.NODE_ENV === 'test'
         ? false
@@ -93,6 +100,8 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     publicBaseUrl: env.PUBLIC_BASE_URL,
     production: env.NODE_ENV === 'production',
   });
+
+  await registerRateLimit(app);
 
   await app.register(healthRoutes);
   await app.register(regionsRoutes);

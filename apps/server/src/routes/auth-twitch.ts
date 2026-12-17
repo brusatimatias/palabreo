@@ -10,6 +10,7 @@ import type { TokenCipher } from '../auth/token-cipher';
 import { TWITCH_SCOPES, type TwitchOAuthClient } from '../auth/twitch-oauth';
 import type { Database } from '../db/client';
 import { upsertPlatformStreamer } from '../db/repositories/streamers';
+import { AUTH_RATE_LIMIT } from '../http/rate-limit';
 
 export type TwitchAuthRoutesOptions = {
   db: Database;
@@ -26,12 +27,14 @@ export const twitchAuthRoutes: FastifyPluginCallback<TwitchAuthRoutesOptions> = 
   { db, twitch },
   done,
 ) => {
-  app.get('/auth/twitch/login', (request, reply) => {
+  const limited = { config: { rateLimit: AUTH_RATE_LIMIT } };
+
+  app.get('/auth/twitch/login', limited, (request, reply) => {
     if (!twitch) return toLoginScreen(reply, 'unavailable');
     return reply.redirect(twitch.oauth.authorizeUrl(beginOAuth(request)));
   });
 
-  app.get('/auth/twitch/callback', async (request, reply) => {
+  app.get('/auth/twitch/callback', limited, async (request, reply) => {
     if (!twitch) return toLoginScreen(reply, 'unavailable');
     const query = request.query as Record<string, unknown>;
 

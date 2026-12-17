@@ -12,6 +12,11 @@ const envSchema = z
     LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
     PORT: z.coerce.number().int().positive().default(3000),
     PUBLIC_BASE_URL: z.url().default('http://localhost:5173'),
+    /**
+     * Proxies in front of the app whose X-Forwarded-For is trusted (Render: verify on deploy).
+     * 0 trusts none: the client IP is the TCP peer.
+     */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
     DATABASE_URL: optional(z.string()),
     /** AES-256-GCM key for the OAuth tokens: 32 bytes in base64. */
     TOKEN_ENCRYPTION_KEY: optional(

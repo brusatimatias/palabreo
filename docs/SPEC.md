@@ -486,11 +486,12 @@ Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡B
 - Tokens OAuth cifrados en la base, con refresco automático antes de que venzan. Los tokens de Twitch en uso se validan al conectar y cada hora, como exige Twitch. Si el refresco falla, la conexión pasa a `connection.status: authError` y el dashboard avisa que hay que reconectar la cuenta, con un botón que vuelve a iniciar el login de la plataforma (decidido el 2026-12-17).
 - Sesión en una cookie firmada y cifrada (`SESSION_SECRET`) con el id del streamer, sin tabla de sesiones, para no consultar la base en cada request: `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado: el header `Origin` tiene que coincidir con `PUBLIC_BASE_URL` (también al abrir el WebSocket del dashboard).
 - Rate limit por usuario de chat (se ignoran más de 5 mensajes por segundo de un mismo usuario) y por canal (se ignoran más de 30 mensajes por segundo de un mismo canal), en silencio.
+- Rate limit por IP en `/auth/*` (login, callback y logout: 20 por minuto entre todas) y en los intentos de abrir un WebSocket `/ws/*` (60 por minuto), que responde `429`. Cubre los abusos anónimos antes de que haya sesión u overlay token. `/health` y `/webhooks/*` quedan afuera. La IP del cliente sale de `X-Forwarded-For` confiando solo en los `TRUST_PROXY_HOPS` proxies más cercanos al servidor, porque Render agrega su entrada a la que manda el cliente y las primeras se pueden falsificar (decidido el 2026-12-17).
 - El overlay token da acceso solo de lectura al estado del juego de ese canal. Al regenerarlo, las conexiones abiertas con el token anterior se cierran en el acto (código `4001`); una conexión con un token inválido se cierra con `4004` (§7.6). Los tokens con formato inválido se descartan sin consultar la base.
 - Logs estructurados sin tokens ni datos sensibles.
 
 ## 9. Variables de entorno
-`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `PUBLIC_BASE_URL`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `NODE_ENV`, `LOG_LEVEL`, `PORT`. Solo para desarrollo local: `TEST_DATABASE_URL` y `DB_PORT`. Todas documentadas en `.env.example`.
+`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `PUBLIC_BASE_URL`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `NODE_ENV`, `LOG_LEVEL`, `PORT`, `TRUST_PROXY_HOPS` (proxies de confianza delante de la app; `0` en local). Solo para desarrollo local: `TEST_DATABASE_URL` y `DB_PORT`. Todas documentadas en `.env.example`.
 
 ## 10. Testing
 - **Unit** (Vitest): normalización, puntajes, bitmask y perfiles de región, cálculo de subanagramas, filtrado de respuestas por región, y todas las reglas del motor: acierto, repetido, candado, liberación por tiempo y por aciertos ajenos, meta, fin de ronda, estrellas, progresión de dificultad y pausa/reanudación.
@@ -563,6 +564,7 @@ Todo corre en planes gratuitos y **solo consume recursos mientras alguien está 
 - App (Web Service): build con `pnpm install --frozen-lockfile && pnpm build && pnpm --filter server db:migrate`; start con `pnpm start` (que fija `NODE_ENV=production`); health check en `GET /health`.
   - Las migraciones corren al final del build porque el pre-deploy command de Render es solo para planes pagos. Si el build falla, no se migra nada.
   - `NODE_ENV` **no** se define en Render: durante el build haría que pnpm omita las devDependencies que el build necesita.
+  - `TRUST_PROXY_HOPS` se fija en Render con la cantidad de proxies que agrega a `X-Forwarded-For`, verificada en el primer deploy (§8).
   - Las migraciones se aplican antes de que el código nuevo esté activo, así que los cambios destructivos de esquema se hacen en dos deploys (expand/contract).
 - Ramas: `main` es la rama de despliegue y `develop` la de integración; cada paso del plan (`docs/PLAN.md`) es una rama que sale de `develop` y entra por PR.
 - Despliegue automático desde `main` cuando pasa CI (GitHub Actions: lint, formato, typecheck, tests, build y smoke test).

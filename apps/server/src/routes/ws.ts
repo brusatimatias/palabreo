@@ -25,6 +25,7 @@ import {
 import { CommandRejectedError, type GameEngine } from '../engine';
 import type { ChannelEvents } from '../realtime/channel-events';
 import type { ClientKind, RealtimeHub } from '../realtime/hub';
+import { UPGRADE_RATE_LIMIT } from '../http/rate-limit';
 
 export type WsRoutesOptions = {
   db: Database;
@@ -87,6 +88,7 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
     '/ws/overlay',
     {
       websocket: true,
+      config: { rateLimit: UPGRADE_RATE_LIMIT },
       preValidation: async (request: FastifyRequest) => {
         const { token } = request.query as { token?: unknown };
         const authorizedAt = Date.now();
@@ -116,6 +118,7 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
     '/ws/dashboard',
     {
       websocket: true,
+      config: { rateLimit: UPGRADE_RATE_LIMIT },
       preValidation: async (request: FastifyRequest, reply: FastifyReply) => {
         // A browser always sends Origin on WebSocket upgrades: this blocks cross-site sockets
         // riding on the session cookie (§8).
