@@ -20,7 +20,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 11 | Kick | `kick` | ✅ |
 | 12 | Game page (replaces the overlay) | `game-page` | ✅ |
 | 13 | Lifecycle and restarts | `lifecycle` | ✅ |
-| 14 | Landing | `landing` | ⬜ |
+| 14 | Landing | `landing` | ✅ |
 | 15 | Deploy and acceptance | `deploy` | ⬜ |
 
 Order rationale: rules and data first, because everything depends on them. The engine is tested with fixture boards, so it doesn't wait for the real dictionary. With the dev adapter (step 6) the game is playable end to end without platforms, so Twitch and Kick come once the game works. Step 12 was added on 2026-12-17, after the overlay and dashboard (steps 8–9) were built: the OBS overlay is replaced by a single game page the streamer captures from the browser (SPEC §7.13).
@@ -164,6 +164,12 @@ Spec: §7.10.
 - Hero with floating tiles and login CTAs (with the "despertando el servidor" notice), "Cómo se juega" with real mini components, region section, streamer steps, footer with RLA-ES and FrequencyWords credits.
 - Mobile first; `build:landing` output checked.
 - Sound effects moved to step 12 (synthesized on the game page, §7.8).
+- Progress (2026-12-18), by sub-step:
+  1. Hero: logo, title, subtitle, both login buttons (plain links to the app's login) with the "despertando el servidor" notice, and cream tiles floating over the navy background (static with reduced motion). The landing build bakes in the app origin (`VITE_APP_URL`) and fails without it or with a non-https one.
+  2. "Cómo se juega" with real game pieces (tiles, answer slots, lock chips, level badge and stars), "Tu español, tus palabras" and "Para streamers" (two steps and the logins again).
+  3. Footer (legal links, contact email, not-affiliated note, RLA-ES and FrequencyWords credits with their licenses) and short privacy and terms pages, written from what the app stores (the user's call: their email as contact, brief pages). The landing build now has `landing/` as its root and emits `index.html`, `privacidad/index.html` and `terminos/index.html` (it used to emit only `landing.html`, which a static host wouldn't serve at `/`); the app routes the same two paths.
+  4. Checked at 320, 360, 768, 1024, 1920 and a landscape phone on the static build: the hero logo was too wide under 390 px (`Logo` now takes a CSS length), and the footer links got 44 px touch targets. Keyboard order, focus ring and reduced motion checked.
+  5. Tests: login URLs, the waking notice (and its reset on back-forward cache), sections, footer links and credits, legal pages, routes, the fluid logo and the build's `VITE_APP_URL` check. SPEC §7.10 and §12, README and PLAN updated.
 
 ## 15. Deploy and acceptance
 Spec: §11, §12.
@@ -173,3 +179,4 @@ Spec: §11, §12.
 - Sentry (free plan, no sensitive data).
 - CI: smoke test included; Render auto-deploys from `main`.
 - Walk through the 9 acceptance criteria of §11.
+- Notes from step 14: the Static Site needs `VITE_APP_URL` (the app origin; the build fails without it), the `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY` headers, and, if Render doesn't resolve them alone, redirects from `/privacidad` and `/terminos` to their trailing-slash versions (§12). Use the production URLs in the Twitch and Kick apps' privacy policy field (`/privacidad/`).

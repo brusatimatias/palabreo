@@ -109,13 +109,14 @@ export const copy = {
           title: 'Si jugás desde el chat',
           paragraphs: [
             'El juego lee los mensajes del chat mientras hay una partida, pero no los guarda.',
-            'De quienes aciertan palabras guardamos su id y su nombre de usuario en la plataforma, con sus puntos, como parte del ranking de la partida. Así una partida que se corta por un reinicio del servidor puede seguir.',
+            'De quienes aciertan palabras guardamos su id y su nombre de usuario en la plataforma, con sus puntos y cuántas palabras acertaron, como parte del ranking de la partida. Así una partida que se corta por un reinicio del servidor puede seguir.',
+            'Las partidas quedan guardadas mientras exista la cuenta del streamer.',
           ],
         },
         {
           title: 'Cookies y registros',
           paragraphs: [
-            'Usamos una sola cookie: la de tu sesión cuando entrás a la página del juego, que dura 30 días. No usamos cookies de publicidad ni de analítica, ni herramientas de seguimiento.',
+            'Usamos una sola cookie: la de tu sesión, que se crea cuando tocás "Entrar con Twitch" o "Entrar con Kick" y dura 30 días. No usamos cookies de publicidad ni de analítica, ni herramientas de seguimiento.',
             'El servidor anota registros técnicos de cada pedido (por ejemplo, la dirección IP) para funcionar y protegerse de abusos. Nunca anota tus tokens ni tus cookies.',
           ],
         },

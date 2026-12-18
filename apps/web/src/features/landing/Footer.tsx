@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { copy } from '../../copy';
 import { Logo } from '../../design/Logo';
 import { PRIVACY_PATH, TERMS_PATH } from './paths';
@@ -7,6 +8,7 @@ const text = copy.landing.footer;
 
 /** Links to the legal pages and contact, and the dictionary credits with their licenses (§6.2). */
 export function Footer() {
+  const creditsId = useId();
   return (
     <footer className={styles.footer}>
       <div className={styles.inner}>
@@ -27,8 +29,10 @@ export function Footer() {
             </li>
           </ul>
         </nav>
-        <section className={styles.credits} aria-label={text.creditsTitle}>
-          <h2 className={styles.creditsTitle}>{text.creditsTitle}</h2>
+        <section className={styles.credits} aria-labelledby={creditsId}>
+          <h2 id={creditsId} className={styles.creditsTitle}>
+            {text.creditsTitle}
+          </h2>
           {text.credits.map((credit) => (
             <p key={credit.name} className={styles.credit}>
               {credit.before}

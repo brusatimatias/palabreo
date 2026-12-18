@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react';
  * The app origin the login buttons link to (§12): the landing is served from another domain,
  * so a build without it would ship broken buttons. Only https, except a local origin.
  */
-function requireAppUrl(mode: string): string {
+export function requireAppUrl(mode: string): string {
   const value = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_').VITE_APP_URL;
   if (!value) {
     throw new Error('VITE_APP_URL is required for the landing build (e.g. https://app.example)');

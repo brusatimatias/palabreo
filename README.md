@@ -112,7 +112,9 @@ Branches: `main` deploys, `develop` integrates feature branches through PRs.
 
 **Landing** (Render Static Site): build command
 `pnpm install --frozen-lockfile && pnpm --filter web build:landing`, publish directory
-`apps/web/dist-landing`.
+`apps/web/dist-landing`, and the environment variable `VITE_APP_URL` set to the app's origin
+(e.g. `https://palabreo-app.onrender.com`): the login buttons link there, and the build fails
+without it. The output has `index.html`, `privacidad/index.html` and `terminos/index.html`.
 
 The dictionary data (`dictionary:load-words`, `dictionary:build-boards`) is loaded from a local
 machine against Neon with `DATABASE_URL_UNPOOLED`; it doesn't run on deploy.
