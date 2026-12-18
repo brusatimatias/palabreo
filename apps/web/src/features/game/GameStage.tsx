@@ -27,10 +27,13 @@ export type GameStageProps = {
  */
 export function GameStage({ game, socketStatus, onToastDone, onCountdownTick }: GameStageProps) {
   const now = useNow();
-  useCountdownTick(game, now, onCountdownTick ?? noop);
+  // After `restarting` the round on screen is gone with the old server (§12): no board, no
+  // countdown, until the new server's snapshot arrives.
+  const restarting = game.chat === 'restarting';
+  useCountdownTick(game, now, restarting ? noop : (onCountdownTick ?? noop));
   const round = game.phase === 'idle' ? null : game.round;
   const ended = game.phase === 'levelEnd' || game.phase === 'gameOver';
-  const playing = game.synced && (round !== null || ended);
+  const playing = game.synced && !restarting && (round !== null || ended);
 
   return (
     <section
@@ -70,12 +73,16 @@ export function GameStage({ game, socketStatus, onToastDone, onCountdownTick }: 
         <Panel className={styles.waiting}>
           <Logo size={64} />
           <p className={styles.waitingText}>
-            {game.synced ? copy.game.waiting : copy.dashboard.connecting}
+            {restarting
+              ? copy.game.restarting
+              : game.synced
+                ? copy.game.waiting
+                : copy.dashboard.connecting}
           </p>
         </Panel>
       )}
 
-      {socketStatus === 'offline' && (
+      {socketStatus === 'offline' && !restarting && (
         <p role="status" className={styles.offline}>
           {copy.dashboard.offline}
         </p>

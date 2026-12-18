@@ -3,6 +3,7 @@
 // - https://docs.kick.com/getting-started/generating-tokens-oauth2-flow
 // - https://docs.kick.com/getting-started/scopes
 // - https://docs.kick.com/apis/users
+// The app access token (client_credentials) is on the OAuth flow page too (checked 2026-12-18).
 // The OAuth server (id.kick.com) and the API (api.kick.com) are different hosts. Every response
 // is parsed with Zod. Tokens never reach logs or error messages.
 import { z } from 'zod';
@@ -41,6 +42,14 @@ export type KickTokens = {
   expiresAt: Date;
   scopes: string[];
 };
+
+/** client_credentials: no refresh token; the docs don't give the expiry unit, assumed seconds. */
+const appTokenResponseSchema = z.object({
+  access_token: z.string().min(1),
+  expires_in: z.number().positive().optional(),
+});
+
+export type KickAppToken = { accessToken: string; expiresAt: Date | null };
 
 const usersResponseSchema = z.object({
   data: z
@@ -145,6 +154,30 @@ export function createKickOAuth(
         client_id: config.clientId,
         client_secret: config.clientSecret,
       });
+    },
+
+    /**
+     * An app access token (client_credentials), for the app's own event subscriptions: listing
+     * and deleting them across channels (§12).
+     */
+    async appAccessToken(): Promise<KickAppToken> {
+      const response = await fetchImpl(KICK_TOKEN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: config.clientId,
+          client_secret: config.clientSecret,
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok) throw new KickApiError('app token', response.status);
+      const parsed = appTokenResponseSchema.parse(await response.json());
+      return {
+        accessToken: parsed.access_token,
+        expiresAt:
+          parsed.expires_in === undefined ? null : new Date(now() + parsed.expires_in * 1000),
+      };
     },
 
     /** Whether the token is still active, and its scopes. Null when Kick rejects it (401). */

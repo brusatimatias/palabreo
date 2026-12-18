@@ -136,6 +136,8 @@ export const copy = {
   game: {
     label: 'Juego',
     waiting: 'Esperando que arranque la partida…',
+    /** The server announced a restart: the round on screen is lost (§12). */
+    restarting: 'Reiniciando el servidor, volvemos en un toque…',
   },
   hud: {
     level: (level: number) => `Nivel ${level}`,

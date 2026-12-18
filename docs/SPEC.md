@@ -171,7 +171,7 @@ type ChatMessage = {
 ```
 
 - **Twitch**: una conexión EventSub WebSocket **por canal conectado**, con el token del streamer (scope `user:read:chat`) y una suscripción a `channel.chat.message`. Twitch no permite mezclar en una misma sesión suscripciones creadas con tokens de usuarios distintos, por eso no puede ser una conexión por instancia (decidido el 2026-12-17). Maneja keepalive, reconexión y `session_reconnect`. Con *shared chat*, los mensajes que vienen de otro canal (`source_broadcaster_user_id` distinto del canal) se ignoran: solo juega el chat propio (decidido el 2026-12-17).
-- **Kick**: endpoint `POST /webhooks/kick`. Verifica la firma de cada request con la clave pública de Kick y rechaza las inválidas. Al conectar un canal se suscribe al evento vía API y al desconectarlo se desuscribe. Deduplica por id de mensaje.
+- **Kick**: endpoint `POST /webhooks/kick`. Verifica la firma de cada request con la clave pública de Kick y rechaza las inválidas. Al conectar un canal se suscribe al evento vía API y al desconectarlo se desuscribe. Deduplica por id de mensaje. Kick da de baja sin avisar las suscripciones de una app cuyo webhook falla durante más de un día: mientras haya canales conectados, el servidor revisa cada 10 min que sus suscripciones sigan existiendo (con el token de app, `client_credentials`), y si falta una, el canal pasa a `error` y se vuelve a suscribir (§12).
 - **Dev**: simulador de chat que recibe mensajes desde un panel de la página del juego. Solo existe con `NODE_ENV=development`, junto con un login de desarrollo que crea un streamer de prueba (plataforma `dev`), para usarla sin OAuth.
 
 ### 5.2 Motor del juego
@@ -429,6 +429,7 @@ La parte principal de la página del juego (§7.13), la que el público mira en 
   - **Pausa**: velo navy al 60 % sobre el tablero + "Pausa".
   - **Fin de nivel** y **fin de partida**.
   - **Sin conexión**: aviso coral pequeño en una esquina, sin tapar el juego; la página reintenta con backoff exponencial (1 s → 30 s).
+  - **Reiniciando**: después de `connection.status: restarting` la ronda en pantalla se perdió con el servidor viejo (§12): en lugar del tablero, el panel de espera con "Reiniciando el servidor, volvemos en un toque…", sin cuenta regresiva ni el aviso de sin conexión, hasta el snapshot del servidor nuevo (decidido el 2026-12-18).
 
 ### 7.7 Animaciones
 | Momento | Animación | Duración / easing |
@@ -556,8 +557,9 @@ Todo corre en planes gratuitos y **solo consume recursos mientras alguien está 
 2. **Mantener despierto mientras se usa**: la página del juego envía un mensaje `ping` por WebSocket cada 60 s; el servidor responde `pong`. Esto cuenta como tráfico entrante.
 3. **Suscripción al chat bajo demanda**:
    - El servidor se suscribe al chat del canal (EventSub de Twitch / webhooks de Kick) cuando el streamer abre la página del juego o inicia una partida.
-   - Se desuscribe cuando se cumplen las dos condiciones: no hay partida en curso y no hay ninguna página del juego conectada para ese canal durante 5 min.
-   - Al arrancar, el servidor elimina las suscripciones huérfanas de Kick que hayan quedado de una ejecución anterior.
+   - Se desuscribe cuando se cumplen las dos condiciones: no hay partida en curso y no hay ninguna página del juego conectada para ese canal durante 5 min. La cuenta arranca cuando se cierra la última página o termina la partida, y se cancela si alguna de las dos vuelve. Al desuscribirse, el servidor también descarta la partida en memoria del canal (si no está en curso) y su estado de conexión; la próxima página los reconstruye desde la base.
+   - Si la conexión con el chat falla (`connection.status: error`), el servidor reintenta solo mientras el canal siga activo: a los 5, 15 y 30 s y después cada 60 s. Con `authError` no reintenta: solo lo arregla un login nuevo (§8). Iniciar una partida también reintenta en el momento (decidido el 2026-12-18).
+   - Al arrancar, el servidor elimina las suscripciones huérfanas de Kick que hayan quedado de una ejecución anterior: las lista y las borra con el token de app de Kick (`client_credentials`), en segundo plano; los canales que se conectan mientras tanto esperan a que termine, para no reusar una suscripción que se está borrando. Solo corre en producción, porque borra todas las suscripciones de la app de Kick y un servidor local con las mismas credenciales dejaría mudo al de producción. Durante un deploy, si la instancia vieja sigue viva, sus canales de Kick quedan sin chat hasta su siguiente revisión (como máximo 10 min) y se vuelven a suscribir solos.
 4. **Dormir**: sin clientes conectados ni suscripciones activas, el servidor no recibe tráfico y Render lo apaga a los 15 min. Neon se suspende solo.
 
 ### Experiencia mientras el servidor despierta
@@ -568,7 +570,7 @@ Todo corre en planes gratuitos y **solo consume recursos mientras alguien está 
 - Render puede reiniciar el servicio gratuito en cualquier momento.
 - Al terminar cada nivel se guarda en `game_sessions` un snapshot de la partida: nivel actual, ranking, región y configuración.
 - Si el servidor se reinicia con una partida en curso, la página del juego ofrece "Continuar desde el nivel X" o "Empezar de nuevo". La ronda interrumpida se pierde.
-- Ante `SIGTERM`: avisar a los clientes (`connection.status: restarting`), guardar los snapshots pendientes y cerrar en menos de 10 s.
+- Ante `SIGTERM`: avisar a los clientes (`connection.status: restarting`), guardar los snapshots pendientes y cerrar en menos de 10 s. En orden: se dejan de programar desuscripciones y reintentos, las páginas reciben `restarting` y se cierran sus sockets, se frenan los timers del motor y el chat, y se esperan los comandos y escrituras en curso (snapshots de nivel, cierres de partida) antes de cerrar la base. Las suscripciones de Kick no se borran al apagar: las borra el arranque siguiente.
 
 ### Base de datos (Neon)
 - Proyecto de Neon con **Postgres 16**, igual que en desarrollo.

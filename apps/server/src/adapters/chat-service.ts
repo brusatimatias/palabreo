@@ -78,6 +78,11 @@ export class ChatService {
     this.connected.delete(channelId);
     this.recovering.delete(channelId);
     await this.adapters.get(platform)?.disconnect(channelId);
+    // A connect in flight (a retry) settles first, cancelled by the adapter: its own status
+    // (`error`, or a late `connected`) must not outlive this one in the hub.
+    await this.connecting.get(channelId);
+    this.connected.delete(channelId);
+    this.recovering.delete(channelId);
     this.options.onStatus(channelId, 'disconnected');
   }
 

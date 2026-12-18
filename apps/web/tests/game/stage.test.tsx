@@ -95,4 +95,27 @@ describe('GameStage', () => {
     expect(screen.getByText(copy.dashboard.offline)).toBeTruthy();
     expect(screen.getByRole('timer')).toBeTruthy();
   });
+
+  it('replaces the lost round with a restarting notice while the server restarts (§12)', () => {
+    const onCountdownTick = vi.fn();
+    render(
+      <GameStage
+        game={{
+          ...initialGameViewState,
+          synced: true,
+          chat: 'restarting',
+          phase: 'playing',
+          round: { ...round, endsAt: Date.now() + 5_000 },
+        }}
+        socketStatus="offline"
+        onToastDone={vi.fn()}
+        onCountdownTick={onCountdownTick}
+      />,
+    );
+    expect(screen.getByText(copy.game.restarting)).toBeTruthy();
+    expect(screen.queryByRole('timer')).toBeNull();
+    // The restart notice says it all: no generic lost-connection one on top.
+    expect(screen.queryByText(copy.dashboard.offline)).toBeNull();
+    expect(onCountdownTick).not.toHaveBeenCalled();
+  });
 });

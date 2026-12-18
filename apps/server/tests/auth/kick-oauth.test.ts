@@ -118,4 +118,24 @@ describe('Kick OAuth client', () => {
     expect(await setup({ [KICK_INTROSPECT_URL]: json(inactive) }).oauth.introspect('t')).toBe(null);
     expect(await setup({ [KICK_INTROSPECT_URL]: json({}, 401) }).oauth.introspect('t')).toBe(null);
   });
+
+  it('asks for an app token with the client credentials (no refresh token)', async () => {
+    const { kick, oauth } = setup({
+      [KICK_TOKEN_URL]: json({ access_token: 'app-1', token_type: 'Bearer', expires_in: 3600 }),
+    });
+    expect(await oauth.appAccessToken()).toEqual({
+      accessToken: 'app-1',
+      expiresAt: new Date(NOW + 3600 * 1000),
+    });
+    expect(kick.requests[0]?.body).toEqual({
+      grant_type: 'client_credentials',
+      client_id: 'kick-client',
+      client_secret: 'kick-secret',
+    });
+
+    kick.on(KICK_TOKEN_URL, json({ access_token: 'app-2' }));
+    expect(await oauth.appAccessToken()).toEqual({ accessToken: 'app-2', expiresAt: null });
+    kick.on(KICK_TOKEN_URL, json({ error: 'Invalid request' }, 400));
+    await expect(oauth.appAccessToken()).rejects.toBeInstanceOf(KickApiError);
+  });
 });

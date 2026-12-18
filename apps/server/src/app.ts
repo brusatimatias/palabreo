@@ -17,6 +17,7 @@ import { registerOriginCheck } from './auth/origin';
 import { registerSession } from './auth/session';
 import { createTokenCipher } from './auth/token-cipher';
 import { createKickOAuth } from './auth/kick-oauth';
+import { createKickAppTokenProvider } from './adapters/kick/app-token';
 import { createTwitchOAuth } from './auth/twitch-oauth';
 import type { Env } from './config/env';
 import { createDb, type Database } from './db/client';
@@ -24,6 +25,7 @@ import { registerRateLimit } from './http/rate-limit';
 import { registerSecurityHeaders } from './http/security-headers';
 import { createEngineStore } from './db/engine-store';
 import { findResumableGame } from './db/repositories/game-sessions';
+import { ChannelLifecycle } from './realtime/channel-lifecycle';
 import { findStreamerTokens, updateStreamerTokens } from './db/repositories/streamers';
 import { getSettings } from './db/repositories/settings';
 import { GameEngine, isGameRunning } from './engine';
@@ -76,6 +78,11 @@ export type AppOptions = {
   db?: Database;
   /** HTTP client for Twitch's and Kick's APIs; tests answer for them with a fake. */
   fetch?: typeof fetch;
+  /**
+   * Deletes the Kick chat subscriptions a previous run left behind, once the app is ready (§12).
+   * Only the real server (`index.ts`) turns it on: tests don't expect those Kick requests.
+   */
+  sweepKickSubscriptions?: boolean;
 };
 
 export async function buildApp(env: Env, options: AppOptions = {}): Promise<FastifyInstance> {
@@ -168,11 +175,6 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       emit: (channelId, events) => channelEvents.publishEvents(channelId, events),
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'game engine error'),
     });
-    app.addHook('onClose', (_instance, done) => {
-      engine.shutdown();
-      done();
-    });
-
     const hub = new RealtimeHub({
       channelEvents,
       getState: (channelId) => engine.getState(channelId),
@@ -189,10 +191,6 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'realtime error'),
     });
     hub.startHeartbeat();
-    app.addHook('preClose', (done) => {
-      hub.closeAll();
-      done();
-    });
 
     const devChat = new DevChatAdapter();
     const adapters: ChatAdapter[] = devTools ? [devChat] : [];
@@ -232,8 +230,21 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
           oauth: kickOAuth,
         }),
         api: createKickApi(options.fetch),
+        appToken: createKickAppTokenProvider(kickOAuth),
         onError: (channelId, error) => app.log.warn({ err: error, channelId }, 'kick chat'),
       });
+      if (options.sweepKickSubscriptions) {
+        app.addHook('onReady', (done) => {
+          // In the background: Kick may be slow, and connects wait for the sweep anyway.
+          kickAdapter
+            .sweepOrphans()
+            .then((count) => app.log.info({ count }, 'kick orphan subscriptions deleted'))
+            .catch((error: unknown) =>
+              app.log.warn({ err: error }, 'kick orphan subscriptions sweep failed'),
+            );
+          done();
+        });
+      }
       app.addHook('onClose', (_instance, done) => {
         kickAdapter.disconnectAll();
         done();
@@ -241,12 +252,35 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       adapters.push(kickAdapter);
       kickChat = kickAdapter;
     }
+    // Built right after the chat service, which reports statuses to it.
+    let lifecycle: ChannelLifecycle | null = null;
     const chat = new ChatService({
       // The dev chat never runs in production.
       adapters,
       onMessage: (message) => engine.handleChatMessage(message),
-      onStatus: (channelId, status) => hub.setConnectionStatus(channelId, status),
+      onStatus: (channelId, status) => {
+        hub.setConnectionStatus(channelId, status);
+        lifecycle?.statusChanged(channelId, status);
+      },
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'chat error'),
+    });
+    const channelLifecycle = new ChannelLifecycle({
+      chat,
+      engine,
+      hub,
+      channelEvents,
+      onError: (channelId, error) => app.log.warn({ err: error, channelId }, 'chat unsubscribe'),
+    });
+    lifecycle = channelLifecycle;
+    // Graceful shutdown (§12), before the database closes: no more teardowns, the pages hear
+    // `restarting` and are closed, then the game timers stop and the writes in flight finish.
+    // index.ts bounds the whole close to 10 s. This hook must stay registered before
+    // @fastify/websocket, whose own preClose closes the sockets without the `restarting` notice.
+    app.addHook('preClose', async () => {
+      channelLifecycle.stop();
+      hub.announceRestart();
+      hub.closeAll();
+      await engine.shutdown();
     });
     if (devTools) await app.register(devChatRoutes, { devChat });
     if (kickChat) {
@@ -263,7 +297,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       engine,
       hub,
       channelEvents,
-      chat,
+      lifecycle: channelLifecycle,
       publicBaseUrl: env.PUBLIC_BASE_URL,
       rateLimit: rateLimits.upgrade,
     });
