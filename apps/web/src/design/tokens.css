@@ -32,6 +32,10 @@
   /* Typography */
   --font-display: 'Fredoka', system-ui, sans-serif;
   --font-ui: 'Nunito', system-ui, sans-serif;
+  --weight-regular: 400;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-extrabold: 800;
   --text-12: 12px;
   --text-14: 14px;
   --text-16: 16px;
@@ -58,11 +62,43 @@
   --radius-lg: 16px;
   --radius-full: 9999px;
 
-  /* Shadows: hard board-game shadow (no blur) and panel shadow */
+  /* Shadows: hard board-game shadow (no blur) in the element's 600 tone, and
+     its pressed variant (the element moves down by --press-offset). */
+  --press-offset: 2px;
   --shadow-hard-mustard: 0 4px 0 var(--mustard-600);
+  --shadow-hard-mustard-pressed: 0 2px 0 var(--mustard-600);
   --shadow-hard-coral: 0 4px 0 var(--coral-600);
+  --shadow-hard-coral-pressed: 0 2px 0 var(--coral-600);
   --shadow-hard-cream: 0 4px 0 var(--cream-300);
+  --shadow-hard-navy: 0 4px 0 var(--navy-600);
+  --shadow-hard-navy-pressed: 0 2px 0 var(--navy-600);
   --shadow-panel: 0 12px 32px rgba(7, 13, 26, 0.5);
+
+  /* States */
+  --focus-ring-width: 2px;
+  --focus-ring-color: var(--mustard-400);
+  --focus-ring-offset: 2px;
+  --opacity-disabled: 0.4;
+  --lock-background: color-mix(in srgb, var(--coral-500) 15%, transparent);
+
+  /* Letter tiles (§7.5): face size; the point value is ~28 % of the letter */
+  --tile-l: 96px;
+  --tile-m: 56px;
+  --tile-s: 28px;
+  --tile-edge: 4px;
+
+  /* Game area (§7.13): fluid sizes in container units of the game stage, so the board reads
+     the same captured at 1920×1080 or 1280×720. They resolve where they are used, inside it. */
+  --game-tile-l: clamp(36px, min(7cqi, 10cqb), 96px);
+  --game-timer: clamp(28px, min(3.6cqi, 5cqb), 48px);
+  --game-count: clamp(20px, min(2.4cqi, 3.4cqb), 32px);
+  --game-name: clamp(14px, 1.3cqi, 20px);
+  --game-toast: clamp(18px, min(2.2cqi, 3.2cqb), 32px);
+  --game-title: clamp(28px, min(3.6cqi, 5cqb), 48px);
+  --game-veil: clamp(48px, min(7cqi, 10cqb), 96px);
+  --game-tile-s-min: 12px;
+  --game-tile-s-max: 28px;
+  --game-bar: 320px;
 
   /* Motion */
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);

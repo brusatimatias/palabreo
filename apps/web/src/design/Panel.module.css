@@ -1,0 +1,8 @@
+/* Panel (docs/SPEC.md §7.4): radius-lg and the soft panel shadow. */
+.panel {
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  background: var(--navy-800);
+  color: var(--text-primary);
+}

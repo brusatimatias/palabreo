@@ -1,0 +1,2 @@
+DROP INDEX "played_boards_streamer_id_played_at_index";--> statement-breakpoint
+CREATE UNIQUE INDEX "game_sessions_one_open_per_streamer" ON "game_sessions" USING btree ("streamer_id") WHERE "game_sessions"."ended_at" is null;

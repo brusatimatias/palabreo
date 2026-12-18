@@ -21,8 +21,10 @@
     "db:reset": "docker compose down -v && docker compose up -d --wait db",
     "db:logs": "docker compose logs -f db",
     "db:psql": "docker compose exec db psql -U palabreo -d palabreo",
+    "dictionary:download": "pnpm --filter dictionary download",
     "dictionary:load-words": "pnpm --filter dictionary load-words",
-    "dictionary:build-boards": "pnpm --filter dictionary build-boards"
+    "dictionary:build-boards": "pnpm --filter dictionary build-boards",
+    "test:e2e": "pnpm --filter e2e test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

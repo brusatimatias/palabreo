@@ -1,23 +1,150 @@
 name: CI
 
+# Branch pushes only run for the long-lived branches; feature branches are
+# checked through their pull request, so each commit runs once.
 on:
   push:
+    branches: [main, develop]
   pull_request:
+  workflow_dispatch:
+
+# A new push to the same PR cancels the run in progress. Runs on main/develop
+# always finish, since Render deploys from main once CI passes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
-  checks:
+  quality:
+    name: Lint, format and typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
-      - run: pnpm --filter web build:landing
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Integration-test database, same Postgres major as docker-compose and Neon (§12).
+    # The server tests migrate it before running and fail if TEST_DATABASE_URL is missing.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: palabreo
+          POSTGRES_PASSWORD: palabreo
+          POSTGRES_DB: palabreo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U palabreo -d palabreo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://palabreo:palabreo@localhost:5432/palabreo_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: pnpm test
+
+  e2e:
+    name: E2E smoke (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The game page smoke test (§10) runs the real server and the Vite dev build on its own
+    # database, which the server command migrates, empties and seeds before booting.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: palabreo
+          POSTGRES_PASSWORD: palabreo
+          POSTGRES_DB: palabreo_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U palabreo -d palabreo_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgres://palabreo:palabreo@localhost:5432/palabreo_e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright's Chromium
+        run: pnpm --filter e2e exec playwright install --with-deps chromium
+
+      - name: Smoke test
+        run: pnpm test:e2e
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build app (web + server)
+        run: pnpm build
+
+      - name: Build landing
+        run: pnpm --filter web build:landing
+        env:
+          # Any https origin: the build only bakes it into the login links (§12).
+          VITE_APP_URL: https://palabreo-app.onrender.com

@@ -1,0 +1,49 @@
+.letters {
+  --tile-l: var(--game-tile-l);
+
+  display: flex;
+  flex: none;
+  justify-content: center;
+  gap: calc(var(--tile-l) / 6);
+
+  /* Room for the tiles' bottom edge. */
+  padding-block-end: var(--tile-edge);
+}
+
+.slot {
+  display: inline-flex;
+}
+
+/* Round start (§7.7): one by one, scale 0.6 → 1 with a fade, every 60 ms. */
+.tile {
+  animation: tile-enter 300ms var(--ease-bounce) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+@keyframes tile-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile {
+    animation: fade-in 150ms ease-out both;
+  }
+}

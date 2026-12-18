@@ -8,12 +8,352 @@ export const copy = {
     loginTwitch: 'Entrar con Twitch',
     loginKick: 'Entrar con Kick',
     wakingServer: 'Estamos despertando el servidor, puede tardar hasta un minuto 😴',
+    /** "Cómo se juega": one block per idea, each with a real piece of the game (§7.10). */
+    howTo: {
+      title: 'Cómo se juega',
+      lead: 'Vos ponés el juego en tu stream; tu chat juega escribiendo palabras.',
+      steps: {
+        letters: {
+          title: 'Letras',
+          text: 'Aparecen unas letras mezcladas. Tu chat escribe palabras de 3 letras o más que se puedan armar con ellas.',
+        },
+        hidden: {
+          title: 'Palabras escondidas',
+          text: 'Cada casillero es una palabra escondida y se ve cuántas letras tiene. La primera persona que la escribe se la lleva, con su nombre en el tablero.',
+        },
+        locks: {
+          title: 'Candados',
+          text: 'Quien acierta descansa unos segundos, o hasta que acierten otros dos. Así juega todo el chat, no solo el más rápido.',
+        },
+        levels: {
+          title: 'Niveles',
+          text: 'Lleguen a la meta antes de que se acabe el tiempo para pasar de nivel, con hasta 3 estrellas. Cada nivel trae palabras más largas.',
+        },
+      },
+      /** The example player of the illustrations. */
+      examplePlayer: 'juli',
+      otherPlayer: 'tomi',
+      exampleLevel: 'Nivel 4',
+    },
+    region: {
+      title: 'Tu español, tus palabras',
+      text: 'Elegí qué español se juega. Con General entran solo las palabras que se usan en todos los países; también podés jugar con el rioplatense, el de España, el de México, todo el español junto o el de cualquiera de los 21 países.',
+      profiles: ['General', 'Rioplatense', 'España', 'México', 'Todo el español'],
+      countries: '+ 21 países',
+    },
+    streamers: {
+      title: 'Para streamers',
+      steps: [
+        {
+          title: 'Conectá tu cuenta',
+          text: 'Entrá con Twitch o Kick. No hay nada que instalar ni bots que sumar a tu chat.',
+        },
+        {
+          title: 'Capturá la ventana y arrancá',
+          text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tu chat juega escribiendo en el chat.',
+        },
+      ],
+      cta: '¿Arrancamos?',
+    },
+    footer: {
+      nav: 'Enlaces',
+      privacy: 'Privacidad',
+      terms: 'Términos',
+      contact: 'Contacto',
+      notAffiliated: 'Palabreo no está afiliado a Twitch ni a Kick.',
+      creditsTitle: 'Créditos del diccionario',
+      /** Each credit: what it is, its link and its license (§6.2, NOTICE). */
+      credits: [
+        {
+          before: 'Palabras de ',
+          name: 'RLA-ES',
+          href: 'https://github.com/sbosio/rla-es',
+          after: ' (Recursos Lingüísticos Abiertos del Español), bajo licencia ',
+          license: 'LGPL-3.0 o posterior',
+          licenseHref: 'https://www.gnu.org/licenses/lgpl-3.0.html',
+        },
+        {
+          before: 'Frecuencias de uso de ',
+          name: 'FrequencyWords',
+          href: 'https://github.com/hermitdave/FrequencyWords',
+          after: ' de Hermit Dave (subtítulos de OpenSubtitles 2018), bajo licencia ',
+          license: 'CC BY-SA 4.0',
+          licenseHref: 'https://creativecommons.org/licenses/by-sa/4.0/',
+        },
+      ],
+    },
+  },
+  /** Where people write to us: shown in the footer and the legal pages. */
+  contactEmail: 'mformento8@gmail.com',
+  /**
+   * Privacy and terms (§7.10): short, plain and true to what the app does. `{email}` in a
+   * paragraph becomes a link to the contact email.
+   */
+  legal: {
+    updated: 'Última actualización: 18 de diciembre de 2026',
+    back: 'Volver al inicio',
+    privacy: {
+      title: 'Privacidad',
+      intro:
+        'Palabreo es un juego gratuito para streams. Acá te contamos qué datos usa, para qué y cómo pedir que los borremos. Es corta porque guardamos poco.',
+      sections: [
+        {
+          title: 'Si sos streamer',
+          paragraphs: [
+            'Cuando entrás con Twitch o Kick guardamos tu id y tu nombre de usuario en esa plataforma, tu nombre visible y la dirección de tu avatar.',
+            'También guardamos los permisos (tokens) que la plataforma nos da para leer el chat de tu canal, cifrados. Solo se usan para escuchar tu chat mientras jugás.',
+            'Además guardamos tu configuración del juego, las estadísticas de tus partidas (nivel alcanzado, palabras encontradas, cantidad de jugadores) y qué tableros jugaste, para no repetírtelos.',
+          ],
+        },
+        {
+          title: 'Si jugás desde el chat',
+          paragraphs: [
+            'El juego lee los mensajes del chat mientras hay una partida, pero no los guarda.',
+            'De quienes aciertan palabras guardamos su id y su nombre de usuario en la plataforma, con sus puntos y cuántas palabras acertaron, como parte del ranking de la partida. Así una partida que se corta por un reinicio del servidor puede seguir.',
+            'Las partidas quedan guardadas mientras exista la cuenta del streamer.',
+          ],
+        },
+        {
+          title: 'Cookies y registros',
+          paragraphs: [
+            'Usamos una sola cookie: la de tu sesión, que se crea cuando tocás "Entrar con Twitch" o "Entrar con Kick" y dura 30 días. No usamos cookies de publicidad ni de analítica, ni herramientas de seguimiento.',
+            'El servidor anota registros técnicos de cada pedido (por ejemplo, la dirección IP) para funcionar y protegerse de abusos. Nunca anota tus tokens ni tus cookies.',
+          ],
+        },
+        {
+          title: 'Con quién se comparten',
+          paragraphs: [
+            'No vendemos ni compartimos tus datos. El servidor corre en Render y la base de datos en Neon, que los alojan por nosotros. Twitch y Kick tienen sus propias políticas sobre lo que pasa en sus plataformas.',
+          ],
+        },
+        {
+          title: 'Borrar tus datos',
+          paragraphs: [
+            'Escribinos a {email} y borramos tu cuenta con todo lo asociado. Si jugaste desde el chat y querés que saquemos tu nombre de los rankings, también.',
+            'Podés quitarle el acceso a Palabreo cuando quieras desde las conexiones de tu cuenta de Twitch o Kick.',
+          ],
+        },
+        {
+          title: 'Cambios',
+          paragraphs: ['Si cambiamos algo importante, lo vas a ver acá con una fecha nueva.'],
+        },
+      ],
+    },
+    terms: {
+      title: 'Términos',
+      intro: 'Al usar Palabreo aceptás estos términos. Son cortos y sin vueltas.',
+      sections: [
+        {
+          title: 'El servicio',
+          paragraphs: [
+            'Palabreo es gratuito y se ofrece tal cual está. Hacemos lo posible para que funcione bien, pero puede tener errores, cortes o cambios, y podemos modificarlo o dejar de ofrecerlo en cualquier momento.',
+          ],
+        },
+        {
+          title: 'Tu stream, tu chat',
+          paragraphs: [
+            'Sos responsable de lo que pasa en tu stream y en tu chat, y de cumplir los términos de Twitch o Kick. Los nombres que aparecen en el juego vienen de tu chat tal cual.',
+          ],
+        },
+        {
+          title: 'Las palabras',
+          paragraphs: [
+            'Las palabras salen de diccionarios abiertos del español (RLA-ES) y de listas de frecuencia de uso (FrequencyWords). Puede aparecer alguna que no te guste: es un diccionario, no una opinión.',
+          ],
+        },
+        {
+          title: 'Uso justo',
+          paragraphs: [
+            'No uses Palabreo para molestar a otras personas, ni intentes romperlo, saturarlo o entrar a cuentas ajenas. Podemos cortarle el acceso a quien lo haga.',
+          ],
+        },
+        {
+          title: 'Responsabilidad',
+          paragraphs: [
+            'En la medida en que la ley lo permita, no nos hacemos responsables por daños que surjan del uso del juego, incluidos los cortes durante un stream.',
+          ],
+        },
+        {
+          title: 'Contacto',
+          paragraphs: ['Dudas, ideas o reclamos: {email}.'],
+        },
+      ],
+    },
   },
   dashboard: {
-    title: 'Tu partida',
     connecting: 'Conectando…',
+    offline: 'Se cortó la conexión con el juego, reconectando…',
+    /** Titles of the side column's blocks (§7.13). */
+    sections: {
+      controls: 'Partida',
+      settings: 'Configuración',
+      help: 'Cómo mostrarlo en el stream',
+    },
+    help: [
+      'En OBS, agregá una fuente "Captura de ventana" y elegí esta ventana del navegador.',
+      'No la minimices: el navegador deja de dibujar las ventanas minimizadas. Taparla con otra está bien.',
+      'Todo lo que ves acá sale en el stream: tu chat ve la configuración y puede pedirte cambios.',
+    ],
+    login: {
+      title: 'Entrá a tu dashboard',
+      subtitle: 'Conectá tu cuenta y jugá con tu chat.',
+      twitch: 'Entrar con Twitch',
+      kick: 'Entrar con Kick',
+      dev: 'Entrar como streamer de prueba',
+      devHint: 'Solo en desarrollo',
+      failed: 'No pudimos iniciar sesión. Probá de nuevo.',
+      /** Why a platform login came back without a session (`/dashboard?login=…`). */
+      failure: {
+        denied: 'Cancelaste el ingreso. Cuando quieras, probá de nuevo.',
+        failed: 'No pudimos completar el ingreso. Probá de nuevo.',
+        unavailable: 'El ingreso con esa plataforma no está configurado en este servidor.',
+      },
+    },
+    unavailable: {
+      text: 'No pudimos conectar con el servidor. Puede estar despertándose 😴',
+      retry: 'Reintentar',
+    },
+    game: {
+      chat: {
+        connecting: 'Conectando con el chat…',
+        connected: 'Chat conectado',
+        disconnected: 'Chat desconectado',
+        error: 'No pudimos conectarnos al chat',
+        restarting: 'Reiniciando el servidor…',
+        authError: 'Tu cuenta se desconectó: volvé a conectarla para que tu chat juegue',
+      },
+      reconnect: (platform: string) => `Reconectar ${platform}`,
+      phase: {
+        idle: 'Sin partida',
+        playing: 'En juego',
+        paused: 'En pausa',
+        levelEnd: 'Fin del nivel',
+        gameOver: 'Partida terminada',
+      },
+      level: (level: number) => `Nivel ${level}`,
+      progress: (found: number, total: number, goal: number) =>
+        `${found}/${total} palabras (meta: ${goal})`,
+      noBoards: 'Nos quedamos sin tableros para esta región. Probá con otra en Configuración.',
+      controlsLabel: 'Controles de la partida',
+      controls: {
+        start: 'Iniciar',
+        continue: (level: number) => `Continuar desde el nivel ${level}`,
+        startOver: 'Empezar de nuevo',
+        pause: 'Pausar',
+        resume: 'Reanudar',
+        shuffle: 'Mezclar',
+        skip: 'Saltar nivel',
+        stop: 'Terminar',
+        playAgain: 'Jugar de nuevo',
+      },
+      rejected: {
+        noSavedGame: 'No hay ninguna partida guardada para continuar.',
+        gameRunning: 'Ya hay una partida en curso.',
+        internal: 'Algo salió mal. Probá de nuevo.',
+      },
+      ranking: {
+        title: 'Ranking de la partida',
+        empty: 'Todavía nadie sumó puntos.',
+        player: 'Jugador',
+        words: 'Palabras',
+        points: 'Puntos',
+      },
+      simulator: {
+        title: 'Simulador de chat',
+        hint: 'Solo en desarrollo',
+        user: 'Usuario',
+        message: 'Mensaje',
+        placeholder: 'Escribí una palabra…',
+        send: 'Mandar',
+        notConnected: 'El chat todavía no está conectado.',
+        failed: 'No se pudo mandar el mensaje.',
+      },
+    },
+    settings: {
+      loadFailed: 'No pudimos traer tu configuración.',
+      retry: 'Reintentar',
+      status: {
+        idle: '',
+        saving: 'Guardando…',
+        saved: 'Guardado ✓',
+        error: 'No pudimos guardar los cambios.',
+        locked: 'Hay una partida en curso: la región y la duración quedan como estaban.',
+      },
+      round: 'Ronda',
+      roundSeconds: 'Duración de la ronda',
+      roundSecondsValue: (seconds: number) =>
+        `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`,
+      goalPercent: 'Meta',
+      goalPercentValue: (percent: number) => `${percent} % de las palabras`,
+      lockSeconds: 'Segundos de candado',
+      lockSecondsValue: (seconds: number) => (seconds === 0 ? 'Sin candado' : `${seconds} s`),
+      lockSecondsHelp:
+        'Después de acertar, cada jugador espera este tiempo (o a que acierten otros 2) para volver a sumar. Con 0 no hay candados.',
+      nextGame: 'Se aplica en la próxima partida',
+      region: 'Región del diccionario',
+      regionProfiles: 'Perfiles',
+      regionCountries: 'Países',
+      soundTitle: 'Sonido',
+      sound: 'Sonidos del juego',
+    },
+    account: {
+      title: 'Cuenta',
+      platform: { twitch: 'Twitch', kick: 'Kick', dev: 'Desarrollo' },
+      connectedWith: (platform: string) => `Conectado con ${platform}`,
+      logOut: 'Cerrar sesión',
+      logOutFailed: 'No pudimos cerrar la sesión. Probá de nuevo.',
+    },
   },
-  overlay: {
+  game: {
+    label: 'Juego',
     waiting: 'Esperando que arranque la partida…',
+    /** The server announced a restart: the round on screen is lost (§12). */
+    restarting: 'Reiniciando el servidor, volvemos en un toque…',
+  },
+  hud: {
+    level: (level: number) => `Nivel ${level}`,
+    timeLeft: 'Tiempo restante',
+    progress: (found: number, total: number) => `${found} / ${total}`,
+    progressLabel: (goal: number) => `Palabras encontradas (meta: ${goal})`,
+    goalReached: '¡Meta!',
+  },
+  board: {
+    letters: 'Letras de la ronda',
+    answers: 'Palabras escondidas',
+  },
+  slots: {
+    empty: (length: number) => `Palabra de ${length} letras sin encontrar`,
+    found: (word: string, player: string) => `${word}, la encontró ${player}`,
+    revealed: (word: string) => `${word}, nadie la encontró`,
+  },
+  locks: {
+    name: (player: string) => `@${player}`,
+    locked: (player: string) => `@${player} tiene candado`,
+    more: (count: number) => `+${count}`,
+    moreLabel: (count: number) => `${count} jugadores más con candado`,
+    bar: 'Jugadores con candado',
+  },
+  toast: {
+    /** "¡@pepe encontró CANCIÓN! +18": the word goes in bold between lead and tail. */
+    lead: (player: string) => `¡@${player} encontró`,
+    tail: (points: number) => `! +${points}`,
+    fullWord: '¡PALABRA COMPLETA! ×2',
+  },
+  paused: 'Pausa',
+  levelEnd: {
+    passed: '¡Nivel superado!',
+    failed: 'Fin de la partida',
+    stars: (stars: number) => `${stars} de 3 estrellas`,
+    words: (found: number, total: number) => `Palabras ${found}/${total}`,
+    top: 'Los que más sumaron',
+    points: (points: number) => `${points} pts`,
+    next: (seconds: number) => `Siguiente nivel en ${seconds}…`,
+    starting: 'Arrancando el siguiente nivel…',
+  },
+  gameOver: {
+    title: 'Fin de la partida',
+    reached: (level: number) => `Llegaron hasta el nivel ${level}`,
+    noBoards: 'Nos quedamos sin tableros para esta región',
+    top: 'Ranking de la partida',
   },
 } as const;

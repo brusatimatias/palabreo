@@ -1,0 +1,73 @@
+/* Found toast (docs/SPEC.md §7.5): mustard with navy text and a hard mustard-600 shadow. */
+.toast {
+  /* Enters from below with a bounce (§7.7). */
+  animation: toast-in 250ms var(--ease-bounce) both;
+  transition: opacity 200ms ease-out;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-inline: auto;
+  padding: var(--space-3) var(--space-8);
+  border: 3px solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--mustard-500);
+  box-shadow: var(--shadow-hard-mustard);
+  color: var(--text-on-light);
+  text-align: center;
+}
+
+.fullWord {
+  /* Cream, not coral: coral never marks a success (§7.1, §7.5). */
+  border-color: var(--cream-100);
+}
+
+.badge {
+  font-family: var(--font-display);
+  font-size: var(--text-24);
+  font-weight: var(--weight-bold);
+}
+
+.text {
+  font-size: var(--game-toast);
+  font-weight: var(--weight-extrabold);
+}
+
+.word {
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+}
+
+.leaving {
+  opacity: 0;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-12));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: fade-in 150ms ease-out both;
+    transition-duration: 150ms;
+  }
+}

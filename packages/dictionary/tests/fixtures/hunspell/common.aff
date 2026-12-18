@@ -1,0 +1,7 @@
+# Minimal affix file for the pipeline tests: one plural rule.
+SET UTF-8
+TRY aeiouáéíóúsnrlc
+
+SFX S Y 2
+SFX S 0 s [aeiouáéíóú]
+SFX S 0 es [^aeiouáéíóú]

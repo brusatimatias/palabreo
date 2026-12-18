@@ -1,0 +1,51 @@
+/* Letter tile (docs/SPEC.md §7.5): cream face, 4 px cream-300 bottom edge,
+   letter in Fredoka 700, point value bottom-right at ~28 % of the letter. */
+.tile {
+  --tile-size: var(--tile-m);
+  --tile-letter: calc(var(--tile-size) * 0.6);
+
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--tile-size);
+  block-size: var(--tile-size);
+  border-radius: var(--radius-md);
+  background: var(--cream-100);
+  box-shadow: var(--shadow-hard-cream);
+  color: var(--text-on-light);
+  user-select: none;
+}
+
+.l {
+  --tile-size: var(--tile-l);
+}
+
+.m {
+  --tile-size: var(--tile-m);
+}
+
+.s {
+  --tile-size: var(--tile-s);
+
+  border-radius: var(--radius-sm);
+}
+
+.letter {
+  font-family: var(--font-display);
+  font-size: var(--tile-letter);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+.points {
+  position: absolute;
+  inset-block-end: calc(var(--tile-size) * 0.06);
+  inset-inline-end: calc(var(--tile-size) * 0.1);
+  font-family: var(--font-display);
+  font-size: calc(var(--tile-letter) * 0.28);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--coral-600);
+}

@@ -19,6 +19,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* Keyboard focus ring (§7.5), shared by every interactive element. */
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 /* docs/SPEC.md §7.7: with reduced motion, every animation becomes a 150 ms fade.
    Components define their reduced-motion fade; this is the safety net. */
 @media (prefers-reduced-motion: reduce) {

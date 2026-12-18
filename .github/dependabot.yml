@@ -1,0 +1,45 @@
+version: 2
+
+# Weekly grouped update PRs into develop (main only receives develop through PRs).
+updates:
+  - package-ecosystem: npm
+    # pnpm workspace: the root lockfile covers every package.
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    # Skip releases younger than a week (supply-chain safety, time for hotfixes).
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      # Minor and patch updates in one PR per dependency type; majors arrive alone.
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # Pinned on purpose (see CLAUDE.md): typescript-eslint doesn't support TS 7
+      # yet, and pnpm 12 is a rewrite to adopt deliberately.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: pnpm
+        update-types: [version-update:semver-major]
+      # Node 22 LTS is the runtime (.nvmrc); types must not get ahead of it.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']

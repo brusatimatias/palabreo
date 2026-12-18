@@ -1,0 +1,28 @@
+/* The game panel (docs/SPEC.md §7.13): fills the game area's top row, HUD and letters at their
+   size, the answer slots take what is left. */
+.board {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  block-size: 100%;
+  min-block-size: 0;
+  padding: var(--space-4) var(--space-6);
+}
+
+/* Paused: navy veil at 60 % over the panel (§7.6). */
+.veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--navy-900) 60%, transparent);
+}
+
+.pausedLabel {
+  color: var(--cream-100);
+  font-family: var(--font-display);
+  font-size: var(--game-veil);
+  font-weight: var(--weight-bold);
+}
