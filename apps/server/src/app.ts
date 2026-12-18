@@ -175,11 +175,6 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       emit: (channelId, events) => channelEvents.publishEvents(channelId, events),
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'game engine error'),
     });
-    app.addHook('onClose', (_instance, done) => {
-      engine.shutdown();
-      done();
-    });
-
     const hub = new RealtimeHub({
       channelEvents,
       getState: (channelId) => engine.getState(channelId),
@@ -196,10 +191,6 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'realtime error'),
     });
     hub.startHeartbeat();
-    app.addHook('preClose', (done) => {
-      hub.closeAll();
-      done();
-    });
 
     const devChat = new DevChatAdapter();
     const adapters: ChatAdapter[] = devTools ? [devChat] : [];
@@ -281,9 +272,14 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       onError: (channelId, error) => app.log.warn({ err: error, channelId }, 'chat unsubscribe'),
     });
     lifecycle = channelLifecycle;
-    app.addHook('preClose', (done) => {
+    // Graceful shutdown (§12), before the database closes: no more teardowns, the pages hear
+    // `restarting` and are closed, then the game timers stop and the writes in flight finish.
+    // index.ts bounds the whole close to 10 s.
+    app.addHook('preClose', async () => {
       channelLifecycle.stop();
-      done();
+      hub.announceRestart();
+      hub.closeAll();
+      await engine.shutdown();
     });
     if (devTools) await app.register(devChatRoutes, { devChat });
     if (kickChat) {

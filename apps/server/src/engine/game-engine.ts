@@ -125,6 +125,9 @@ export class GameEngine {
   private readonly games = new Map<string, ChannelGame>();
   /** Commands and timer work run one at a time per channel, in arrival order. */
   private readonly queues = new Map<string, Promise<void>>();
+  /** Database writes in flight (level snapshots, session ends), awaited on shutdown. */
+  private readonly pending = new Set<Promise<void>>();
+  private closed = false;
   private readonly store: EngineStore;
   private readonly emitEvents: EngineDeps['emit'];
   private readonly onError: EngineDeps['onError'];
@@ -151,6 +154,7 @@ export class GameEngine {
    * (§12). Messages for channels without a game are ignored.
    */
   handleChatMessage(message: ChatMessage): void {
+    if (this.closed) return;
     const game = this.games.get(message.channelId);
     if (!game) return;
     this.commit(message.channelId, game, applyGuess(game.state, message, this.now()));
@@ -205,9 +209,24 @@ export class GameEngine {
     this.games.delete(channelId);
   }
 
-  /** Stops every timer (graceful shutdown); level snapshots are already saved as levels end. */
-  shutdown(): void {
-    for (const game of this.games.values()) game.timer?.cancel();
+  /**
+   * Graceful shutdown (§12): stops every timer and chat, then waits for the commands and the
+   * database writes in flight, so the level snapshots already due are saved. A round in progress
+   * isn't saved: the game continues from the level its last snapshot holds.
+   */
+  async shutdown(): Promise<void> {
+    this.closed = true;
+    for (const game of this.games.values()) {
+      game.timer?.cancel();
+      game.timer = null;
+    }
+    // A queued command may start more writes: wait until nothing is left (a few rounds at most).
+    for (let round = 0; round < 5; round++) {
+      const work = [...this.queues.values(), ...this.pending];
+      if (work.length === 0) return;
+      await Promise.allSettled(work);
+      this.queues.clear();
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -392,6 +411,7 @@ export class GameEngine {
   private armTimer(channelId: string, game: ChannelGame): void {
     game.timer?.cancel();
     game.timer = null;
+    if (this.closed) return;
     const deadline = nextDeadline(game.state);
     if (deadline === null) return;
     game.timer = this.setTimer(
@@ -414,7 +434,7 @@ export class GameEngine {
         // The database may be waking up (§12): try again shortly instead of hanging on the
         // level-end screen.
         this.onError(channelId, error);
-        if (this.games.get(channelId) === game) {
+        if (this.games.get(channelId) === game && !this.closed) {
           game.timer?.cancel();
           game.timer = this.setTimer(() => {
             this.enqueue(channelId, () => this.onTimer(channelId)).catch((retryError: unknown) =>
@@ -460,6 +480,9 @@ export class GameEngine {
   }
 
   private background(channelId: string, work: Promise<void>): void {
-    work.catch((error: unknown) => this.onError(channelId, error));
+    const tracked: Promise<void> = work
+      .catch((error: unknown) => this.onError(channelId, error))
+      .finally(() => this.pending.delete(tracked));
+    this.pending.add(tracked);
   }
 }

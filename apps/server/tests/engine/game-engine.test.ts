@@ -373,7 +373,7 @@ describe('GameEngine: commands', () => {
   it('stops every timer on shutdown', async () => {
     const engine = createEngine(fakeStore(DEFAULT_CATALOG));
     await engine.handleCommand(CHANNEL, { type: 'game.start', from: 'new' });
-    engine.shutdown();
+    await engine.shutdown();
     expect(activeTimers()).toEqual([]);
   });
 });

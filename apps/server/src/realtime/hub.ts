@@ -130,6 +130,13 @@ export class RealtimeHub {
     }
   }
 
+  /** Tells every connected page the server is going down (§12), before the sockets close. */
+  announceRestart(): void {
+    for (const channelId of this.clients.keys()) {
+      this.setConnectionStatus(channelId, 'restarting');
+    }
+  }
+
   /** Closes every socket (graceful shutdown). */
   closeAll(): void {
     if (this.heartbeat) clearInterval(this.heartbeat);
