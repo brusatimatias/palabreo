@@ -48,7 +48,7 @@ describe('security headers', () => {
     expect(policy.get('font-src')).toBe("'self'");
     expect(policy.get('connect-src')).toBe("'self' wss://palabreo.app");
     expect(policy.get('img-src')).toBe(
-      "'self' data: https://static-cdn.jtvnw.net https://files.kick.com",
+      "'self' data: https://static-cdn.jtvnw.net https://files.kick.com https://kick.com/img/default-profile-pictures/",
     );
     expect(policy.get('object-src')).toBe("'none'");
     expect(response.headers['x-content-type-options']).toBe('nosniff');

@@ -11,10 +11,15 @@ import type { FastifyInstance } from 'fastify';
 
 /**
  * Where platform avatars are served from: Twitch's `profile_image_url` and Kick's
- * `profile_picture`. Kick doesn't document its host; files.kick.com is where its profile pictures
- * live, to be confirmed against a real login.
+ * `profile_picture`. Kick doesn't document its hosts: uploaded pictures live on files.kick.com,
+ * and an account without one gets a default avatar from kick.com itself (seen in production),
+ * allowed by path only so the rest of kick.com stays out of `img-src`.
  */
-export const AVATAR_HOSTS = ['https://static-cdn.jtvnw.net', 'https://files.kick.com'];
+export const AVATAR_HOSTS = [
+  'https://static-cdn.jtvnw.net',
+  'https://files.kick.com',
+  'https://kick.com/img/default-profile-pictures/',
+];
 
 /** The page origin's WebSocket counterpart: `https://x` → `wss://x`. */
 export function webSocketOrigin(publicBaseUrl: string): string {
