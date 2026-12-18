@@ -58,7 +58,7 @@
 
 .bar {
   position: relative;
-  flex: 0 1 320px;
+  flex: 0 1 var(--game-bar);
   min-inline-size: var(--space-16);
   block-size: var(--space-4);
   border-radius: var(--radius-full);

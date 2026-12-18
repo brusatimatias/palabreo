@@ -447,7 +447,7 @@ Con `prefers-reduced-motion`, todas las animaciones se reemplazan por fades de 1
 ### 7.8 Sonido (desactivable)
 Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos finales (un tic por segundo) y fin de nivel (distinto si se superó o no). Volumen bajo por defecto; se silencian con `sound_enabled = false`. Suenan en la propia página del juego (§7.13).
 - Se sintetizan en el navegador con Web Audio (notas cortas generadas por nuestro código), así que no hay grabaciones de terceros ni licencias que documentar (decidido el 2026-12-17, paso 12).
-- Salen de los eventos en vivo del servidor, nunca del snapshot: una reconexión no repite sonidos.
+- Salen de los eventos en vivo del servidor, nunca del snapshot: una reconexión no repite sonidos. La excepción es la cuenta regresiva, que sigue el reloj de la ronda: después de reconectar o de reanudar dentro de los últimos 10 segundos, los tics continúan desde el segundo en que va (sin recuperar los perdidos).
 - Los navegadores no dejan reproducir audio hasta que el usuario toca la página; el primer clic o tecla lo habilita (en la práctica, "Iniciar"). Lo que se pida antes se descarta.
 
 ### 7.9 Página del juego: encabezado y columna lateral

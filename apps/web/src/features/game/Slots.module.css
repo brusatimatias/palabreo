@@ -4,12 +4,12 @@
    slots never scroll. */
 .slots {
   --tile-s: clamp(
-    12px,
+    var(--game-tile-s-min),
     min(
       calc(100cqb / var(--rows) - var(--space-2) - var(--tile-edge)),
       calc((100cqi / var(--columns) - var(--space-6) - 6em) / var(--longest) - var(--space-1))
     ),
-    28px
+    var(--game-tile-s-max)
   );
   --slot-name: var(--game-name);
 

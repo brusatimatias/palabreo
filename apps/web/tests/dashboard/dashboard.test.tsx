@@ -74,6 +74,9 @@ describe('/dashboard', () => {
     expect(screen.getByRole('heading', { name: sections.settings })).toBeTruthy();
     expect(screen.getByRole('heading', { name: sections.help })).toBeTruthy();
     expect(screen.getByRole('group', { name: copy.dashboard.account.title })).toBeTruthy();
+    expect(screen.getByRole('region', { name: copy.game.label })).toBeTruthy();
+    // OBS captures the window itself: no embedded preview, nothing framed (§7.13).
+    expect(document.querySelector('iframe')).toBeNull();
   });
 
   it('goes back to the login screen after logging out', async () => {

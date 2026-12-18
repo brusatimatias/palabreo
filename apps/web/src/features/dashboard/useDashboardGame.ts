@@ -9,7 +9,7 @@ export function useDashboardGame() {
   const [state, dispatch] = useReducer(dashboardReducer, initialDashboardState);
   const [status, setStatus] = useState<SocketStatus>('connecting');
   const socketRef = useRef<GameSocket | null>(null);
-  const { onMessage: playSounds } = useGameSounds(state.game);
+  const { onMessage: playSounds, play: playSound } = useGameSounds(state.game.soundEnabled);
   // The socket is created once; it reads the latest sound handler through this ref.
   const soundsRef = useRef(playSounds);
   useEffect(() => {
@@ -38,5 +38,5 @@ export function useDashboardGame() {
   const dismissRejection = useCallback(() => dispatch({ type: 'rejection.dismissed' }), []);
   const dismissToast = useCallback((id: number) => dispatch({ type: 'toast.dismissed', id }), []);
 
-  return { state, status, send, dismissRejection, dismissToast };
+  return { state, status, send, dismissRejection, dismissToast, playSound };
 }

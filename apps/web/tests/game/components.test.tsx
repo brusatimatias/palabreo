@@ -6,6 +6,7 @@ import { Board } from '../../src/features/game/Board';
 import { EndScreen } from '../../src/features/game/EndScreen';
 import { FoundToast, TOAST_EXIT_MS, TOAST_VISIBLE_MS } from '../../src/features/game/FoundToast';
 import { LocksBar } from '../../src/features/game/LocksBar';
+import { Slots } from '../../src/features/game/Slots';
 import type { ViewLock, ViewRound, Toast } from '../../src/features/game/state';
 import { juli, pepe } from './messages';
 
@@ -50,6 +51,19 @@ const board = (props: Partial<Parameters<typeof Board>[0]> = {}) =>
       {...props}
     />,
   );
+
+describe('Slots', () => {
+  it('hands the CSS its columns, rows and longest answer, to size the tiles to fit', () => {
+    const slots = Array.from({ length: 13 }, (_, index) =>
+      slot(index, { length: index === 4 ? 7 : 3 }),
+    );
+    render(<Slots slots={slots} liveFound={[]} />);
+    const list = screen.getByRole('list', { name: copy.board.answers });
+    expect(list.style.getPropertyValue('--columns')).toBe('3');
+    expect(list.style.getPropertyValue('--rows')).toBe('5');
+    expect(list.style.getPropertyValue('--longest')).toBe('7');
+  });
+});
 
 describe('Board', () => {
   it('shows the HUD, the letters and every slot', () => {

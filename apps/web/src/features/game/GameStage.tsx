@@ -6,13 +6,18 @@ import { Board } from './Board';
 import { EndScreen } from './EndScreen';
 import { FoundToast } from './FoundToast';
 import type { GameViewState } from './state';
+import { useCountdownTick } from './useCountdownTick';
 import { useNow } from './useNow';
 import styles from './GameStage.module.css';
+
+const noop = () => undefined;
 
 export type GameStageProps = {
   game: GameViewState;
   socketStatus: SocketStatus;
   onToastDone: (id: number) => void;
+  /** Once per second in the last ten of a running round: the countdown sound (§7.8). */
+  onCountdownTick?: () => void;
 };
 
 /**
@@ -20,8 +25,9 @@ export type GameStageProps = {
  * slots and locks; under it the found toast or the level-end screen. It fills the space it is
  * given and never scrolls; sizes come from its container units (`--game-*` tokens).
  */
-export function GameStage({ game, socketStatus, onToastDone }: GameStageProps) {
+export function GameStage({ game, socketStatus, onToastDone, onCountdownTick }: GameStageProps) {
   const now = useNow();
+  useCountdownTick(game, now, onCountdownTick ?? noop);
   const round = game.phase === 'idle' ? null : game.round;
   const ended = game.phase === 'levelEnd' || game.phase === 'gameOver';
   const playing = game.synced && (round !== null || ended);

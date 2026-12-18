@@ -1,5 +1,5 @@
 import type { MeResponse } from '@palabreo/shared';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { apiSend, isUnauthorized } from '../api';
 import { copy } from '../copy';
 import { Button } from '../design/Button';
@@ -56,7 +56,8 @@ type DashboardShellProps = {
 };
 
 function DashboardShell({ me, refresh, clear }: DashboardShellProps) {
-  const { state, status, send, dismissRejection, dismissToast } = useDashboardGame();
+  const { state, status, send, dismissRejection, dismissToast, playSound } = useDashboardGame();
+  const tick = useCallback(() => playSound('tick'), [playSound]);
 
   // A socket that keeps failing may mean the session expired: `/api/me` tells, and a 401 brings
   // back the login screen.
@@ -76,16 +77,19 @@ function DashboardShell({ me, refresh, clear }: DashboardShellProps) {
 
   const checkSession = useCallback(() => void refresh(), [refresh]);
 
-  const context: DashboardContext = {
-    me,
-    logOut,
-    checkSession,
-    game: state,
-    socketStatus: status,
-    send,
-    dismissRejection,
-    dismissToast,
-  };
+  const context = useMemo<DashboardContext>(
+    () => ({
+      me,
+      logOut,
+      checkSession,
+      game: state,
+      socketStatus: status,
+      send,
+      dismissRejection,
+      dismissToast,
+    }),
+    [me, logOut, checkSession, state, status, send, dismissRejection, dismissToast],
+  );
 
   return (
     <DashboardContextValue.Provider value={context}>
@@ -97,7 +101,12 @@ function DashboardShell({ me, refresh, clear }: DashboardShellProps) {
           <AccountBar />
         </header>
         <main className={styles.game}>
-          <GameStage game={state.game} socketStatus={status} onToastDone={dismissToast} />
+          <GameStage
+            game={state.game}
+            socketStatus={status}
+            onToastDone={dismissToast}
+            onCountdownTick={tick}
+          />
         </main>
         <aside className={styles.side}>
           <ControlsSection />

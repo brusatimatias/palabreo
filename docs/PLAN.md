@@ -18,7 +18,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 9 | Dashboard | `dashboard` | ✅ |
 | 10 | Twitch | `twitch` | ✅ |
 | 11 | Kick | `kick` | 🟨 |
-| 12 | Game page (replaces the overlay) | `game-page` | 🟨 |
+| 12 | Game page (replaces the overlay) | `game-page` | ✅ |
 | 13 | Lifecycle and restarts | `lifecycle` | ⬜ |
 | 14 | Landing | `landing` | ⬜ |
 | 15 | Deploy and acceptance | `deploy` | ⬜ |
@@ -142,7 +142,7 @@ Spec: §7.13 (decided 2026-12-17), then every section it lists.
   2. Web: `/dashboard` is one view (header with the compact account, `GameStage`, side column with controls, ranking, settings, stream help and the dev simulator); `features/overlay` became `features/game`; fluid sizes from container units (`--game-*` tokens, §7.6). Checked in Chromium captured at 1920×1080 and 1280×720.
   3. Sound (§7.8): synthesized with Web Audio (no audio files or licenses), from live server messages only, plus a tick per second in the last 10 s. This covers the sound item that was in step 14.
   4. SPEC (§1, §3–§8, §10–§12), PLAN, README, CLAUDE.md, the reviewer agent and the `ui-conventions` / `new-game-event` skills updated.
-  5. Pending: tests (game page, sounds, the E2E smoke test, now `test.fixme`) and the `palabreo-reviewer` pass.
+  5. Tests: game area states, slots sizing variables, toast dismissal, sounds (`soundsFor`, countdown, `SoundPlayer` with a fake `AudioContext`, the hooks), no iframe on the page; the E2E smoke test moved to `e2e/game-page.spec.ts` (plays a round from the page's own controls, checks the game area never scrolls, also at 1280×720). `palabreo-reviewer` pass: no blocking findings; the countdown moved out of the shell (fewer re-renders), the sound flag follows a snapshot at once, and the countdown carrying on after a reconnection is written into §7.8.
 
 ## 13. Lifecycle and restarts
 Spec: §12.

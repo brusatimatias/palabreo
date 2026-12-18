@@ -1,4 +1,4 @@
-// Server messages for the overlay tests, valid against the shared schemas.
+// Server messages for the game view tests, valid against the shared schemas.
 import type { ServerEventOf, ServerMessage } from '@palabreo/shared';
 
 export const T0 = 1_000_000;

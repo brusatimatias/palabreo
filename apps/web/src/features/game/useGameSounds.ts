@@ -1,23 +1,21 @@
 import type { ServerMessage } from '@palabreo/shared';
 import { useCallback, useEffect, useRef } from 'react';
-import { msUntil } from './clock';
-import { countdownSecond, SoundPlayer, soundsFor } from './sounds';
-import type { GameViewState } from './state';
-import { useNow } from './useNow';
+import { type SoundName, SoundPlayer, soundsFor } from './sounds';
 
 /**
  * The game page's sounds (§7.8, §7.13): `onMessage` plays the ones a live server message calls
- * for, and the last seconds of a running round tick by themselves. Nothing plays while
- * `soundEnabled` is off. Snapshots never sound, so a reconnection doesn't replay anything.
+ * for (snapshots never sound, so a reconnection doesn't replay anything) and `play` is there
+ * for the countdown ticks, which the game area derives from its clock. Nothing plays while
+ * `soundEnabled` is off.
  */
-export function useGameSounds(game: GameViewState) {
+export function useGameSounds(soundEnabled: boolean) {
   const player = useRef<SoundPlayer | null>(null);
-  const enabled = useRef(game.soundEnabled);
+  const enabled = useRef(soundEnabled);
   useEffect(() => {
-    enabled.current = game.soundEnabled;
-  }, [game.soundEnabled]);
+    enabled.current = soundEnabled;
+  }, [soundEnabled]);
 
-  const play = useCallback((name: Parameters<SoundPlayer['play']>[0]) => {
+  const play = useCallback((name: SoundName) => {
     if (!enabled.current) return;
     player.current ??= new SoundPlayer();
     player.current.play(name);
@@ -39,19 +37,13 @@ export function useGameSounds(game: GameViewState) {
 
   const onMessage = useCallback(
     (message: ServerMessage) => {
+      // The snapshot carries the setting: take it at once, so an event of the same batch is
+      // judged by the new value rather than wait for the next render.
+      if (message.type === 'state.snapshot') enabled.current = message.soundEnabled;
       for (const name of soundsFor(message)) play(name);
     },
     [play],
   );
 
-  // The countdown: one tick per second in the last ten, only while the round runs.
-  const now = useNow(200);
-  const round = game.phase === 'playing' ? game.round : null;
-  const second =
-    round?.endsAt != null ? countdownSecond(msUntil(round.endsAt, now, game.clockOffset)) : null;
-  useEffect(() => {
-    if (second !== null) play('tick');
-  }, [second, play]);
-
-  return { onMessage };
+  return { onMessage, play };
 }
