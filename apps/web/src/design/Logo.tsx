@@ -8,8 +8,11 @@ export type LogoVariant = 'full' | 'icon' | 'mono';
 export type LogoProps = {
   /** `full` wordmark on cream tiles, `icon` one tile with the "P", `mono` cream outline (§7.11). */
   variant?: LogoVariant;
-  /** Tile size in px; letters and spacing scale with it. */
-  size?: number;
+  /**
+   * Tile size: px, or any CSS length (e.g. a `clamp()` that follows the viewport); letters and
+   * spacing scale with it.
+   */
+  size?: number | string;
   className?: string;
 };
 
@@ -23,7 +26,7 @@ export function Logo({ variant = 'full', size = 40, className }: LogoProps) {
       role="img"
       aria-label={copy.brand}
       className={cx(styles.logo, variant === 'mono' && styles.mono, className)}
-      style={{ '--logo-tile': `${size}px` } as CSSProperties}
+      style={{ '--logo-tile': typeof size === 'number' ? `${size}px` : size } as CSSProperties}
       data-variant={variant}
     >
       {letters.map((letter, index) => (
