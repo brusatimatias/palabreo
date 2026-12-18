@@ -18,9 +18,9 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 9 | Dashboard | `dashboard` | ✅ |
 | 10 | Twitch | `twitch` | ✅ |
 | 11 | Kick | `kick` | 🟨 |
-| 12 | Game page (replaces the overlay) | `game-page` | ⬜ |
+| 12 | Game page (replaces the overlay) | `game-page` | 🟨 |
 | 13 | Lifecycle and restarts | `lifecycle` | ⬜ |
-| 14 | Landing and sound | `landing` | ⬜ |
+| 14 | Landing | `landing` | ⬜ |
 | 15 | Deploy and acceptance | `deploy` | ⬜ |
 
 Order rationale: rules and data first, because everything depends on them. The engine is tested with fixture boards, so it doesn't wait for the real dictionary. With the dev adapter (step 6) the game is playable end to end without platforms, so Twitch and Kick come once the game works. Step 12 was added on 2026-12-17, after the overlay and dashboard (steps 8–9) were built: the OBS overlay is replaced by a single game page the streamer captures from the browser (SPEC §7.13).
@@ -137,20 +137,26 @@ Spec: §7.13 (decided 2026-12-17), then every section it lists.
 - Update `docs/SPEC.md` (sections listed in §7.13) and `PLAN.md`; README/CLAUDE.md changes, if any, go in this step too.
 - `palabreo-reviewer` pass (protocol, schema, web).
 - Tests: page layout and states, settings without the layout option, server routes and protocol without the overlay; the Playwright smoke test moves to the game page with the dev login.
+- Progress (2026-12-17), by sub-step:
+  1. Server and `shared`: overlay socket, token route, close codes, layout setting and frame exception removed; `soundEnabled` is top-level in `state.snapshot`; migration `0003_drop_overlay`; the hub caps 5 sockets per channel.
+  2. Web: `/dashboard` is one view (header with the compact account, `GameStage`, side column with controls, ranking, settings, stream help and the dev simulator); `features/overlay` became `features/game`; fluid sizes from container units (`--game-*` tokens, §7.6). Checked in Chromium captured at 1920×1080 and 1280×720.
+  3. Sound (§7.8): synthesized with Web Audio (no audio files or licenses), from live server messages only, plus a tick per second in the last 10 s. This covers the sound item that was in step 14.
+  4. SPEC (§1, §3–§8, §10–§12), PLAN, README, CLAUDE.md, the reviewer agent and the `ui-conventions` / `new-game-event` skills updated.
+  5. Pending: tests (game page, sounds, the E2E smoke test, now `test.fixme`) and the `palabreo-reviewer` pass.
 
 ## 13. Lifecycle and restarts
 Spec: §12.
-- On-demand subscription manager: subscribe when the dashboard opens or a game starts; unsubscribe after 5 min with no game and no dashboard; orphan Kick subscriptions cleaned on boot.
+- On-demand subscription manager: subscribe when the game page opens or a game starts; unsubscribe after 5 min with no game and no game page connected; orphan Kick subscriptions cleaned on boot.
 - "Continuar desde el nivel X" / "Empezar de nuevo" from the saved snapshot.
 - SIGTERM: `connection.status: restarting`, save pending snapshots, close in < 10 s.
 - Notes from step 6: today `ChatService.connect` runs when a dashboard opens and nothing disconnects; build the idle teardown on `hub.clientCount` + the engine state, call `ChatService.disconnect`, and drop the channel's entry from the hub's `connections` map. Offer a retry after an `error` status (today only a new dashboard connection retries).
 - Tests: subscription manager timing, restore from snapshot.
 
-## 14. Landing and sound
-Spec: §7.8, §7.10.
+## 14. Landing
+Spec: §7.10.
 - Hero with floating tiles and login CTAs (with the "despertando el servidor" notice), "Cómo se juega" with real mini components, region section, streamer steps, footer with RLA-ES and FrequencyWords credits.
 - Mobile first; `build:landing` output checked.
-- Sound effects (royalty-free, licenses documented), muted when `sound_enabled` is false.
+- Sound effects moved to step 12 (synthesized on the game page, §7.8).
 
 ## 15. Deploy and acceptance
 Spec: §11, §12.

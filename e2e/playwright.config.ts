@@ -1,4 +1,4 @@
-// Playwright smoke test of the overlay (docs/SPEC.md §10): a real server on the E2E database
+// Playwright smoke test of the game page (docs/SPEC.md §10): a real server on the E2E database
 // and the Vite dev build, so the dev login and the chat simulator are available.
 import { randomBytes } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';

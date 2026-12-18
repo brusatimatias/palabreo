@@ -1,7 +1,8 @@
 # Palabreo
 
-Cooperative real-time anagram game for Twitch and Kick chat, entirely in Spanish. The streamer adds
-an overlay to OBS and their audience plays by typing words in chat.
+Cooperative real-time anagram game for Twitch and Kick chat, entirely in Spanish. The streamer opens
+the game page, shows it on stream with an OBS window capture, and their audience plays by typing
+words in chat.
 
 The full specification lives in [`docs/SPEC.md`](docs/SPEC.md) (in Spanish).
 
@@ -120,7 +121,7 @@ machine against Neon with `DATABASE_URL_UNPOOLED`; it doesn't run on deploy.
 
 ```
 apps/server         Fastify: REST API, WebSocket, webhooks and the game engine
-apps/web            React: landing, dashboard and overlay
+apps/web            React: landing and the game page
 packages/shared     types, Zod schemas, normalization, scoring and regions
 packages/dictionary offline dictionary and board pipeline
 ```

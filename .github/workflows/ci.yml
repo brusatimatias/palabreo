@@ -82,7 +82,7 @@ jobs:
     name: E2E smoke (Playwright)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The overlay smoke test (§10) runs the real server and the Vite dev build on its own
+    # The game page smoke test (§10) runs the real server and the Vite dev build on its own
     # database, which the server command migrates, empties and seeds before booting.
     services:
       postgres:
