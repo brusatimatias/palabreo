@@ -22,6 +22,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 13 | Lifecycle and restarts | `lifecycle` | ✅ |
 | 14 | Landing | `landing` | ✅ |
 | 15 | Deploy and acceptance | `deploy` | ⬜ |
+| 16 | Architecture documentation | `architecture-docs` | ✅ |
 
 Order rationale: rules and data first, because everything depends on them. The engine is tested with fixture boards, so it doesn't wait for the real dictionary. With the dev adapter (step 6) the game is playable end to end without platforms, so Twitch and Kick come once the game works. Step 12 was added on 2026-12-17, after the overlay and dashboard (steps 8–9) were built: the OBS overlay is replaced by a single game page the streamer captures from the browser (SPEC §7.13).
 
@@ -181,3 +182,10 @@ Spec: §11, §12.
 - CI: smoke test included; Render auto-deploys from `main`.
 - Walk through the 9 acceptance criteria of §11.
 - Notes from step 14: the Static Site needs `VITE_APP_URL` (the app origin; the build fails without it), the `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY` headers, and, if Render doesn't resolve them alone, redirects from `/privacidad` and `/terminos` to their trailing-slash versions (§12). Use the production URLs in the Twitch and Kick apps' privacy policy field (`/privacidad/`).
+
+## 16. Architecture documentation
+Spec: §5, §6.1, §12. Added on 2026-12-18, in the style of the user's other projects (hand-written SVG diagrams plus README sections).
+- Progress (2026-12-18), by sub-step:
+  1. `docs/architecture.svg`: viewers, Twitch and Kick, the streamer's game page and OBS, the Fastify process with its modules (chat adapters, `/auth/*`, `/webhooks/kick`, WebSocket hub, `GameEngine`, `channel-lifecycle`), Render, the static landing, the offline dictionary pipeline and Neon.
+  2. `docs/class-diagram.svg`: the per-streamer tables and the dictionary tables, with relations, constraints and notes; keep it in sync with `apps/server/src/db/schema.ts`.
+  3. README: `Architecture`, `Data model` and `Design decisions` (zero cost, restarts, Kick webhooks, security, dictionary and regions).

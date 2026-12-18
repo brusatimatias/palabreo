@@ -116,8 +116,8 @@
   <!-- Chat adapters -->
   <rect x="445" y="378" width="330" height="128" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
   <text x="610" y="402" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">Chat adapters · ChatService</text>
-  <text x="610" y="426" text-anchor="middle" font-size="14" fill="#444">Twitch: one EventSub WebSocket session</text>
-  <text x="610" y="448" text-anchor="middle" font-size="14" fill="#444">Kick: subscriptions through its public API</text>
+  <text x="610" y="426" text-anchor="middle" font-size="14" fill="#444">Twitch: one EventSub WebSocket per channel</text>
+  <text x="610" y="448" text-anchor="middle" font-size="14" fill="#444">Kick: subscribes, checks them every 10 min</text>
   <text x="610" y="470" text-anchor="middle" font-size="14" fill="#444">dev: chat simulator (development only)</text>
   <text x="610" y="492" text-anchor="middle" font-size="14" fill="#444">all of them emit a normalized ChatMessage</text>
 
