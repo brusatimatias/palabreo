@@ -21,8 +21,8 @@ export type SettingsRoutesOptions = {
   channelEvents: ChannelEvents;
 };
 
-/** Fields whose change the overlay shows right away (§5.3: a fresh snapshot is pushed). */
-const OVERLAY_FIELDS = ['overlayLayout', 'soundEnabled'] as const satisfies (keyof Settings)[];
+/** Fields the snapshot carries: a change pushes a fresh one to every open tab (§5.3). */
+const SNAPSHOT_FIELDS = ['soundEnabled'] as const satisfies (keyof Settings)[];
 
 export const settingsRoutes: FastifyPluginCallback<SettingsRoutesOptions> = (
   app,
@@ -54,7 +54,7 @@ export const settingsRoutes: FastifyPluginCallback<SettingsRoutesOptions> = (
 
     const settings = await updateSettings(db, streamerId, patch);
     engine.updateSettings(streamerId, settings);
-    if (OVERLAY_FIELDS.some((field) => patch[field] !== undefined)) {
+    if (SNAPSHOT_FIELDS.some((field) => patch[field] !== undefined)) {
       channelEvents.notify(streamerId, { type: 'settings.changed' });
     }
     return settings;

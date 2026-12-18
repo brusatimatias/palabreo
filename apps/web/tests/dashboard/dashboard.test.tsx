@@ -30,7 +30,7 @@ function renderAt(path: string) {
 }
 
 const login = copy.dashboard.login;
-const nav = copy.dashboard.nav;
+const sections = copy.dashboard.sections;
 
 describe('/dashboard', () => {
   it('shows the login screen without a session, then the dashboard after the dev login', async () => {
@@ -56,8 +56,8 @@ describe('/dashboard', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: login.dev }));
-    expect(await screen.findByRole('navigation', { name: nav.label })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: nav.game })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: sections.controls })).toBeTruthy();
+    expect(screen.getByRole('region', { name: copy.game.label })).toBeTruthy();
     expect(sentBodies(fetchMock, '/auth/dev/login', 'POST')).toHaveLength(1);
   });
 
@@ -67,26 +67,23 @@ describe('/dashboard', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(login.failure.denied);
   });
 
-  it('opens the section of the URL and marks it in the side bar', async () => {
+  it('shows everything on one page, and sends old section URLs to it', async () => {
     mockFetch(() => jsonResponse(me));
-    renderAt('/dashboard/cuenta');
-    expect(await screen.findByRole('heading', { name: copy.dashboard.account.title })).toBeTruthy();
-    expect(screen.getByRole('link', { name: nav.account }).getAttribute('aria-current')).toBe(
-      'page',
-    );
-  });
-
-  it('sends unknown sections to Partida', async () => {
-    mockFetch(() => jsonResponse(me));
-    renderAt('/dashboard/nada');
-    expect(await screen.findByRole('heading', { name: nav.game })).toBeTruthy();
+    renderAt('/dashboard/configuracion');
+    expect(await screen.findByRole('heading', { name: sections.controls })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: sections.settings })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: sections.help })).toBeTruthy();
+    expect(screen.getByRole('group', { name: copy.dashboard.account.title })).toBeTruthy();
+    expect(screen.getByRole('region', { name: copy.game.label })).toBeTruthy();
+    // OBS captures the window itself: no embedded preview, nothing framed (§7.13).
+    expect(document.querySelector('iframe')).toBeNull();
   });
 
   it('goes back to the login screen after logging out', async () => {
     const fetchMock = mockFetch((url) =>
       url === '/auth/logout' ? jsonResponse(undefined, 204) : jsonResponse(me),
     );
-    renderAt('/dashboard/cuenta');
+    renderAt('/dashboard');
     fireEvent.click(await screen.findByRole('button', { name: copy.dashboard.account.logOut }));
     expect(await screen.findByRole('heading', { name: login.title })).toBeTruthy();
     expect(sentBodies(fetchMock, '/auth/logout', 'POST')).toHaveLength(1);
@@ -102,6 +99,6 @@ describe('/dashboard', () => {
     expect(await screen.findByText(copy.dashboard.unavailable.text)).toBeTruthy();
     up = true;
     fireEvent.click(screen.getByRole('button', { name: copy.dashboard.unavailable.retry }));
-    expect(await screen.findByRole('heading', { name: nav.game })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: sections.controls })).toBeTruthy();
   });
 });

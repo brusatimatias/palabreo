@@ -20,9 +20,4 @@ describe('routes', () => {
     renderAt('/dev/design');
     expect(await screen.findByRole('heading', { name: 'Design system' })).toBeTruthy();
   });
-
-  it('renders the waiting state on the overlay', () => {
-    renderAt('/overlay/some-token');
-    expect(screen.getByText(copy.overlay.waiting)).toBeTruthy();
-  });
 });

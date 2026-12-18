@@ -1,32 +1,27 @@
-// WebSocket hub (§5.3): the overlay and dashboard sockets of every channel. Game events from
-// the engine are broadcast as they come; settings changes and game resets push a fresh
-// `state.snapshot`; a rotated overlay token closes the overlays opened with the old one.
-import { type ConnectionStatus, OVERLAY_CLOSE_CODES, type ServerMessage } from '@palabreo/shared';
+// WebSocket hub (§5.3): the dashboard sockets of every channel. Game events from the engine
+// are broadcast as they come; settings changes and game resets push a fresh `state.snapshot`.
+import type { ConnectionStatus, ServerMessage } from '@palabreo/shared';
 import type { WebSocket } from '@fastify/websocket';
 import type { GameState } from '../engine';
 import type { ChannelEvents, ChannelMessage } from './channel-events';
 import { buildSnapshot, type SnapshotContext, type StateSnapshot } from './snapshot';
 
-export type ClientKind = 'overlay' | 'dashboard';
-
-/** Close code sent to overlays whose token was regenerated (§8). */
-export const OVERLAY_TOKEN_ROTATED_CLOSE = OVERLAY_CLOSE_CODES.tokenRotated;
-/** Close code when a channel already has as many sockets of that kind as allowed. */
+/** Close code when a channel already has as many sockets as allowed. */
 export const TOO_MANY_CONNECTIONS_CLOSE = 1013;
 
-/** Sockets per channel: a few OBS scenes and browser tabs, never a flood. */
-export const MAX_CLIENTS: Readonly<Record<ClientKind, number>> = { overlay: 10, dashboard: 5 };
+/** Sockets per channel: a few browser tabs, never a flood. */
+export const MAX_CLIENTS = 5;
 
 /** Every so often each socket is pinged; one that didn't answer the previous ping is dropped. */
 export const HEARTBEAT_MS = 30_000;
 
-/** A socket this far behind on reading (OBS frozen, network stalled) is dropped. */
+/** A socket this far behind on reading (tab frozen, network stalled) is dropped. */
 const MAX_BUFFERED_BYTES = 1024 * 1024;
 
-type Client = { kind: ClientKind; socket: WebSocket; alive: boolean };
+type Client = { socket: WebSocket; alive: boolean };
 
 /** The part of a snapshot that comes from the database (settings, saved game). */
-export type StoredContext = Pick<SnapshotContext, 'overlay' | 'resumable'>;
+export type StoredContext = Pick<SnapshotContext, 'soundEnabled' | 'resumable'>;
 
 export type HubOptions = {
   channelEvents: ChannelEvents;
@@ -40,8 +35,6 @@ export type HubOptions = {
 export class RealtimeHub {
   private readonly clients = new Map<string, Set<Client>>();
   private readonly connections = new Map<string, ConnectionStatus>();
-  /** When each channel's overlay token was last rotated. */
-  private readonly rotatedAt = new Map<string, number>();
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private readonly getState: HubOptions['getState'];
   private readonly loadContext: HubOptions['loadContext'];
@@ -61,27 +54,16 @@ export class RealtimeHub {
    * database reads, the game state is read, sent and the socket joins in one synchronous step,
    * so no event can fall in between or arrive twice.
    */
-  async connect(
-    channelId: string,
-    kind: ClientKind,
-    socket: WebSocket,
-    /** When the socket's credential was checked (for overlays, against token rotation). */
-    authorizedAt: number = this.now(),
-  ): Promise<void> {
+  async connect(channelId: string, socket: WebSocket): Promise<void> {
     socket.on('error', (error) => this.onError(channelId, error));
     const context = await this.loadContext(channelId, this.getState(channelId));
     if (socket.readyState !== socket.OPEN) return;
-    // The token was rotated while this overlay was being let in: it used the old one.
-    if (kind === 'overlay' && (this.rotatedAt.get(channelId) ?? -1) >= authorizedAt) {
-      socket.close(OVERLAY_TOKEN_ROTATED_CLOSE, 'overlay token rotated');
-      return;
-    }
-    if (this.clientCount(channelId, kind) >= MAX_CLIENTS[kind]) {
+    if (this.clientCount(channelId) >= MAX_CLIENTS) {
       socket.close(TOO_MANY_CONNECTIONS_CLOSE, 'too many connections');
       return;
     }
     send(socket, this.compose(channelId, context));
-    const client: Client = { kind, socket, alive: true };
+    const client: Client = { socket, alive: true };
     socket.on('pong', () => (client.alive = true));
     const channel = this.clients.get(channelId) ?? new Set<Client>();
     channel.add(client);
@@ -108,13 +90,11 @@ export class RealtimeHub {
     this.broadcast(channelId, { type: 'connection.status', status });
   }
 
-  clientCount(channelId: string, kind?: ClientKind): number {
-    const channel = this.clients.get(channelId);
-    if (!channel) return 0;
-    return [...channel].filter((client) => !kind || client.kind === kind).length;
+  clientCount(channelId: string): number {
+    return this.clients.get(channelId)?.size ?? 0;
   }
 
-  /** Starts pinging sockets so dead ones (OBS closed without a goodbye) are dropped. */
+  /** Starts pinging sockets so dead ones (a tab closed without a goodbye) are dropped. */
   startHeartbeat(): void {
     if (this.heartbeat) return;
     this.heartbeat = setInterval(() => this.sweep(), HEARTBEAT_MS);
@@ -154,14 +134,6 @@ export class RealtimeHub {
       case 'settings.changed':
       case 'game.reset':
         this.pushSnapshot(channelId);
-        return;
-      case 'overlay.tokenRotated':
-        this.rotatedAt.set(channelId, this.now());
-        for (const client of this.clients.get(channelId) ?? []) {
-          if (client.kind === 'overlay') {
-            client.socket.close(OVERLAY_TOKEN_ROTATED_CLOSE, 'overlay token rotated');
-          }
-        }
         return;
     }
   }

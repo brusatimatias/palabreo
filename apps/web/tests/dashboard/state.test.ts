@@ -5,7 +5,7 @@ import {
   dashboardReducer,
   initialDashboardState,
 } from '../../src/features/dashboard/state';
-import { juli, pepe, roundStarted, snapshot, T0, wordFound } from '../overlay/messages';
+import { juli, pepe, roundStarted, snapshot, T0, wordFound } from '../game/messages';
 
 function apply(messages: ServerMessage[], state = initialDashboardState): DashboardState {
   return messages.reduce(
@@ -15,7 +15,7 @@ function apply(messages: ServerMessage[], state = initialDashboardState): Dashbo
 }
 
 describe('dashboardReducer', () => {
-  it('keeps the game state of the overlay reducer', () => {
+  it('keeps the game state of the game view reducer', () => {
     const state = apply([snapshot({ connection: 'error' }), roundStarted()]);
     expect(state.game.synced).toBe(true);
     expect(state.game.chat).toBe('error');
@@ -58,5 +58,13 @@ describe('dashboardReducer', () => {
     expect(once.rejection).toEqual({ id: 1, command: 'game.start', reason: 'noSavedGame' });
     expect(apply([rejected], once).rejection?.id).toBe(2);
     expect(dashboardReducer(once, { type: 'rejection.dismissed' }).rejection).toBeNull();
+  });
+
+  it('drops a shown toast from the game view, keeping the rest of the state', () => {
+    const state = apply([snapshot(), roundStarted(), wordFound(0, 'cam'), wordFound(1, 'mina')]);
+    const [first, second] = state.game.toasts;
+    const next = dashboardReducer(state, { type: 'toast.dismissed', id: first!.id });
+    expect(next.game.toasts).toEqual([second]);
+    expect(next.ranking).toBe(state.ranking);
   });
 });

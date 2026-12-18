@@ -31,8 +31,8 @@ describeWithDb('settings repository', (db) => {
       dictionaryRegion: 'rioplatense',
     });
 
-    const again = await updateSettings(db(), streamerId, { overlayLayout: 'compact' });
-    expect(again).toEqual({ ...updated, overlayLayout: 'compact' });
+    const again = await updateSettings(db(), streamerId, { soundEnabled: false });
+    expect(again).toEqual({ ...updated, soundEnabled: false });
     expect(await getSettings(db(), streamerId)).toEqual(again);
   });
 

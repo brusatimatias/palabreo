@@ -1,15 +1,13 @@
-// Security headers (§8, plan step 9) for everything this process serves: API, WebSocket
-// upgrades and, in production, the dashboard and overlay build.
+// Security headers (§8) for everything this process serves: API, WebSocket upgrades and, in
+// production, the game page build.
 //
 // - CSP: only this origin for scripts, styles, fonts, images and connections (`connect-src`
 //   names the WebSocket origin too, for browsers whose 'self' doesn't cover ws/wss).
-// - Framing: the dashboard embeds the overlay in its live preview (§7.9), so `/overlay/*` may be
-//   framed by this origin; nothing else may be framed at all. OBS loads the overlay URL directly,
-//   so it is unaffected.
-// - `Referrer-Policy: no-referrer` keeps the overlay token (it is in the URL) out of referrers.
+// - Framing: nothing may be framed, here or by anyone else (`frame-ancestors 'none'`,
+//   `X-Frame-Options: DENY`). OBS captures the browser window, it doesn't load a URL (§7.13).
+// - `Referrer-Policy: no-referrer`: no path or query of ours leaks to other sites.
 import helmet from '@fastify/helmet';
 import type { FastifyInstance } from 'fastify';
-import type { IncomingMessage } from 'node:http';
 
 /**
  * Where platform avatars are served from: Twitch's `profile_image_url` and Kick's
@@ -17,11 +15,6 @@ import type { IncomingMessage } from 'node:http';
  * live, to be confirmed against a real login.
  */
 export const AVATAR_HOSTS = ['https://static-cdn.jtvnw.net', 'https://files.kick.com'];
-
-/** Pages that may be shown inside a same-origin frame (the dashboard's overlay preview). */
-export function isFramablePath(url: string | undefined): boolean {
-  return url?.startsWith('/overlay/') ?? false;
-}
 
 /** The page origin's WebSocket counterpart: `https://x` → `wss://x`. */
 export function webSocketOrigin(publicBaseUrl: string): string {
@@ -33,9 +26,6 @@ export async function registerSecurityHeaders(
   app: FastifyInstance,
   { publicBaseUrl, production }: { publicBaseUrl: string; production: boolean },
 ): Promise<void> {
-  const frameAncestors = (request: IncomingMessage) =>
-    isFramablePath(request.url) ? "'self'" : "'none'";
-
   await app.register(helmet, {
     contentSecurityPolicy: {
       useDefaults: false,
@@ -47,8 +37,8 @@ export async function registerSecurityHeaders(
         // Streamer avatars (dashboard "Cuenta"): Twitch's and Kick's CDNs.
         imgSrc: ["'self'", 'data:', ...AVATAR_HOSTS],
         connectSrc: ["'self'", webSocketOrigin(publicBaseUrl)],
-        frameSrc: ["'self'"],
-        frameAncestors: [frameAncestors],
+        frameSrc: ["'none'"],
+        frameAncestors: ["'none'"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],
@@ -56,16 +46,9 @@ export async function registerSecurityHeaders(
         ...(production && { upgradeInsecureRequests: [] }),
       },
     },
-    // Set per path below: X-Frame-Options can't be a function in helmet.
-    frameguard: false,
+    frameguard: { action: 'deny' },
     referrerPolicy: { policy: 'no-referrer' },
     // HSTS only means something over HTTPS (production on Render).
     strictTransportSecurity: production,
-  });
-
-  // X-Frame-Options for browsers without `frame-ancestors`; same rule as the CSP.
-  app.addHook('onRequest', (request, reply, done) => {
-    void reply.header('X-Frame-Options', isFramablePath(request.url) ? 'SAMEORIGIN' : 'DENY');
-    done();
   });
 }

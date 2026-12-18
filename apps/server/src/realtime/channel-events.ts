@@ -4,12 +4,10 @@ import type { EngineEvent } from '../engine';
 
 /** Something the realtime layer must react to besides game events. */
 export type ChannelNotice =
-  /** Settings that change what the overlay shows (layout, sound): push a fresh snapshot (§5.3). */
+  /** A setting the snapshot carries changed (sound): push a fresh snapshot (§5.3). */
   | { type: 'settings.changed' }
   /** A dashboard command reset the game (start, restart, stop): push a fresh snapshot. */
-  | { type: 'game.reset' }
-  /** The overlay token was regenerated: close the overlays opened with the old one (§8). */
-  | { type: 'overlay.tokenRotated' };
+  | { type: 'game.reset' };
 
 export type ChannelMessage =
   { kind: 'events'; events: EngineEvent[] } | { kind: 'notice'; notice: ChannelNotice };

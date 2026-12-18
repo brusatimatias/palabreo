@@ -1,12 +1,13 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copy } from '../../src/copy';
-import { AccountSection } from '../../src/features/dashboard/AccountSection';
-import { GameSection } from '../../src/features/dashboard/GameSection';
-import { OverlaySection } from '../../src/features/dashboard/OverlaySection';
+import { AccountBar } from '../../src/features/dashboard/AccountBar';
+import { ChatSimulator } from '../../src/features/dashboard/ChatSimulator';
+import { ControlsSection } from '../../src/features/dashboard/ControlsSection';
+import { Ranking } from '../../src/features/dashboard/Ranking';
 import { type DashboardState, initialDashboardState } from '../../src/features/dashboard/state';
-import { initialOverlayState, type OverlayState } from '../../src/features/overlay/state';
-import { juli } from '../overlay/messages';
+import { initialGameViewState, type GameViewState } from '../../src/features/game/state';
+import { juli } from '../game/messages';
 import { dashboardContext, jsonResponse, me, mockFetch, renderSection, sentBodies } from './render';
 
 afterEach(() => {
@@ -15,29 +16,29 @@ afterEach(() => {
 });
 
 function gameState(
-  game: Partial<OverlayState>,
+  game: Partial<GameViewState>,
   extra: Partial<DashboardState> = {},
 ): DashboardState {
   return {
     ...initialDashboardState,
     ...extra,
-    game: { ...initialOverlayState, synced: true, ...game },
+    game: { ...initialGameViewState, synced: true, ...game },
   };
 }
 
 const controls = () => screen.getByRole('group', { name: copy.dashboard.game.controlsLabel });
 const gameText = copy.dashboard.game;
 
-describe('GameSection', () => {
+describe('ControlsSection', () => {
   it('shows "Conectando…" until the snapshot arrives', () => {
-    renderSection(<GameSection />, dashboardContext({ game: initialDashboardState }));
+    renderSection(<ControlsSection />, dashboardContext({ game: initialDashboardState }));
     expect(screen.getByText(copy.dashboard.connecting)).toBeTruthy();
     expect(screen.queryByRole('group', { name: gameText.controlsLabel })).toBeNull();
   });
 
   it('shows the chat status and sends the buttons of the current phase', () => {
     const context = renderSection(
-      <GameSection />,
+      <ControlsSection />,
       dashboardContext({ game: gameState({ phase: 'idle', chat: 'connected' }) }),
     );
     expect(screen.getByText(gameText.chat.connected)).toBeTruthy();
@@ -50,7 +51,7 @@ describe('GameSection', () => {
 
   it('offers to reconnect the account when the platform rejected it', () => {
     renderSection(
-      <GameSection />,
+      <ControlsSection />,
       dashboardContext({
         me: { ...me, platform: 'twitch' },
         game: gameState({ phase: 'idle', chat: 'authError' }),
@@ -63,7 +64,7 @@ describe('GameSection', () => {
 
   it('offers no reconnect while the chat works, nor for the dev login', () => {
     renderSection(
-      <GameSection />,
+      <ControlsSection />,
       dashboardContext({
         me: { ...me, platform: 'twitch' },
         game: gameState({ phase: 'idle', chat: 'error' }),
@@ -72,13 +73,16 @@ describe('GameSection', () => {
     expect(screen.queryByRole('link')).toBeNull();
     cleanup();
 
-    renderSection(<GameSection />, dashboardContext({ game: gameState({ chat: 'authError' }) }));
+    renderSection(
+      <ControlsSection />,
+      dashboardContext({ game: gameState({ chat: 'authError' }) }),
+    );
     expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('disables the buttons while the game socket is down', () => {
     renderSection(
-      <GameSection />,
+      <ControlsSection />,
       dashboardContext({ game: gameState({ phase: 'playing' }), socketStatus: 'offline' }),
     );
     for (const button of within(controls()).getAllByRole('button')) {
@@ -88,7 +92,7 @@ describe('GameSection', () => {
 
   it('explains a rejected command', () => {
     renderSection(
-      <GameSection />,
+      <ControlsSection />,
       dashboardContext({
         game: gameState(
           { phase: 'idle' },
@@ -99,23 +103,17 @@ describe('GameSection', () => {
     expect(screen.getByRole('alert').textContent).toBe(gameText.rejected.noSavedGame);
   });
 
-  it('shows the ranking and the live overlay preview', () => {
-    renderSection(
-      <GameSection />,
-      dashboardContext({
-        game: gameState({ phase: 'idle' }, { ranking: [{ player: juli, points: 12, words: 2 }] }),
-      }),
-    );
+  it('shows the ranking', () => {
+    renderSection(<Ranking ranking={[{ player: juli, points: 12, words: 2 }]} />);
     const row = screen.getByRole('row', { name: /@juli/ });
     expect(within(row).getByText('12')).toBeTruthy();
-    expect(screen.getByTitle(gameText.preview).getAttribute('src')).toBe('/overlay/old-token');
   });
 
   it('sends simulated chat messages (development only)', async () => {
     const fetchMock = mockFetch((url) =>
       url === '/api/dev/chat' ? jsonResponse(undefined, 202) : jsonResponse({}, 404),
     );
-    renderSection(<GameSection />, dashboardContext({ game: gameState({ phase: 'playing' }) }));
+    renderSection(<ChatSimulator />);
 
     fireEvent.change(screen.getByLabelText(gameText.simulator.user), { target: { value: 'pepe' } });
     fireEvent.change(screen.getByLabelText(gameText.simulator.message), {
@@ -135,7 +133,7 @@ describe('GameSection', () => {
 
   it('says when the simulated chat is not connected', async () => {
     mockFetch(() => jsonResponse({ error: 'CHAT_NOT_CONNECTED' }, 409));
-    renderSection(<GameSection />);
+    renderSection(<ChatSimulator />);
     fireEvent.change(screen.getByLabelText(gameText.simulator.message), {
       target: { value: 'camino' },
     });
@@ -144,67 +142,12 @@ describe('GameSection', () => {
   });
 });
 
-describe('OverlaySection', () => {
-  const text = copy.dashboard.overlay;
-
-  it('hides the URL until "Mostrar"', () => {
-    renderSection(<OverlaySection />);
-    expect(screen.queryByDisplayValue(me.overlayUrl)).toBeNull();
-    expect(screen.getByText(text.hidden)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: text.show }));
-    expect(screen.getByDisplayValue(me.overlayUrl)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: text.hide }));
-    expect(screen.queryByDisplayValue(me.overlayUrl)).toBeNull();
-  });
-
-  it('copies the URL even while hidden', async () => {
-    const writeText = vi.fn(() => Promise.resolve());
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    renderSection(<OverlaySection />);
-    fireEvent.click(screen.getByRole('button', { name: text.copy }));
-    expect(await screen.findByRole('button', { name: text.copied })).toBeTruthy();
-    expect(writeText).toHaveBeenCalledWith(me.overlayUrl);
-  });
-
-  it('lists the OBS steps', () => {
-    renderSection(<OverlaySection />);
-    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(text.steps);
-  });
-
-  it('regenerates the URL only after confirming', async () => {
-    const newUrl = 'http://localhost:5173/overlay/new-token';
-    const fetchMock = mockFetch(() => jsonResponse({ overlayUrl: newUrl }));
-    const context = renderSection(<OverlaySection />);
-
-    fireEvent.click(screen.getByRole('button', { name: text.regenerate }));
-    expect(screen.getByRole('alertdialog').textContent).toContain(text.confirm);
-    expect(document.activeElement?.textContent).toBe(text.confirmYes);
-    fireEvent.click(screen.getByRole('button', { name: text.confirmNo }));
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: text.regenerate }));
-    fireEvent.click(screen.getByRole('button', { name: text.confirmYes }));
-    expect(await screen.findByText(text.regenerated)).toBeTruthy();
-    expect(sentBodies(fetchMock, '/api/overlay-token/rotate', 'POST')).toEqual([undefined]);
-    expect(context.updateMe).toHaveBeenCalledWith({ overlayUrl: newUrl });
-  });
-
-  it('says when regenerating failed', async () => {
-    mockFetch(() => jsonResponse({ error: 'INTERNAL' }, 500));
-    const context = renderSection(<OverlaySection />);
-    fireEvent.click(screen.getByRole('button', { name: text.regenerate }));
-    fireEvent.click(screen.getByRole('button', { name: text.confirmYes }));
-    expect((await screen.findByRole('alert')).textContent).toBe(text.regenerateFailed);
-    expect(context.updateMe).not.toHaveBeenCalled();
-  });
-});
-
-describe('AccountSection', () => {
+describe('AccountBar', () => {
   const text = copy.dashboard.account;
 
   it('falls back to the initial when the avatar cannot load', () => {
     renderSection(
-      <AccountSection />,
+      <AccountBar />,
       dashboardContext({ me: { ...me, avatarUrl: 'https://cdn.example/avatar.png' } }),
     );
     const avatar = document.querySelector('img');
@@ -215,7 +158,7 @@ describe('AccountSection', () => {
   });
 
   it('shows who is logged in and logs out', async () => {
-    const context = renderSection(<AccountSection />);
+    const context = renderSection(<AccountBar />);
     expect(screen.getByText(me.displayName)).toBeTruthy();
     expect(screen.getByText(text.connectedWith(text.platform.dev))).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: text.logOut }));
@@ -224,7 +167,7 @@ describe('AccountSection', () => {
 
   it('says when logging out failed', async () => {
     const context = dashboardContext({ logOut: vi.fn(() => Promise.reject(new Error('down'))) });
-    renderSection(<AccountSection />, context);
+    renderSection(<AccountBar />, context);
     fireEvent.click(screen.getByRole('button', { name: text.logOut }));
     expect((await screen.findByRole('alert')).textContent).toBe(text.logOutFailed);
   });

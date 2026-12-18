@@ -7,7 +7,7 @@ export type LockChipProps = {
   /** Display name of the locked player. */
   player: string;
   /**
-   * Share of the lock still to run: 1 when it starts, 0 when it is released. The overlay
+   * Share of the lock still to run: 1 when it starts, 0 when it is released. The game
    * updates it on each clock tick; the ring transitions linearly between updates.
    */
   progress: number;

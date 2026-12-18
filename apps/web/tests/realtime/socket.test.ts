@@ -1,15 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isOverlayUrlRejected, OVERLAY_CLOSE_CODES, PING_INTERVAL_MS } from '@palabreo/shared';
+import { PING_INTERVAL_MS } from '@palabreo/shared';
 import {
   dashboardSocketUrl,
   GameSocket,
-  overlaySocketUrl,
   RECONNECT_MAX_MS,
   reconnectDelay,
   SILENCE_LIMIT_MS,
   type SocketStatus,
 } from '../../src/realtime/socket';
-import { snapshot } from '../overlay/messages';
+import { snapshot } from '../game/messages';
 
 /** A WebSocket stand-in the test drives by hand. */
 class FakeSocket {
@@ -54,17 +53,6 @@ describe('reconnectDelay', () => {
   });
 });
 
-describe('overlaySocketUrl', () => {
-  it('uses the page origin and escapes the token', () => {
-    expect(overlaySocketUrl('a b', { protocol: 'https:', host: 'palabreo.app' })).toBe(
-      'wss://palabreo.app/ws/overlay?token=a%20b',
-    );
-    expect(overlaySocketUrl('tok', { protocol: 'http:', host: 'localhost:5173' })).toBe(
-      'ws://localhost:5173/ws/overlay?token=tok',
-    );
-  });
-});
-
 describe('dashboardSocketUrl', () => {
   it('uses the page origin', () => {
     expect(dashboardSocketUrl({ protocol: 'https:', host: 'palabreo.app' })).toBe(
@@ -90,8 +78,7 @@ describe('GameSocket', () => {
     statuses = [];
     received = [];
     socket = new GameSocket({
-      url: 'ws://test/ws/overlay?token=t',
-      isFinalClose: isOverlayUrlRejected,
+      url: 'ws://test/ws/dashboard',
       onMessage: (message) => received.push(message.type),
       onStatus: (status) => statuses.push(status),
       createSocket: () => {
@@ -167,16 +154,14 @@ describe('GameSocket', () => {
     expect(sockets).toHaveLength(4);
   });
 
-  it.each([OVERLAY_CLOSE_CODES.invalidToken, OVERLAY_CLOSE_CODES.tokenRotated])(
-    'stops for good when the URL is rejected (%i)',
-    (code) => {
-      current().open();
-      current().drop(code);
-      expect(statuses.at(-1)).toBe('rejected');
-      vi.advanceTimersByTime(RECONNECT_MAX_MS * 2);
-      expect(sockets).toHaveLength(1);
-    },
-  );
+  it.each([1000, 1008, 4001, 4004])('keeps reconnecting after close code %i', (code) => {
+    current().open();
+    current().receive(snapshot());
+    current().drop(code);
+    expect(statuses.at(-1)).toBe('offline');
+    vi.advanceTimersByTime(RECONNECT_MAX_MS);
+    expect(sockets).toHaveLength(2);
+  });
 
   it('pings while the server keeps talking', () => {
     current().open();
@@ -212,32 +197,5 @@ describe('GameSocket', () => {
     expect(current().sent).toEqual([JSON.stringify({ type: 'game.pause' })]);
     current().drop(1006);
     expect(socket.send({ type: 'game.resume' })).toBe(false);
-  });
-});
-
-describe('GameSocket without final close codes (dashboard)', () => {
-  afterEach(() => vi.useRealTimers());
-
-  it('keeps reconnecting after any close code', () => {
-    vi.useFakeTimers();
-    const sockets: FakeSocket[] = [];
-    const statuses: SocketStatus[] = [];
-    const socket = new GameSocket({
-      url: 'ws://test/ws/dashboard',
-      onMessage: () => undefined,
-      onStatus: (status) => statuses.push(status),
-      createSocket: () => {
-        const fake = new FakeSocket();
-        sockets.push(fake);
-        return fake;
-      },
-      random: () => 0.5,
-    });
-    socket.start();
-    sockets[0]!.drop(OVERLAY_CLOSE_CODES.invalidToken);
-    vi.advanceTimersByTime(RECONNECT_MAX_MS);
-    expect(statuses).not.toContain('rejected');
-    expect(sockets).toHaveLength(2);
-    socket.stop();
   });
 });

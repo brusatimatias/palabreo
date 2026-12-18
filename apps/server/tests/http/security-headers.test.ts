@@ -1,13 +1,9 @@
-// Security headers (§8, plan step 9): same-origin CSP, overlay-only framing and no referrer.
+// Security headers (§8): same-origin CSP, no framing at all and no referrer.
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
 import { loadEnv } from '../../src/config/env';
-import {
-  isFramablePath,
-  registerSecurityHeaders,
-  webSocketOrigin,
-} from '../../src/http/security-headers';
+import { registerSecurityHeaders, webSocketOrigin } from '../../src/http/security-headers';
 
 let app: FastifyInstance | undefined;
 
@@ -20,7 +16,6 @@ afterEach(async () => {
 async function appWithHeaders(publicBaseUrl: string, production: boolean) {
   app = Fastify();
   await registerSecurityHeaders(app, { publicBaseUrl, production });
-  app.get('/overlay/:token', () => 'overlay');
   app.get('/dashboard', () => 'dashboard');
   app.get('/api/me', () => ({}));
   await app.ready();
@@ -57,22 +52,16 @@ describe('security headers', () => {
     );
     expect(policy.get('object-src')).toBe("'none'");
     expect(response.headers['x-content-type-options']).toBe('nosniff');
-    // The overlay token travels in the URL: never in a Referer header.
     expect(response.headers['referrer-policy']).toBe('no-referrer');
   });
 
-  it('lets only this origin frame the overlay, and nobody frame anything else', async () => {
+  it('lets nobody frame anything, and frames nothing itself (§7.13)', async () => {
     const server = await appWithHeaders('https://palabreo.app', true);
-
-    const overlay = await server.inject({ url: '/overlay/some-token' });
-    expect(csp(overlay.headers['content-security-policy']).get('frame-ancestors')).toBe("'self'");
-    expect(overlay.headers['x-frame-options']).toBe('SAMEORIGIN');
-
-    for (const url of ['/dashboard', '/api/me', '/overlay']) {
+    for (const url of ['/dashboard', '/api/me', '/overlay/some-token']) {
       const response = await server.inject({ url });
-      expect(csp(response.headers['content-security-policy']).get('frame-ancestors')).toBe(
-        "'none'",
-      );
+      const policy = csp(response.headers['content-security-policy']);
+      expect(policy.get('frame-ancestors')).toBe("'none'");
+      expect(policy.get('frame-src')).toBe("'none'");
       expect(response.headers['x-frame-options']).toBe('DENY');
     }
   });
@@ -104,13 +93,6 @@ describe('security headers', () => {
 });
 
 describe('security header helpers', () => {
-  it('frames only overlay pages', () => {
-    expect(isFramablePath('/overlay/abc?x=1')).toBe(true);
-    expect(isFramablePath('/overlay')).toBe(false);
-    expect(isFramablePath('/dashboard/overlay')).toBe(false);
-    expect(isFramablePath(undefined)).toBe(false);
-  });
-
   it('maps the page origin to its WebSocket origin', () => {
     expect(webSocketOrigin('https://palabreo.app/')).toBe('wss://palabreo.app');
     expect(webSocketOrigin('http://localhost:3000')).toBe('ws://localhost:3000');

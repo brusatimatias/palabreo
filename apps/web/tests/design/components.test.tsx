@@ -205,13 +205,8 @@ describe('Panel', () => {
   it('is solid by default and passes attributes through', () => {
     render(<Panel aria-label="ranking">contenido</Panel>);
     const panel = screen.getByLabelText('ranking');
-    expect(panel.classList.contains('solid')).toBe(true);
+    expect(panel.classList.contains('panel')).toBe(true);
     expect(panel.textContent).toBe('contenido');
-  });
-
-  it('has a translucent tone for the overlay', () => {
-    render(<Panel tone="overlay">sobre el stream</Panel>);
-    expect(screen.getByText('sobre el stream').classList.contains('overlay')).toBe(true);
   });
 });
 

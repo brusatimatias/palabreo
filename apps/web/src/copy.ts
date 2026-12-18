@@ -12,13 +12,17 @@ export const copy = {
   dashboard: {
     connecting: 'Conectando…',
     offline: 'Se cortó la conexión con el juego, reconectando…',
-    nav: {
-      label: 'Secciones',
-      game: 'Partida',
+    /** Titles of the side column's blocks (§7.13). */
+    sections: {
+      controls: 'Partida',
       settings: 'Configuración',
-      overlay: 'Overlay',
-      account: 'Cuenta',
+      help: 'Cómo mostrarlo en el stream',
     },
+    help: [
+      'En OBS, agregá una fuente "Captura de ventana" y elegí esta ventana del navegador.',
+      'No la minimices: el navegador deja de dibujar las ventanas minimizadas. Taparla con otra está bien.',
+      'Todo lo que ves acá sale en el stream: tu chat ve la configuración y puede pedirte cambios.',
+    ],
     login: {
       title: 'Entrá a tu dashboard',
       subtitle: 'Conectá tu cuenta y jugá con tu chat.',
@@ -76,7 +80,6 @@ export const copy = {
         gameRunning: 'Ya hay una partida en curso.',
         internal: 'Algo salió mal. Probá de nuevo.',
       },
-      preview: 'Vista previa del overlay',
       ranking: {
         title: 'Ranking de la partida',
         empty: 'Todavía nadie sumó puntos.',
@@ -119,44 +122,8 @@ export const copy = {
       region: 'Región del diccionario',
       regionProfiles: 'Perfiles',
       regionCountries: 'Países',
-      overlay: 'Overlay',
-      layout: 'Diseño del overlay',
-      layoutOptions: {
-        full: { label: 'Completo', help: 'Ocupa la parte de arriba de la pantalla' },
-        compact: { label: 'Compacto', help: 'Una columna angosta a la derecha' },
-      },
-      sound: 'Sonidos en el overlay',
-    },
-    overlay: {
-      urlTitle: 'URL del overlay',
-      urlHelp:
-        'Es privada: con ella cualquiera puede mostrar tu partida. No la muestres en el stream.',
-      urlLabel: 'URL del overlay',
-      hidden: 'URL oculta',
-      show: 'Mostrar',
-      hide: 'Ocultar',
-      copy: 'Copiar',
-      copied: 'Copiada ✓',
-      copyFailed: 'No pudimos copiarla. Mostrala y copiala a mano.',
-      stepsTitle: 'Cómo agregarlo en OBS',
-      steps: [
-        'Copiá la URL con el botón "Copiar".',
-        'En OBS, en Fuentes, tocá "+" y elegí "Navegador".',
-        'Pegá la URL en el campo URL y poné 1920 de ancho y 1080 de alto.',
-        'Aceptá: vas a ver "Esperando que arranque la partida…" sobre tu escena.',
-        'Volvé a Partida y tocá Iniciar.',
-      ],
-      keepOpen:
-        'Dejá este dashboard abierto mientras jugás: es lo que mantiene conectado el chat de tu canal.',
-      regenerateTitle: 'Regenerar URL',
-      regenerateHelp:
-        'Si la URL se filtró, generá una nueva. La anterior deja de funcionar en el acto.',
-      regenerate: 'Regenerar URL',
-      confirm: '¿Seguro? La URL actual deja de andar y vas a tener que pegar la nueva en OBS.',
-      confirmYes: 'Sí, regenerar',
-      confirmNo: 'Cancelar',
-      regenerated: 'Listo: URL nueva. Acordate de pegarla en OBS.',
-      regenerateFailed: 'No pudimos regenerar la URL. Probá de nuevo.',
+      soundTitle: 'Sonido',
+      sound: 'Sonidos del juego',
     },
     account: {
       title: 'Cuenta',
@@ -166,10 +133,9 @@ export const copy = {
       logOutFailed: 'No pudimos cerrar la sesión. Probá de nuevo.',
     },
   },
-  overlay: {
+  game: {
+    label: 'Juego',
     waiting: 'Esperando que arranque la partida…',
-    offline: 'Sin conexión, reconectando…',
-    rejected: 'Esta URL del overlay ya no sirve: copiá la nueva desde el dashboard.',
   },
   hud: {
     level: (level: number) => `Nivel ${level}`,

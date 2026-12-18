@@ -1,4 +1,4 @@
-// App-level safety: request logs without query strings (the overlay token), and development
+// App-level safety: request logs without query strings (OAuth codes), and development
 // tools that fail closed (§8).
 import type { FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
@@ -9,10 +9,14 @@ import { ORIGIN, TEST_TOKEN_KEY } from './helpers/app';
 
 describe('serializeRequest', () => {
   it('logs the path without the query string', () => {
-    const request = { method: 'GET', url: '/ws/overlay?token=secret-token', ip: '10.0.0.1' };
-    const logged = serializeRequest(request as FastifyRequest);
-    expect(logged).toEqual({ method: 'GET', url: '/ws/overlay', remoteAddress: '10.0.0.1' });
-    expect(JSON.stringify(logged)).not.toContain('secret-token');
+    const url = '/auth/twitch/callback?code=secret-code&state=s';
+    const logged = serializeRequest({ method: 'GET', url, ip: '10.0.0.1' } as FastifyRequest);
+    expect(logged).toEqual({
+      method: 'GET',
+      url: '/auth/twitch/callback',
+      remoteAddress: '10.0.0.1',
+    });
+    expect(JSON.stringify(logged)).not.toContain('secret-code');
   });
 });
 

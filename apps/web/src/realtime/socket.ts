@@ -1,7 +1,6 @@
-// Game WebSocket client for the overlay and the dashboard (§5.3): connects, validates every
-// message with Zod, pings, and reconnects with exponential backoff (1 s → 30 s, with jitter so
-// many clients don't return at once). A close code the caller marks as final (the overlay's
-// invalid or regenerated token, §7.6) stops it for good.
+// Game WebSocket client of the game page (§5.3): connects, validates every message with Zod,
+// pings, and reconnects with exponential backoff (1 s → 30 s, with jitter so many clients don't
+// return at once).
 import {
   type DashboardClientMessage,
   PING_INTERVAL_MS,
@@ -16,9 +15,9 @@ export const SILENCE_LIMIT_MS = PING_INTERVAL_MS * 2;
 
 /**
  * `connecting` before the first message, `open` while messages flow, `offline` while
- * reconnecting after a loss, `rejected` when the URL can't work anymore.
+ * reconnecting after a loss.
  */
-export type SocketStatus = 'connecting' | 'open' | 'offline' | 'rejected';
+export type SocketStatus = 'connecting' | 'open' | 'offline';
 
 /** Backoff before reconnect attempt `attempt` (0-based): doubles from 1 s, capped at 30 s. */
 export function reconnectDelay(attempt: number, random: () => number = Math.random): number {
@@ -31,11 +30,6 @@ type PageLocation = Pick<Location, 'protocol' | 'host'>;
 function socketUrl(path: string, location: PageLocation): string {
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
   return `${scheme}://${location.host}${path}`;
-}
-
-/** The overlay socket URL on the page's own origin. */
-export function overlaySocketUrl(token: string, location: PageLocation): string {
-  return socketUrl(`/ws/overlay?token=${encodeURIComponent(token)}`, location);
 }
 
 /** The dashboard socket URL on the page's own origin (authorized by the session cookie). */
@@ -54,8 +48,6 @@ export type GameSocketOptions = {
   url: string;
   onMessage: (message: ServerMessage, receivedAt: number) => void;
   onStatus: (status: SocketStatus) => void;
-  /** Close codes after which reconnecting can never work: the socket stops as `rejected`. */
-  isFinalClose?: (code: number) => boolean;
   createSocket?: (url: string) => SocketLike;
   now?: () => number;
   random?: () => number;
@@ -132,15 +124,10 @@ export class GameSocket {
       this.pingTimer = setInterval(() => this.keepAlive(), PING_INTERVAL_MS);
     };
 
-    socket.onclose = (event) => {
+    socket.onclose = () => {
       this.detach();
       this.clearTimers();
       if (this.stopped) return;
-      if (this.options.isFinalClose?.(event.code)) {
-        this.stopped = true;
-        this.options.onStatus('rejected');
-        return;
-      }
       this.scheduleReconnect();
     };
 

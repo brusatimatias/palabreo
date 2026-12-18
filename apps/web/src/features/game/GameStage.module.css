@@ -1,0 +1,56 @@
+/* The game area (docs/SPEC.md §7.13): a size container, so the `--game-*` tokens follow the
+   space the page gives it. The board takes the top; the band under it is kept for the toast
+   (so the board doesn't jump when one comes) and grows for the level-end screen. */
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+.board {
+  min-block-size: 0;
+}
+
+.below {
+  display: grid;
+  align-content: center;
+  min-block-size: calc(var(--game-toast) * 1.3 + var(--space-6) + var(--space-8));
+}
+
+.waiting {
+  display: grid;
+  grid-row: 1 / -1;
+  place-self: center;
+  justify-items: center;
+  gap: var(--space-6);
+  max-inline-size: 100%;
+  padding: var(--space-8) var(--space-12);
+  text-align: center;
+}
+
+.waitingText {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--game-title);
+  font-weight: var(--weight-semibold);
+}
+
+/* Small coral notice in a corner that never covers the game (§7.6). Coral text on navy only
+   bold (§7.2). */
+.offline {
+  position: absolute;
+  inset-block-end: var(--space-2);
+  inset-inline-start: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border: 2px solid var(--coral-500);
+  border-radius: var(--radius-full);
+  background: var(--navy-900);
+  color: var(--coral-400);
+  font-weight: var(--weight-extrabold);
+}

@@ -1,12 +1,11 @@
 import type { Command, MeResponse } from '@palabreo/shared';
-import { useOutletContext } from 'react-router';
+import { createContext, useContext } from 'react';
 import type { SocketStatus } from '../../realtime/socket';
 import type { DashboardState } from './state';
 
-/** What the dashboard shell hands to every section (§7.9). */
+/** What the game page hands to its blocks (§7.13): the session and the live game. */
 export type DashboardContext = {
   me: MeResponse;
-  updateMe: (patch: Partial<MeResponse>) => void;
   logOut: () => Promise<void>;
   /** After a 401 anywhere: reads the session again, and a gone session shows the login. */
   checkSession: () => void;
@@ -14,8 +13,13 @@ export type DashboardContext = {
   socketStatus: SocketStatus;
   send: (command: Command) => boolean;
   dismissRejection: () => void;
+  dismissToast: (id: number) => void;
 };
 
+export const DashboardContextValue = createContext<DashboardContext | null>(null);
+
 export function useDashboard(): DashboardContext {
-  return useOutletContext<DashboardContext>();
+  const context = useContext(DashboardContextValue);
+  if (!context) throw new Error('useDashboard outside the game page');
+  return context;
 }

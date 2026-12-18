@@ -35,15 +35,14 @@ import { twitchAuthRoutes } from './routes/auth-twitch';
 import { devChatRoutes } from './routes/dev-chat';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
-import { overlayTokenRoutes } from './routes/overlay-token';
 import { regionsRoutes } from './routes/regions';
 import { settingsRoutes } from './routes/settings';
 import { kickWebhookRoutes } from './routes/webhooks-kick';
 import { wsRoutes } from './routes/ws';
 
 /**
- * Request log line without the query string: `/ws/overlay?token=…` carries the overlay's only
- * credential, which must never reach the logs (§8).
+ * Request log line without the query string: OAuth callbacks carry the authorization `code` and
+ * `state` there, which must never reach the logs (§8).
  */
 export function serializeRequest(request: FastifyRequest) {
   return {
@@ -161,7 +160,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       rateLimit: rateLimits.auth,
       kick: kickOAuth && cipher ? { oauth: kickOAuth, cipher } : null,
     });
-    await app.register(meRoutes, { db, publicBaseUrl: env.PUBLIC_BASE_URL });
+    await app.register(meRoutes, { db });
 
     const channelEvents = new ChannelEvents();
     const engine = new GameEngine({
@@ -182,7 +181,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
         const settings = await getSettings(db, channelId);
         const saved = state && isGameRunning(state) ? null : await findResumableGame(db, channelId);
         return {
-          overlay: { layout: settings.overlayLayout, soundEnabled: settings.soundEnabled },
+          soundEnabled: settings.soundEnabled,
           resumable: saved ? { level: saved.snapshot.level } : null,
         };
       },
@@ -270,14 +269,9 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     });
 
     await app.register(settingsRoutes, { db, engine, channelEvents });
-    await app.register(overlayTokenRoutes, {
-      db,
-      publicBaseUrl: env.PUBLIC_BASE_URL,
-      channelEvents,
-    });
   }
 
-  // In production the same process serves the web build (dashboard + overlay).
+  // In production the same process serves the web build (the game page).
   // In development Vite serves it and proxies the API to this server.
   const webDist = fileURLToPath(new URL('../../web/dist', import.meta.url));
   if (env.NODE_ENV === 'production' && existsSync(webDist)) {

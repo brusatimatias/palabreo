@@ -40,14 +40,7 @@ export function useSession() {
     if (change) setSession(change);
   }, []);
 
-  /** Updates the streamer after a change made elsewhere (e.g. a regenerated overlay URL). */
-  const update = useCallback((patch: Partial<MeResponse>) => {
-    setSession((current) =>
-      current.status === 'ready' ? { status: 'ready', me: { ...current.me, ...patch } } : current,
-    );
-  }, []);
-
   const clear = useCallback(() => setSession({ status: 'anonymous' }), []);
 
-  return { session, refresh, update, clear };
+  return { session, refresh, clear };
 }

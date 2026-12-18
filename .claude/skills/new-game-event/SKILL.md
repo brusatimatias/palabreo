@@ -1,6 +1,6 @@
 ---
 name: new-game-event
-description: End-to-end recipe for adding or changing a game rule, a server→client event or a dashboard→server command in palabreo — Zod schema in packages/shared, pure engine function and its emitted events, GameEngine wiring and timers, WebSocket hub broadcast, overlay/dashboard state handling, snapshot, and tests. Use this whenever the user wants the game to do something new or behave differently (a new rule, setting, event, command, round phase or overlay reaction), or touches apps/server/src/engine, apps/server/src/realtime or the protocol schemas, even if they only describe the gameplay.
+description: End-to-end recipe for adding or changing a game rule, a server→client event or a game page→server command in palabreo — Zod schema in packages/shared, pure engine function and its emitted events, GameEngine wiring and timers, WebSocket hub broadcast, game page state handling, snapshot, and tests. Use this whenever the user wants the game to do something new or behave differently (a new rule, setting, event, command, round phase or on-screen reaction), or touches apps/server/src/engine, apps/server/src/realtime or the protocol schemas, even if they only describe the gameplay.
 effort: low
 ---
 
@@ -28,8 +28,8 @@ Game behavior crosses several layers by hand. Go through them in this order and 
 
 ## 4. Realtime hub (`apps/server/src/realtime`)
 
-- Broadcast to the channel's overlay and dashboard sockets. Decide whether the event is public (overlay + dashboard) or dashboard-only.
-- Commands: accept only on dashboard sockets of the authenticated owner, parse with the shared schema, ignore/answer an error for invalid ones. Overlay sockets are read-only.
+- Broadcast to every socket of the channel (the game page's `/ws/dashboard`, up to 5 tabs). Everything sent there may end up on stream (§7.13): no secrets in events.
+- Commands: accept only from the authenticated owner's sockets, parse with the shared schema, ignore/answer an error for invalid ones.
 
 ## 5. Clients (`apps/web`)
 

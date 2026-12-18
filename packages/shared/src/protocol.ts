@@ -3,7 +3,6 @@
 // next to `serverNow`, so clients can compensate their clock offset.
 import { z } from 'zod';
 import { regionProfileIdSchema } from './regions';
-import { overlayLayoutSchema } from './settings';
 
 const epochMs = z.number().int().nonnegative();
 const count = z.number().int().nonnegative();
@@ -170,7 +169,8 @@ export const stateSnapshotEventSchema = z.object({
   serverNow: epochMs,
   phase: gamePhaseSchema,
   connection: connectionStatusSchema,
-  overlay: z.object({ layout: overlayLayoutSchema, soundEnabled: z.boolean() }),
+  /** The streamer's `soundEnabled` setting: the game page plays its sounds only when on. */
+  soundEnabled: z.boolean(),
   /** Current or last round; null before the first round of a game. */
   round: roundStateSchema.nullable(),
   /**
@@ -323,7 +323,7 @@ export const commandRejectionReasonSchema = z.enum(COMMAND_REJECTION_REASONS);
 
 export type CommandRejectionReason = z.infer<typeof commandRejectionReasonSchema>;
 
-/** Dashboard only: a command that couldn't be applied; the dashboard shows its own copy. */
+/** A command that couldn't be applied; the dashboard shows its own copy. */
 export const commandRejectedMessageSchema = z.object({
   type: z.literal('command.rejected'),
   command: z.enum(commandSchema.options.map((option) => option.shape.type.value)),
@@ -333,26 +333,10 @@ export const commandRejectedMessageSchema = z.object({
 export type CommandRejectedMessage = z.infer<typeof commandRejectedMessageSchema>;
 
 // ---------------------------------------------------------------------------
-// Overlay close codes (§7.6): the overlay stops reconnecting and asks for the new URL
+// Socket messages
 // ---------------------------------------------------------------------------
 
-export const OVERLAY_CLOSE_CODES = {
-  /** The streamer regenerated the overlay URL while this overlay was open. */
-  tokenRotated: 4001,
-  /** The URL's token is malformed or belongs to no channel. */
-  invalidToken: 4004,
-} as const;
-
-/** Close codes after which reconnecting with the same URL can never work. */
-export function isOverlayUrlRejected(code: number): boolean {
-  return code === OVERLAY_CLOSE_CODES.tokenRotated || code === OVERLAY_CLOSE_CODES.invalidToken;
-}
-
-// ---------------------------------------------------------------------------
-// Messages per socket
-// ---------------------------------------------------------------------------
-
-/** Everything the server sends on either socket. */
+/** Everything the server sends on the dashboard socket. */
 export const serverMessageSchema = z.discriminatedUnion('type', [
   ...serverEventSchema.options,
   pongMessageSchema,
@@ -368,8 +352,3 @@ export const dashboardClientMessageSchema = z.discriminatedUnion('type', [
 ]);
 
 export type DashboardClientMessage = z.infer<typeof dashboardClientMessageSchema>;
-
-/** What `/ws/overlay` accepts: ping only (the overlay is read-only). */
-export const overlayClientMessageSchema = pingMessageSchema;
-
-export type OverlayClientMessage = z.infer<typeof overlayClientMessageSchema>;

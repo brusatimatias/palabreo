@@ -1,15 +1,8 @@
-// WebSocket endpoints (§5.3):
-// - /ws/overlay?token=… — read-only, authorized by the overlay token (no login).
-// - /ws/dashboard — the channel owner, by session cookie and same-origin check (§8); it sends
-//   the dashboard commands (§5.5).
-// Both get a `state.snapshot` on connect, then incremental events, and answer `ping` with
-// `pong` carrying the server clock.
-import {
-  type Command,
-  dashboardClientMessageSchema,
-  OVERLAY_CLOSE_CODES,
-  overlayClientMessageSchema,
-} from '@palabreo/shared';
+// WebSocket endpoint (§5.3): /ws/dashboard, the game page of the channel owner, authorized by
+// session cookie and same-origin check (§8). It gets a `state.snapshot` on connect, then
+// incremental events; it sends the dashboard commands (§5.5) and `ping`, answered with `pong`
+// carrying the server clock.
+import { type Command, dashboardClientMessageSchema } from '@palabreo/shared';
 import type { WebSocket } from '@fastify/websocket';
 import type { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -17,14 +10,10 @@ import { hasAllowedOrigin } from '../auth/origin';
 import { sessionStreamerId } from '../auth/session';
 import type { Database } from '../db/client';
 import type { ChatService } from '../adapters/chat-service';
-import {
-  OVERLAY_TOKEN_PATTERN,
-  findStreamerById,
-  findStreamerByOverlayToken,
-} from '../db/repositories/streamers';
+import { findStreamerById } from '../db/repositories/streamers';
 import { CommandRejectedError, type GameEngine } from '../engine';
 import type { ChannelEvents } from '../realtime/channel-events';
-import type { ClientKind, RealtimeHub } from '../realtime/hub';
+import type { RealtimeHub } from '../realtime/hub';
 import type { RateLimitHook } from '../http/rate-limit';
 
 export type WsRoutesOptions = {
@@ -34,7 +23,7 @@ export type WsRoutesOptions = {
   channelEvents: ChannelEvents;
   chat: Pick<ChatService, 'connect'>;
   publicBaseUrl: string;
-  /** Upgrade attempts per IP, both endpoints together. */
+  /** Upgrade attempts per IP. */
   rateLimit: RateLimitHook;
 };
 
@@ -44,18 +33,8 @@ const RESETTING_COMMANDS = new Set<Command['type']>(['game.start', 'game.restart
 export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, done) => {
   const { db, engine, hub, channelEvents, chat, rateLimit } = options;
   const allowedOrigin = new URL(options.publicBaseUrl).origin;
-  // The channel each authorized upgrade request belongs to, and when it was checked; set
-  // before the upgrade.
-  const channels = new WeakMap<FastifyRequest, { channelId: string; authorizedAt: number }>();
-  // Overlay upgrades whose token matched no channel: accepted only to be closed with a code the
-  // browser can read (a refused upgrade looks like a server that is down, §7.6).
-  const rejectedOverlays = new WeakSet<FastifyRequest>();
-
-  const channelOf = (request: FastifyRequest) => {
-    const channel = channels.get(request);
-    if (!channel) throw new Error('WebSocket request without an authorized channel');
-    return channel;
-  };
+  // The channel each authorized upgrade request belongs to; set before the upgrade.
+  const channels = new WeakMap<FastifyRequest, string>();
 
   /** Reads JSON messages, validates them and drops anything else silently. */
   function onMessages<S extends z.ZodType>(
@@ -77,44 +56,15 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
     });
   }
 
-  function start(socket: WebSocket, request: FastifyRequest, kind: ClientKind): string {
-    const { channelId, authorizedAt } = channelOf(request);
-    hub.connect(channelId, kind, socket, authorizedAt).catch((error: unknown) => {
+  function start(socket: WebSocket, request: FastifyRequest): string {
+    const channelId = channels.get(request);
+    if (!channelId) throw new Error('WebSocket request without an authorized channel');
+    hub.connect(channelId, socket).catch((error: unknown) => {
       request.log.error({ err: error, channelId }, 'websocket snapshot failed');
       socket.close(1011, 'snapshot failed');
     });
     return channelId;
   }
-
-  app.get(
-    '/ws/overlay',
-    {
-      websocket: true,
-      onRequest: rateLimit,
-      preValidation: async (request: FastifyRequest) => {
-        const { token } = request.query as { token?: unknown };
-        const authorizedAt = Date.now();
-        // Malformed tokens are rejected without a database query.
-        const streamer =
-          typeof token === 'string' && OVERLAY_TOKEN_PATTERN.test(token)
-            ? await findStreamerByOverlayToken(db, token)
-            : null;
-        if (streamer) channels.set(request, { channelId: streamer.id, authorizedAt });
-        else rejectedOverlays.add(request);
-      },
-    },
-    (socket, request) => {
-      if (rejectedOverlays.has(request)) {
-        // The overlay stops reconnecting and tells the streamer to copy the new URL.
-        socket.close(OVERLAY_CLOSE_CODES.invalidToken, 'invalid overlay token');
-        return;
-      }
-      start(socket, request, 'overlay');
-      onMessages(socket, overlayClientMessageSchema, () => {
-        hub.reply(socket, { type: 'pong', serverNow: Date.now() });
-      });
-    },
-  );
 
   app.get(
     '/ws/dashboard',
@@ -130,7 +80,7 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
         const streamerId = sessionStreamerId(request);
         const streamer = streamerId ? await findStreamerById(db, streamerId) : null;
         if (!streamer) return reply.code(401).send({ error: 'UNAUTHORIZED' });
-        channels.set(request, { channelId: streamer.id, authorizedAt: Date.now() });
+        channels.set(request, streamer.id);
         // An open dashboard is when the channel's chat is listened to (no-op if it already is).
         // Its status reaches the dashboard as `connection.status`.
         void chat.connect({
@@ -142,7 +92,7 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
       },
     },
     (socket, request) => {
-      const channelId = start(socket, request, 'dashboard');
+      const channelId = start(socket, request);
       onMessages(socket, dashboardClientMessageSchema, (message) => {
         if (message.type === 'ping') {
           hub.reply(socket, { type: 'pong', serverNow: Date.now() });

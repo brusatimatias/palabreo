@@ -1,6 +1,6 @@
 ---
 name: palabreo-reviewer
-description: Reviews recent palabreo changes against docs/SPEC.md and the project's conventions. Use it PROACTIVELY after modifying the game engine, packages/shared (normalize, scoring, regions, event/command schemas), the WebSocket protocol, auth/OAuth, chat adapters or webhooks, the Drizzle schema, the dictionary pipeline, or the overlay, before considering a task done.
+description: Reviews recent palabreo changes against docs/SPEC.md and the project's conventions. Use it PROACTIVELY after modifying the game engine, packages/shared (normalize, scoring, regions, event/command schemas), the WebSocket protocol, auth/OAuth, chat adapters or webhooks, the Drizzle schema, the dictionary pipeline, or the game page (apps/web), before considering a task done.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -36,7 +36,8 @@ Your job is ONLY to review and report: do not edit files.
 
 **Realtime and API (§5.3–5.6)**
 
-- The overlay token grants read-only access to one channel's state; overlay sockets can never send game commands.
+- The only game socket is `/ws/dashboard`, authorized by session cookie and Origin; there are no public or read-only links to a channel's game (§7.13).
+- The game page is on stream: it never renders tokens, cookies, private URLs or anything that grants access (§7.13, §8).
 - Dashboard commands are accepted only from the authenticated owner of the channel, and are Zod-validated.
 - New clients get a full `state.snapshot` first, then incremental events. The timer is sent as `endsAt` + `serverNow`, never as a countdown the client owns.
 - Mutating REST routes have CSRF protection; the session cookie is `httpOnly`, `secure`, `sameSite=lax` (§8).
@@ -67,7 +68,7 @@ Your job is ONLY to review and report: do not edit files.
 - Colors, fonts, spacing, radii and shadows come from `tokens.css` custom properties; no hardcoded hex values or Tailwind.
 - Coral is never used for successes and mustard never for errors; coral text on navy only at ≥ 18 px or bold.
 - Every animation has a `prefers-reduced-motion` alternative (150 ms fade).
-- The overlay works on a fixed 1920×1080 canvas scaled to the source, has a transparent background, and never scrolls.
+- The game area (§7.6) is fluid (container units with caps, `--game-*` tokens), reads well captured at 1920×1080 and 1280×720, and never scrolls.
 - UI text comes from `apps/web/src/copy.ts`, in rioplatense Spanish.
 
 **Tests (§10)**

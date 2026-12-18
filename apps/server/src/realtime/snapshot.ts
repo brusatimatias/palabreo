@@ -1,14 +1,14 @@
 // `state.snapshot` (§5.3, §5.4): everything a client needs to draw the game from scratch, built
 // from the engine's state. Answers stay hidden until the round ends: only slot lengths, found
 // words and, after the round, the revealed ones travel.
-import type { ConnectionStatus, OverlayLayout, RoundState, ServerEventOf } from '@palabreo/shared';
+import type { ConnectionStatus, RoundState, ServerEventOf } from '@palabreo/shared';
 import type { GameState, Round } from '../engine';
 
 export type StateSnapshot = ServerEventOf<'state.snapshot'>;
 
 export type SnapshotContext = {
   connection: ConnectionStatus;
-  overlay: { layout: OverlayLayout; soundEnabled: boolean };
+  soundEnabled: boolean;
   /** The saved level to continue from, when no game is running (§12). */
   resumable: { level: number } | null;
   serverNow: number;
@@ -51,7 +51,7 @@ export function buildSnapshot(
     serverNow: context.serverNow,
     phase: state?.phase ?? 'idle',
     connection: context.connection,
-    overlay: context.overlay,
+    soundEnabled: context.soundEnabled,
     round: state?.round ? roundState(state, state.round) : null,
     levelEnd: state?.levelEnd ?? null,
     gameOver: state?.gameOver ?? null,

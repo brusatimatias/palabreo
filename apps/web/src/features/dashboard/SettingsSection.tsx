@@ -1,6 +1,5 @@
 import {
   isRunningPhase,
-  OVERLAY_LAYOUTS,
   REGION_PROFILES,
   type RegionProfileId,
   SETTINGS_LIMITS,
@@ -23,7 +22,7 @@ const PROFILES = REGION_PROFILES.filter((profile) => profile.kind === 'profile')
 const COUNTRIES = REGION_PROFILES.filter((profile) => profile.kind === 'country');
 
 /**
- * "Configuración" (§7.9): every change is saved by itself. Region and round length are locked
+ * "Configuración" (§7.9, §7.13): every change is saved by itself. Region and round length are locked
  * while a game runs; they apply from the next one.
  */
 export function SettingsSection() {
@@ -34,7 +33,7 @@ export function SettingsSection() {
 
   if (!settings) {
     return (
-      <Section title={copy.dashboard.nav.settings}>
+      <Section title={copy.dashboard.sections.settings}>
         {loadFailed ? (
           <div className={styles.failed}>
             <p role="alert">{text.loadFailed}</p>
@@ -74,7 +73,7 @@ export function SettingsSection() {
   );
 
   return (
-    <Section title={copy.dashboard.nav.settings} aside={saveStatus}>
+    <Section title={copy.dashboard.sections.settings} aside={saveStatus}>
       <Panel className={styles.group}>
         <h2 className={styles.heading}>{text.round}</h2>
         <SettingSlider
@@ -139,27 +138,7 @@ export function SettingsSection() {
       </Panel>
 
       <Panel className={styles.group}>
-        <h2 className={styles.heading}>{text.overlay}</h2>
-        <fieldset className={styles.fieldset}>
-          <legend className={styles.legend}>{text.layout}</legend>
-          <div className={styles.choices}>
-            {OVERLAY_LAYOUTS.map((layout) => (
-              <label key={layout} className={styles.choice}>
-                <input
-                  type="radio"
-                  name={`${id}-layout`}
-                  value={layout}
-                  checked={settings.overlayLayout === layout}
-                  onChange={() => change({ overlayLayout: layout })}
-                />
-                <span>
-                  <span className={styles.choiceLabel}>{text.layoutOptions[layout].label}</span>
-                  <span className={styles.muted}>{text.layoutOptions[layout].help}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <h2 className={styles.heading}>{text.soundTitle}</h2>
         <label className={styles.toggle}>
           <input
             type="checkbox"

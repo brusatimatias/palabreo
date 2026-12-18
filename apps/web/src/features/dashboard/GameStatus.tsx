@@ -3,10 +3,10 @@ import { copy } from '../../copy';
 import { buttonClassName } from '../../design/Button';
 import { cx } from '../../design/cx';
 import { Panel } from '../../design/Panel';
-import { msUntil } from '../overlay/clock';
-import { formatClock } from '../overlay/layout';
-import type { OverlayRound, OverlayState } from '../overlay/state';
-import { useNow } from '../overlay/useNow';
+import { msUntil } from '../game/clock';
+import { formatClock } from '../game/layout';
+import type { ViewRound, GameViewState } from '../game/state';
+import { useNow } from '../game/useNow';
 import styles from './GameStatus.module.css';
 
 const text = copy.dashboard.game;
@@ -19,7 +19,7 @@ function dotClass(chat: ConnectionStatus): string | undefined {
 }
 
 export type GameStatusProps = {
-  game: OverlayState;
+  game: GameViewState;
   /** The streamer's platform: where "Reconectar" logs in again after an `authError`. */
   platform: Platform;
 };
@@ -62,7 +62,7 @@ export function GameStatus({ game, platform }: GameStatusProps) {
 }
 
 /** Time left, ticking locally from the server deadline (paused: the frozen remainder). */
-function RoundClock({ round, clockOffset }: { round: OverlayRound; clockOffset: number }) {
+function RoundClock({ round, clockOffset }: { round: ViewRound; clockOffset: number }) {
   const now = useNow(500);
   const left =
     round.endsAt !== null ? msUntil(round.endsAt, now, clockOffset) : (round.remainingMs ?? 0);

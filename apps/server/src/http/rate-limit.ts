@@ -1,7 +1,7 @@
-// IP rate limiting (§8) for what an anonymous client can hammer before any session or overlay
-// token is known: the login routes and the WebSocket upgrade attempts. Chat messages already
-// have their own per-user and per-channel limits (adapters/rate-limit.ts); /health and
-// /webhooks/* stay out (Render's health check, and Kick's signed deliveries in step 11).
+// IP rate limiting (§8) for what an anonymous client can hammer before any session is known:
+// the login routes and the WebSocket upgrade attempts. Chat messages already have their own
+// per-user and per-channel limits (adapters/rate-limit.ts); /health and /webhooks/* stay out
+// (Render's health check, and Kick's signed deliveries).
 //
 // The key is `request.ip`. Behind Render's proxy that is only the client's address when Fastify
 // trusts the right number of proxy hops (TRUST_PROXY_HOPS): trusting more would let a client
@@ -15,8 +15,8 @@ const MINUTE_MS = 60_000;
 export const AUTH_RATE_LIMIT = { max: 20, timeWindow: MINUTE_MS };
 
 /**
- * WebSocket upgrades per IP: generous, since one streamer may have OBS, the dashboard and its
- * preview reconnecting at once (with backoff), but enough to stop a flood of upgrades.
+ * WebSocket upgrades per IP: generous, since one streamer may have a few tabs reconnecting at
+ * once (with backoff), but enough to stop a flood of upgrades.
  */
 export const UPGRADE_RATE_LIMIT = { max: 60, timeWindow: MINUTE_MS };
 

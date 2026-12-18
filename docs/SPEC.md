@@ -2,26 +2,23 @@
 
 Juego cooperativo de anagramas en tiempo real para el chat de Twitch y Kick, completamente en español.
 
-> **Decidido el 2026-12-17**: el overlay de OBS y el dashboard por secciones se reemplazan por una única **página del juego** que el streamer comparte capturando la ventana del navegador (§7.13). Se implementa en el paso 12 del plan, después de la integración con Kick; hasta entonces, las secciones que hablan del overlay describen lo que ya está construido y llevan un aviso.
-
 ## 1. Visión del producto
 
-Palabreo es un juego para streamers de habla hispana. El streamer agrega un overlay en OBS y su audiencia juega escribiendo palabras en el chat de **Twitch** o **Kick**. En pantalla aparece un conjunto de letras desordenadas y el chat tiene que encontrar todas las palabras válidas que se forman con ellas antes de que se termine el tiempo.
+Palabreo es un juego para streamers de habla hispana. El streamer abre la página del juego, la muestra en su stream capturando la ventana del navegador en OBS, y su audiencia juega escribiendo palabras en el chat de **Twitch** o **Kick**. En pantalla aparece un conjunto de letras desordenadas y el chat tiene que encontrar todas las palabras válidas que se forman con ellas antes de que se termine el tiempo.
 
 **Todo el producto está en español**: palabras, interfaz, textos del juego, mensajes y documentación para el usuario. El diccionario abarca el español de España y de toda Latinoamérica, y el streamer elige con qué variante regional jugar.
 
 ### Público
-- **Streamer**: se loguea con su cuenta de Twitch o de Kick (OAuth), copia la URL del overlay a OBS, configura la partida y la arranca. El juego lee el chat de **su propio canal**, el de la cuenta con la que se logueó; no se puede elegir otro canal escribiendo su nombre.
+- **Streamer**: se loguea con su cuenta de Twitch o de Kick (OAuth), abre la página del juego, la captura en OBS, configura la partida y la arranca. El juego lee el chat de **su propio canal**, el de la cuenta con la que se logueó; no se puede elegir otro canal escribiendo su nombre.
 - **Espectador**: no se registra. Juega escribiendo en el chat del canal; cualquiera que acierte pasa a ser jugador, identificado por su id de usuario en la plataforma y mostrado con su nombre visible.
-- Si una misma persona se loguea con Twitch y con Kick, son dos streamers distintos, cada uno con su configuración, su overlay y sus partidas. No hay vinculación de cuentas.
+- Si una misma persona se loguea con Twitch y con Kick, son dos streamers distintos, cada uno con su configuración y sus partidas. No hay vinculación de cuentas.
 
 ### Alcance del MVP
 - Plataformas: Twitch y Kick.
 - Partidas cooperativas por rondas con timer, meta de palabras por nivel y progresión de niveles.
 - Sistema de candados por jugador.
 - Diccionario multirregional con selección de región.
-- Overlay para OBS (Browser Source).
-- Dashboard del streamer con controles y configuración.
+- Página del juego para el streamer: el juego, los controles, la configuración y los resultados en una sola vista, que se muestra en el stream con una captura de ventana de OBS (§7.13).
 - Landing pública.
 
 ### Fuera del MVP (no implementar ahora)
@@ -36,7 +33,7 @@ Palabreo es un juego para streamers de habla hispana. El streamer agrega un over
 
 ## 2. Reglas del juego
 
-Todos los valores marcados como *configurable* se editan desde el dashboard (§7.9) y se guardan en `settings` (§6.1). Los valores indicados son los defaults.
+Todos los valores marcados como *configurable* se editan desde la página del juego (§7.9) y se guardan en `settings` (§6.1). Los valores indicados son los defaults.
 
 ### Tablero
 - Cada tablero tiene una **palabra semilla** de 6 a 9 letras. Las letras se muestran desordenadas.
@@ -98,7 +95,7 @@ Todos los valores marcados como *configurable* se editan desde el dashboard (§7
 | Twitch | OAuth + EventSub WebSocket (`channel.chat.message`) |
 | Kick | OAuth 2.1 con PKCE + webhooks `chat.message.sent`, con verificación de firma |
 | Diccionario | Diccionarios Hunspell de RLA-ES, expandidos con `hunspell-reader`, + frecuencias de FrequencyWords + scripts offline en `packages/dictionary` |
-| Tests | Vitest (unit e integración) y Playwright (smoke test del overlay) |
+| Tests | Vitest (unit e integración) y Playwright (smoke test de la página del juego) |
 | Lint/format | ESLint + Prettier |
 | Logs | pino (JSON estructurado) |
 | Sesiones | Cookie firmada y cifrada (`@fastify/secure-session`), sin tabla de sesiones |
@@ -122,11 +119,11 @@ palabreo/
 │   │       ├── realtime/    # hub de WebSocket por canal
 │   │       ├── routes/      # REST y webhooks
 │   │       └── db/          # esquema Drizzle, repositorios
-│   └── web/                 # React: landing, dashboard, overlay
+│   └── web/                 # React: landing y página del juego
 │       └── src/
-│           ├── routes/      # /, /dashboard, /overlay/:token
+│           ├── routes/      # /, /dashboard
 │           ├── design/      # tokens.css, componentes base (Tile, Button…)
-│           └── features/    # board, hud, locks, toast, level-end…
+│           └── features/    # game (tablero, hud, candados, toast, fin de nivel, sonidos), dashboard
 ├── packages/
 │   ├── shared/              # tipos, esquemas Zod, normalize(), puntajes, regiones
 │   └── dictionary/          # pipeline offline del diccionario y los tableros
@@ -135,7 +132,7 @@ palabreo/
 ```
 
 ### Despliegue
-- **La app es un único proceso** en producción: Fastify sirve la API, el WebSocket, los webhooks de Kick y el build estático del dashboard y el overlay, bajo el mismo dominio.
+- **La app es un único proceso** en producción: Fastify sirve la API, el WebSocket, los webhooks de Kick y el build estático de la página del juego, bajo el mismo dominio.
 - **La landing es un sitio estático aparte** (build `build:landing` de `apps/web`), para que esté siempre disponible aunque el servidor de la app esté dormido (§12).
 - `packages/dictionary` **no se despliega**: se ejecuta en local para generar los datos y cargarlos en la base con un comando.
 - La estructura permite, más adelante, mover el frontend a un CDN o separar el motor en otro servicio sin reorganizar el repo.
@@ -146,8 +143,8 @@ palabreo/
 
 ```
  Twitch EventSub WS ─┐
- Kick Webhooks ──────┼─► Adaptadores ─► ChatMessage ─► GameEngine (memoria) ─► Hub WS ─► Overlay (OBS)
- Simulador (dev) ────┘                                     │                         └─► Dashboard
+ Kick Webhooks ──────┼─► Adaptadores ─► ChatMessage ─► GameEngine (memoria) ─► Hub WS ─► Página del juego ─► captura de ventana (OBS)
+ Simulador (dev) ────┘                                     │
                                                            ▼
                                               PostgreSQL (palabras, tableros, streamers, configuración, estadísticas)
 ```
@@ -175,7 +172,7 @@ type ChatMessage = {
 
 - **Twitch**: una conexión EventSub WebSocket **por canal conectado**, con el token del streamer (scope `user:read:chat`) y una suscripción a `channel.chat.message`. Twitch no permite mezclar en una misma sesión suscripciones creadas con tokens de usuarios distintos, por eso no puede ser una conexión por instancia (decidido el 2026-12-17). Maneja keepalive, reconexión y `session_reconnect`. Con *shared chat*, los mensajes que vienen de otro canal (`source_broadcaster_user_id` distinto del canal) se ignoran: solo juega el chat propio (decidido el 2026-12-17).
 - **Kick**: endpoint `POST /webhooks/kick`. Verifica la firma de cada request con la clave pública de Kick y rechaza las inválidas. Al conectar un canal se suscribe al evento vía API y al desconectarlo se desuscribe. Deduplica por id de mensaje.
-- **Dev**: simulador de chat que recibe mensajes desde un panel del dashboard. Solo existe con `NODE_ENV=development`, junto con un login de desarrollo que crea un streamer de prueba (plataforma `dev`), para usar el dashboard sin OAuth.
+- **Dev**: simulador de chat que recibe mensajes desde un panel de la página del juego. Solo existe con `NODE_ENV=development`, junto con un login de desarrollo que crea un streamer de prueba (plataforma `dev`), para usarla sin OAuth.
 
 ### 5.2 Motor del juego
 - `GameEngine` mantiene un `Map<channelId, GameState>` en memoria.
@@ -184,15 +181,12 @@ type ChatMessage = {
 - Las reglas se implementan como **funciones puras** (`applyGuess(state, msg, now) → { state, events }`, `tick(state, now)`, etc.), testeables sin I/O.
 - Cada cambio relevante emite eventos al hub de WebSocket del canal.
 - Al terminar cada partida se guardan estadísticas básicas, y al terminar cada nivel, un snapshot de la partida.
-- Si el servidor se reinicia, la ronda en curso se pierde, pero la partida se puede continuar desde el último nivel guardado (ver "Tolerancia a reinicios" en §12). Mientras tanto, el overlay pasa a "esperando partida".
+- Si el servidor se reinicia, la ronda en curso se pierde, pero la partida se puede continuar desde el último nivel guardado (ver "Tolerancia a reinicios" en §12). Mientras tanto, la página del juego muestra "Esperando que arranque la partida…".
 
 ### 5.3 Tiempo real
-> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: desaparecen `/ws/overlay` y su token; queda solo `/ws/dashboard`, y el snapshot se reenvía cuando cambia el sonido.
-
-- Overlay: `wss://…/ws/overlay?token=<overlayToken>`. El token es largo, aleatorio y regenerable desde el dashboard, y no requiere login. Solo da acceso de lectura al estado del juego de ese canal.
-- Dashboard: `wss://…/ws/dashboard`, autenticado con la cookie de sesión.
+- Un único endpoint: `wss://…/ws/dashboard`, el de la página del juego, autenticado con la cookie de sesión y el chequeo de origen (§8). Admite hasta 5 conexiones por canal (varias pestañas); la siguiente se cierra con `1013`. El overlay de OBS con su token de solo lectura existió hasta el paso 12 y se eliminó (§7.13).
 - Al conectarse, el cliente recibe un `state.snapshot` completo y después eventos incrementales. El timer viaja como `endsAt` (epoch ms) junto con `serverNow`; el cliente lo anima localmente compensando el desfase de reloj.
-- Si cambia la configuración que afecta al overlay (layout o sonido), el servidor reenvía un `state.snapshot` completo en lugar de un evento específico.
+- El snapshot incluye `soundEnabled`. Si cambia el sonido, el servidor reenvía un `state.snapshot` completo a todas las pestañas abiertas en lugar de un evento específico.
 
 ### 5.4 Eventos servidor → cliente (esquemas Zod en `shared`)
 
@@ -209,7 +203,7 @@ type ChatMessage = {
 | `game.paused` / `game.resumed` | `endsAt` recalculado |
 | `connection.status` | estado de la conexión con la plataforma de chat |
 
-### 5.5 Comandos dashboard → servidor
+### 5.5 Comandos página del juego → servidor
 `game.start`, `game.pause`, `game.resume`, `game.skipLevel`, `game.restart`, `game.stop`, `letters.shuffle`. Solo los acepta el dueño autenticado del canal.
 
 `game.start` indica desde dónde arrancar: `from: 'new'` (nivel 1) o `from: 'saved'` ("Continuar desde el nivel X", desde el último snapshot guardado, §12).
@@ -221,7 +215,6 @@ type ChatMessage = {
 - `GET /api/me`
 - `GET /api/settings`, `PATCH /api/settings`
 - `GET /api/regions` (lista de regiones y perfiles disponibles para el selector)
-- `POST /api/overlay-token/rotate`
 - `POST /webhooks/kick`
 - `GET /health`
 
@@ -230,10 +223,8 @@ type ChatMessage = {
 ## 6. Datos y diccionario
 
 ### 6.1 Modelo de datos (Drizzle/Postgres)
-> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: se eliminan `streamers.overlay_token` y `settings.overlay_layout` con una migración.
-
-- **streamers**: `id`, `platform` (`twitch` | `kick` | `dev`), `platform_user_id`, `login`, `display_name`, `avatar_url`, `access_token` (cifrado), `refresh_token` (cifrado), `token_expires_at`, `overlay_token`, `created_at`. Único por (`platform`, `platform_user_id`).
-- **settings**: `streamer_id`, `round_seconds` (120), `goal_percent` (60), `lock_seconds` (15), `dictionary_region` (`general`), `overlay_layout` (`full` | `compact`), `sound_enabled` (true).
+- **streamers**: `id`, `platform` (`twitch` | `kick` | `dev`), `platform_user_id`, `login`, `display_name`, `avatar_url`, `access_token` (cifrado), `refresh_token` (cifrado), `token_expires_at`, `created_at`. Único por (`platform`, `platform_user_id`).
+- **settings**: `streamer_id`, `round_seconds` (120), `goal_percent` (60), `lock_seconds` (15), `dictionary_region` (`general`), `sound_enabled` (true). Las columnas `streamers.overlay_token` y `settings.overlay_layout` se eliminaron en el paso 12 con la migración `0003_drop_overlay` (§7.13).
 - **words**: `id`, `normalized` (única), `display` (forma con tildes para mostrar), `regions` (integer, bitmask), `frequency` (número).
 - **boards**: `id`, `seed` (normalizada), `display_letters` (las letras de la semilla normalizada, ordenadas; el motor las mezcla al empezar cada ronda), `length`, `answers` (jsonb: `[{ normalized, display, regions }]`). La dificultad de un tablero es el largo de su semilla (§2), así que no hay columna aparte.
 - **game_sessions**: `id`, `streamer_id`, `region`, `started_at`, `ended_at`, `max_level`, `total_words`, `players_count`, `snapshot` (jsonb: nivel actual, ranking, región y configuración al terminar el último nivel; se usa para continuar después de un reinicio, §12).
@@ -358,11 +349,11 @@ Reglas:
 - No se agregan colores de marca nuevos; los estados neutros usan la escala navy.
 
 ### 7.3 Tipografía (Google Fonts, servidas desde nuestro dominio)
-- Las fuentes se sirven desde el propio dominio con los paquetes `@fontsource` (los mismos archivos de Google Fonts, solo el subconjunto `latin`, que cubre ñ, tildes, ü, ¡ y ¿): el overlay no depende de un servidor externo dentro de OBS, la CSP queda en el mismo origen y los visitantes no le pasan su IP a Google.
+- Las fuentes se sirven desde el propio dominio con los paquetes `@fontsource` (los mismos archivos de Google Fonts, solo el subconjunto `latin`, que cubre ñ, tildes, ü, ¡ y ¿): la página del juego no depende de un servidor externo mientras se transmite, la CSP queda en el mismo origen y los visitantes no le pasan su IP a Google.
 - **Display, fichas y números**: `Fredoka` (600–700).
 - **UI y texto**: `Nunito` (400, 600, 800).
 - Timer y contadores: `Fredoka` con `font-variant-numeric: tabular-nums`.
-- Escala: 12 / 14 / 16 / 20 / 24 / 32 / 48 / 64 / 96 px (en el overlay, relativa al lienzo de 1920×1080).
+- Escala: 12 / 14 / 16 / 20 / 24 / 32 / 48 / 64 / 96 px. En la zona del juego, los tamaños grandes (fichas, timer, contador, cartel, títulos) son fluidos: se calculan con unidades del contenedor dentro de esos topes (tokens `--game-*`, §7.6).
 
 ### 7.4 Espaciado, bordes y sombras
 - Espaciado en escala de 4 px: 4, 8, 12, 16, 24, 32, 48, 64.
@@ -375,7 +366,7 @@ Reglas:
 **Ficha de letra (`Tile`)**
 - Cara `--cream-100`, letra en `--text-on-light` (Fredoka 700, mayúscula), canto inferior de 4 px `--cream-300`, `--radius-md`.
 - Valor en puntos en la esquina inferior derecha, en `--coral-600`, a ~28 % del tamaño de la letra.
-- Tamaños: L 96 px (letras principales del overlay), M 56 px (landing, pantallas intermedias), S 28 px (dentro de los casilleros).
+- Tamaños: L hasta 96 px (letras de la ronda), M 56 px (landing, pantallas intermedias), S hasta 28 px (dentro de los casilleros). En la zona del juego, L y S se achican con el espacio disponible (§7.6).
 - La Ñ se muestra como Ñ. Las letras de la semilla nunca llevan tilde; las palabras encontradas o reveladas se muestran con su forma visible (`display`, con tildes).
 
 **Casillero de respuesta (`AnswerSlot`)**
@@ -394,29 +385,27 @@ Reglas:
 - Máximo 6 visibles, el resto como "+N".
 
 **Cartel de acierto (`FoundToast`)**
-- "¡@usuario encontró **CANCIÓN**! +18", en el centro-bajo del overlay.
+- "¡@usuario encontró **CANCIÓN**! +18", centrado debajo del tablero.
 - Fondo `--mustard-500`, texto `--text-on-light`, sombra dura `--mustard-600`.
 - Palabra completa: borde de 3 px `--cream-100` (el coral nunca marca un acierto, §7.1; decidido el 2026-12-17) y el texto "¡PALABRA COMPLETA! ×2".
 - Si llegan varios aciertos seguidos, se encolan (máximo 3 en cola; los más viejos se descartan).
 
 **Pantalla de fin de nivel**
-- Panel centrado `--navy-800`, `--radius-lg`.
+- Panel `--navy-800`, `--radius-lg`, en una franja ancha debajo del tablero, que sigue mostrando las palabras reveladas.
 - Título: "¡Nivel superado!" (mostaza) o "Fin de la partida" (coral).
 - 3 estrellas: llenas en mostaza, vacías con contorno `--mustard-200`.
 - Palabras X/Y, top 3 jugadores del nivel con sus puntos y cuenta regresiva al siguiente nivel.
 
-**Botones (dashboard y landing)**
+**Botones (página del juego y landing)**
 - Primario: mostaza con texto navy. Secundario: contorno `--navy-400` con texto crema. Peligro: coral con texto navy.
 - Todos con sombra dura y estados hover, active, focus-visible (anillo de 2 px `--mustard-400`) y disabled (opacidad 40 %, sin sombra).
 
-### 7.6 Overlay (Browser Source de OBS)
-> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: el overlay se elimina; sus componentes, estados y animaciones pasan a la página del juego.
+### 7.6 Zona del juego
+La parte principal de la página del juego (§7.13), la que el público mira en el stream. Hasta el paso 12 fue un overlay de OBS aparte (`/overlay/:token`, lienzo fijo de 1920×1080 escalado); se reemplazó por esta zona fluida (decidido el 2026-12-17).
 
-- Ruta `/overlay/:token`. Lienzo de diseño de **1920×1080**, escalado proporcionalmente a cualquier tamaño de Browser Source.
-- Fondo **transparente**; los paneles tienen fondo `--navy-900` al 92 % de opacidad.
-- Variantes: `full` (todo el ancho, ~60 % de la altura, arriba del lienzo; el cartel de acierto va en el espacio libre de abajo) y `compact` (columna de 640 px a la derecha, todo el alto).
+- Ocupa todo el espacio que le deja la página, sobre `--navy-900`. El tablero es un panel `--navy-800`; debajo queda una franja reservada para el cartel de acierto (así el tablero no salta cuando aparece uno), que se agranda para la pantalla de fin de nivel.
+- **Tamaños fluidos**: la zona es un contenedor CSS y los tamaños grandes se calculan con sus unidades (`cqi`/`cqb`) dentro de topes (tokens `--game-*` en `tokens.css`): las fichas L hasta 96 px, el timer hasta 48 px. Los slots son su propio contenedor: la ficha S es la más grande (hasta 28 px) con la que entran todas las filas y, en cada columna, la palabra más larga del tablero más un nombre. Se lee bien capturada en 1920×1080 y en 1280×720.
 
-Layout `full`:
 ```
 ┌──────────────────────────────────────────────────────────┐
 │ [NIVEL 3]  [Rioplatense]     ⏱ 01:24      12 / 18 ▓▓▓░░  │  HUD
@@ -429,17 +418,17 @@ Layout `full`:
 │ 🔒 @juli  🔒 @pepe                                         │  candados
 └──────────────────────────────────────────────────────────┘
             ┌──────────────────────────────────┐
-            │ ¡@pepe encontró CANCIÓN! +18     │  toast
+            │ ¡@pepe encontró CANCIÓN! +18     │  toast (o fin de nivel)
             └──────────────────────────────────┘
 ```
 - Los slots se reparten en 2 a 4 columnas según la cantidad de respuestas. Nunca hay scroll.
-- Estados del overlay:
+- Estados:
+  - **Conectando**: "Conectando…" hasta que llega el primer snapshot.
   - **Esperando partida**: logo de Palabreo + "Esperando que arranque la partida…".
   - **En juego**.
-  - **Pausa**: velo navy al 60 % + "Pausa".
+  - **Pausa**: velo navy al 60 % sobre el tablero + "Pausa".
   - **Fin de nivel** y **fin de partida**.
-  - **Sin conexión**: aviso coral pequeño en una esquina, sin tapar el juego.
-  - **URL inválida**: si el token no existe, tiene un formato inválido o se regeneró, el servidor acepta la conexión y la cierra con un código propio (`4004` token inválido, `4001` token regenerado; un rechazo antes del upgrade no se distingue de un servidor caído). El overlay deja de reconectar y muestra "Esta URL del overlay ya no sirve: copiá la nueva desde el dashboard".
+  - **Sin conexión**: aviso coral pequeño en una esquina, sin tapar el juego; la página reintenta con backoff exponencial (1 s → 30 s).
 
 ### 7.7 Animaciones
 | Momento | Animación | Duración / easing |
@@ -456,31 +445,36 @@ Layout `full`:
 Con `prefers-reduced-motion`, todas las animaciones se reemplazan por fades de 150 ms.
 
 ### 7.8 Sonido (desactivable)
-Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos finales y fin de nivel. Volumen bajo por defecto; se silencian con `sound_enabled = false`. Solo efectos libres de derechos, con su licencia documentada.
+Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos finales (un tic por segundo) y fin de nivel (distinto si se superó o no). Volumen bajo por defecto; se silencian con `sound_enabled = false`. Suenan en la propia página del juego (§7.13).
+- Se sintetizan en el navegador con Web Audio (notas cortas generadas por nuestro código), así que no hay grabaciones de terceros ni licencias que documentar (decidido el 2026-12-17, paso 12).
+- Salen de los eventos en vivo del servidor, nunca del snapshot: una reconexión no repite sonidos. La excepción es la cuenta regresiva, que sigue el reloj de la ronda: después de reconectar o de reanudar dentro de los últimos 10 segundos, los tics continúan desde el segundo en que va (sin recuperar los perdidos).
+- Los navegadores no dejan reproducir audio hasta que el usuario toca la página; el primer clic o tecla lo habilita (en la práctica, "Iniciar"). Lo que se pida antes se descarta.
 
-### 7.9 Dashboard
-> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: el dashboard deja de tener secciones y pasa a ser la página del juego; la sección Overlay y la vista previa en iframe desaparecen.
+### 7.9 Página del juego: encabezado y columna lateral
+Lo que acompaña a la zona del juego (§7.6) en la página del juego (§7.13). Hasta el paso 12 fue un dashboard con barra lateral y una URL por sección (Partida, Configuración, Overlay, Cuenta), con una vista previa del overlay en un iframe; se reemplazó por esta única vista (decidido el 2026-12-17).
 
-- Layout: barra lateral `--navy-800` (Partida, Configuración, Overlay, Cuenta) y contenido sobre `--navy-900`. Cada sección tiene su URL (`/dashboard`, `/dashboard/configuracion`, `/dashboard/overlay`, `/dashboard/cuenta`), así sobrevive a una recarga. Sin sesión, `/dashboard` muestra la pantalla de ingreso: los botones de Twitch y Kick (cada uno avisa "no disponible" si el servidor no tiene configurada esa app) y, solo en desarrollo, el login de desarrollo (decidido el 2026-12-17).
-- **Partida**: estado de la conexión con el chat (punto mostaza = conectado, coral = error, con texto), botones grandes Iniciar / Pausar / Reanudar / Mezclar / Saltar nivel / Terminar, vista previa en vivo del overlay (iframe escalado) y ranking de la partida.
+- **Sin sesión**, `/dashboard` muestra la pantalla de ingreso: los botones de Twitch y Kick (cada uno avisa "no disponible" si el servidor no tiene configurada esa app) y, solo en desarrollo, el login de desarrollo (decidido el 2026-12-17).
+- **Layout**: encabezado `--navy-800` arriba; abajo, la zona del juego y una columna lateral de 300–420 px que scrollea sola. En ventanas de menos de 900 px de ancho, el juego va arriba y el resto debajo. Las URLs viejas de secciones (`/dashboard/configuracion`, etc.) redirigen a `/dashboard`.
+- **Encabezado**: logo y, a la derecha, la cuenta en formato compacto: avatar, nombre, plataforma y "Cerrar sesión".
+- **Partida**: estado de la conexión con el chat (punto mostaza = conectado, coral = error, con texto; con `authError`, el botón "Reconectar <plataforma>", §8), fase, nivel, progreso y tiempo, y botones grandes Iniciar / Pausar / Reanudar / Mezclar / Saltar nivel / Terminar.
+- **Ranking de la partida**.
 - **Configuración**:
   - Duración de la ronda (slider, 60–300 s).
   - Meta (slider, 30–100 %).
   - Segundos de candado (slider, 0–60 s; 0 = desactivado).
   - **Región del diccionario**: selector con los perfiles primero (General, Todo el español, Rioplatense, España, México) y después los países en orden alfabético, sin España ni México, que ya están como perfil (`es_ES` y `es_MX` siguen siendo valores válidos). Cada opción muestra una línea de ayuda (p. ej. "Solo palabras que se usan en todos los países").
-  - Layout del overlay (`full` / `compact`) y sonido (on/off).
+  - Sonido (on/off).
   - Los cambios se guardan solos, con una confirmación visual ("Guardado ✓"). La región y la duración no se pueden cambiar con una ronda en curso: el control queda deshabilitado con el texto "Se aplica en la próxima partida".
-- **Overlay**: URL oculta por defecto (botón "Mostrar") con botón de copiar, instrucciones paso a paso para OBS (Browser Source, 1920×1080) y botón "Regenerar URL" con confirmación.
-- **Cuenta**: avatar, nombre y plataforma del streamer, y botón "Cerrar sesión" (decidido el 2026-12-17). El aviso de reconectar la cuenta (§8) llega con las integraciones.
+- **Cómo mostrarlo en el stream**: agregar en OBS una "Captura de ventana" de esta ventana, no minimizarla (taparla con otra está bien) y recordar que todo lo que se ve sale en el stream.
 - **Simulador de chat** (solo en desarrollo): input para mandar mensajes como un usuario ficticio, con un selector de nombre.
 
 ### 7.10 Landing
 - **Hero**: logo de Palabreo, título "Jugá con tu chat a encontrar palabras", un subtítulo corto y dos CTA ("Entrar con Twitch", "Entrar con Kick"). Fondo navy con fichas crema flotando sutilmente.
 - **Cómo se juega**: 4 bloques (Letras, Palabras escondidas, Candados, Niveles), cada uno ilustrado con un componente real del juego en miniatura.
 - **Tu español, tus palabras**: bloque que explica la selección de región.
-- **Para streamers**: 2 pasos (conectá tu cuenta → pegá el overlay en OBS y arrancá). Desde el paso 12 (§7.13): conectá tu cuenta → capturá la ventana en OBS y arrancá.
+- **Para streamers**: 2 pasos (conectá tu cuenta → capturá la ventana en OBS y arrancá).
 - **Footer**: contacto, privacidad, términos y créditos del diccionario (RLA-ES y FrequencyWords, con sus licencias).
-- Responsive mobile first. El overlay no necesita ser responsive porque se escala.
+- Responsive mobile first.
 
 ### 7.11 Logo
 Wordmark "PALABREO" en Fredoka 700, con cada letra sobre una ficha crema; la "O" final ligeramente rotada, como si se estuviera acomodando. Versiones: completa, ícono (una ficha con la "P") y monocromática crema.
@@ -488,36 +482,36 @@ Wordmark "PALABREO" en Fredoka 700, con cada letra sobre una ficha crema; la "O"
 ### 7.12 Tono de los textos
 Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡Bien ahí, @juli!", "Faltan 3 para la meta", "Se terminó el tiempo", "Tu chat la rompió: ¡nivel superado!". Toda la UI en español (excepto nombres propios como Twitch, Kick y OBS). Los textos viven centralizados en `apps/web/src/copy.ts` para poder editarlos sin tocar los componentes.
 
-### 7.13 Página del juego (decidido el 2026-12-17; se implementa en el paso 12)
-Reemplaza al overlay de OBS (§7.6) y al dashboard por secciones (§7.9), siguiendo el modelo de la referencia (wos.gg).
+### 7.13 Página del juego (decidido el 2026-12-17; implementada en el paso 12)
+Reemplazó al overlay de OBS y al dashboard por secciones, siguiendo el modelo de la referencia (wos.gg). El detalle está en §7.6 (zona del juego) y §7.9 (encabezado y columna lateral).
 
 - **Idea**: el streamer entra con su cuenta y tiene una sola página con la configuración, el juego y los resultados en vivo. La muestra en el stream capturando la ventana del navegador en OBS (captura de ventana o de pantalla). Los viewers no tienen ningún link: ven el juego en el stream y juegan desde el chat de la plataforma.
 - **Ruta**: `/dashboard`, una sola vista, sin barra lateral ni subrutas. Sin sesión sigue mostrando la pantalla de ingreso.
 - **Todo se ve en el stream, a propósito**: la configuración queda a la vista para que el público sepa qué se puede ajustar y lo pida por el chat. Por eso la página nunca muestra secretos (tokens, cookies, URLs privadas).
 - **Contenido**:
   - **Juego**, en la zona principal: HUD, fichas, slots ordenados por largo, candados, toasts, pausa, fin de nivel y fin de partida, con los componentes de §7.5 y las animaciones de §7.7. La zona del juego nunca scrollea.
-  - **Controles**: Iniciar / Pausar / Reanudar / Mezclar / Saltar nivel / Terminar y el estado de la conexión con el chat (como en §7.9).
-  - **Configuración**: los mismos controles y reglas de §7.9 (guardado automático con "Guardado ✓", región y duración bloqueadas durante la ronda), sin el layout del overlay.
+  - **Controles**: Iniciar / Pausar / Reanudar / Mezclar / Saltar nivel / Terminar y el estado de la conexión con el chat (§7.9).
+  - **Configuración**: guardado automático con "Guardado ✓", región y duración bloqueadas durante la ronda (§7.9).
   - **Resultados**: los aciertos (toast y slot con el autor) y el ranking de la partida. No se muestran los intentos fallidos del chat.
   - **Cuenta**: avatar, nombre y plataforma, "Cerrar sesión" y el aviso de reconectar (§8), en formato compacto.
-  - **Simulador de chat**: solo en desarrollo, como hoy.
+  - **Simulador de chat**: solo en desarrollo.
   - **Ayuda breve** "Cómo mostrarlo en el stream": capturar la ventana del navegador en OBS y no minimizarla (el navegador deja de dibujar las ventanas minimizadas; el timer se resincroniza solo porque viaja como `endsAt`).
 - **Tamaño**: funciona en una ventana normal de navegador de escritorio, con un layout fluido (no un lienzo fijo escalado), y se lee bien capturada en 1920×1080 y en 1280×720.
-- **Sonido**: suena en la propia página y sale por la salida de audio del navegador; llega al stream solo si el streamer captura ese audio. Se puede desactivar con `sound_enabled`.
-- **Se descarta**, porque no hay nada en producción: la ruta `/overlay/:token`, `/ws/overlay`, `POST /api/overlay-token/rotate`, los códigos de cierre `4001`/`4004`, el ajuste `overlay_layout`, la sección Overlay, la vista previa en iframe y la excepción de `frame-ancestors` para `/overlay/*` (pasa a `'none'` en todo el sitio). Las columnas `streamers.overlay_token` y `settings.overlay_layout` se eliminan con una migración de Drizzle, sin vaciar la base de desarrollo.
-- **Tests**: el smoke test E2E (§10) pasa a abrir la página del juego con el login de desarrollo y jugar una ronda con el adaptador `dev`.
-- **Secciones que el paso 12 actualiza**: §1 (público, alcance), §3 (tests), §4 (rutas), §5 (diagrama, §5.2, §5.3, §5.6), §6.1, §7.5, §7.6, §7.9, §7.10, §8, §10, §11 (criterios 1, 2 y 7) y §12.
+- **Sonido**: suena en la propia página y sale por la salida de audio del navegador; llega al stream solo si el streamer captura ese audio. Se puede desactivar con `sound_enabled` (§7.8).
+- **Se descartó**, porque no había nada en producción: la ruta `/overlay/:token`, `/ws/overlay`, `POST /api/overlay-token/rotate`, los códigos de cierre `4001`/`4004`, el ajuste `overlay_layout`, la sección Overlay, la vista previa en iframe y la excepción de `frame-ancestors` para `/overlay/*` (pasa a `'none'` en todo el sitio). Las columnas `streamers.overlay_token` y `settings.overlay_layout` se eliminaron con una migración de Drizzle (`0003_drop_overlay`), sin vaciar la base de desarrollo.
+- **Tests**: el smoke test E2E (§10) abre la página del juego con el login de desarrollo y juega una ronda con el adaptador `dev`.
 
 ---
 
 ## 8. Seguridad y robustez
 - Verificación de firma en todos los webhooks de Kick y deduplicación de eventos. La firma se verifica antes que cualquier otra cosa, sobre el body crudo, con la clave pública que Kick publica (se descarga en runtime porque puede rotar); sin clave disponible se responde `503` para que Kick reintente. Los eventos con más de 10 minutos de antigüedad (o más de 1 minuto en el futuro) se descartan, lo que también acota la repetición de un request capturado. Como Kick firma los eventos de todas las apps con la misma clave, una firma válida no alcanza: solo se aceptan mensajes de canales conectados en este servidor (decidido el 2026-12-17).
-- Validación con Zod de todo input externo (webhooks, eventos de Twitch, comandos y configuración del dashboard).
-- Tokens OAuth cifrados en la base, con refresco automático antes de que venzan. Los tokens de Twitch en uso se validan al conectar y cada hora, como exige Twitch. Si el refresco falla, la conexión pasa a `connection.status: authError` y el dashboard avisa que hay que reconectar la cuenta, con un botón que vuelve a iniciar el login de la plataforma (decidido el 2026-12-17).
-- Sesión en una cookie firmada y cifrada (`SESSION_SECRET`) con el id del streamer, sin tabla de sesiones, para no consultar la base en cada request: `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado: el header `Origin` tiene que coincidir con `PUBLIC_BASE_URL` (también al abrir el WebSocket del dashboard).
+- Validación con Zod de todo input externo (webhooks, eventos de Twitch, comandos y configuración de la página del juego).
+- Tokens OAuth cifrados en la base, con refresco automático antes de que venzan. Los tokens de Twitch en uso se validan al conectar y cada hora, como exige Twitch. Si el refresco falla, la conexión pasa a `connection.status: authError` y la página del juego avisa que hay que reconectar la cuenta, con un botón que vuelve a iniciar el login de la plataforma (decidido el 2026-12-17).
+- Sesión en una cookie firmada y cifrada (`SESSION_SECRET`) con el id del streamer, sin tabla de sesiones, para no consultar la base en cada request: `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado: el header `Origin` tiene que coincidir con `PUBLIC_BASE_URL` (también al abrir el WebSocket de la página del juego).
 - Rate limit por usuario de chat (se ignoran más de 5 mensajes por segundo de un mismo usuario) y por canal (se ignoran más de 30 mensajes por segundo de un mismo canal), en silencio.
-- Rate limit por IP en `/auth/*` (login, callback y logout: 20 por minuto entre todas) y en los intentos de abrir un WebSocket `/ws/*` (60 por minuto), que responde `429`. Cubre los abusos anónimos antes de que haya sesión u overlay token. `/health` y `/webhooks/*` quedan afuera. La IP del cliente sale de `X-Forwarded-For` confiando solo en los `TRUST_PROXY_HOPS` proxies más cercanos al servidor, porque Render agrega su entrada a la que manda el cliente y las primeras se pueden falsificar (decidido el 2026-12-17).
-- El overlay token da acceso solo de lectura al estado del juego de ese canal. Al regenerarlo, las conexiones abiertas con el token anterior se cierran en el acto (código `4001`); una conexión con un token inválido se cierra con `4004` (§7.6). Los tokens con formato inválido se descartan sin consultar la base.
+- Rate limit por IP en `/auth/*` (login, callback y logout: 20 por minuto entre todas) y en los intentos de abrir un WebSocket `/ws/*` (60 por minuto), que responde `429`. Cubre los abusos anónimos antes de que haya sesión. `/health` y `/webhooks/*` quedan afuera. La IP del cliente sale de `X-Forwarded-For` confiando solo en los `TRUST_PROXY_HOPS` proxies más cercanos al servidor, porque Render agrega su entrada a la que manda el cliente y las primeras se pueden falsificar (decidido el 2026-12-17).
+- **La página del juego sale en el stream** (§7.13): nunca muestra tokens, cookies, URLs privadas ni nada que dé acceso a la cuenta. El único acceso al estado del juego es la sesión del streamer; no hay links públicos ni de solo lectura (el overlay token se eliminó en el paso 12).
+- Ninguna página se puede mostrar dentro de un frame: `frame-ancestors 'none'` y `X-Frame-Options: DENY` en todo el sitio, y `frame-src 'none'`.
 - Logs estructurados sin tokens ni datos sensibles.
 
 ## 9. Variables de entorno
@@ -527,19 +521,17 @@ Reemplaza al overlay de OBS (§7.6) y al dashboard por secciones (§7.9), siguie
 - **Unit** (Vitest): normalización, puntajes, bitmask y perfiles de región, cálculo de subanagramas, filtrado de respuestas por región, y todas las reglas del motor: acierto, repetido, candado, liberación por tiempo y por aciertos ajenos, meta, fin de ronda, estrellas, progresión de dificultad y pausa/reanudación.
 - **Diccionario**: tests sobre un mini-diccionario fixture con 3 regiones para verificar la unión, los bitmasks, los whitelists y la selección de `display`.
 - **Integración**: adaptador `dev` → motor → hub WS → un cliente de prueba que recibe los eventos esperados. Verificación de firma de Kick con fixtures válidos e inválidos.
-- **E2E smoke** (Playwright): abrir el overlay con un token de prueba, simular una ronda con el adaptador `dev` y comprobar que se renderizan las fichas, los slots, el toast, los candados y la pantalla de fin de nivel.
-- CI (GitHub Actions): lint, formato, typecheck, tests y build en cada push; el smoke test se suma cuando exista el overlay.
+- **E2E smoke** (Playwright): entrar a la página del juego con el login de desarrollo, simular una ronda con el adaptador `dev` y comprobar que se renderizan las fichas, los slots, el toast, los candados y la pantalla de fin de nivel.
+- CI (GitHub Actions): lint, formato, typecheck, tests, smoke test E2E y build en cada pull request y en cada push a `main` y `develop`.
 
 ## 11. Criterios de aceptación del MVP
-> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: los criterios 1, 2 y 7 se reescriben según §7.13.
-
-1. Un streamer puede loguearse con Twitch o con Kick, copiar la URL del overlay, pegarla en OBS y ver "Esperando que arranque la partida…".
-2. Al apretar Iniciar en el dashboard arranca una ronda; los mensajes reales del chat de su canal se validan y los aciertos aparecen en el overlay en menos de 1 s.
+1. Un streamer puede loguearse con Twitch o con Kick, ver la página del juego con "Esperando que arranque la partida…" y mostrarla en OBS con una captura de ventana.
+2. Al apretar Iniciar arranca una ronda; los mensajes reales del chat de su canal se validan y los aciertos aparecen en la página del juego en menos de 1 s.
 3. Las palabras con y sin tilde se aceptan igual, y la ñ se distingue de la n.
-4. Candados, meta, estrellas, progresión de niveles y fin de partida funcionan según §2, con todos los valores configurables desde el dashboard.
+4. Candados, meta, estrellas, progresión de niveles y fin de partida funcionan según §2, con todos los valores configurables desde la página del juego.
 5. Cambiar la región del diccionario modifica las respuestas válidas desde la siguiente partida (p. ej. una forma con voseo como "querés" es válida en Rioplatense y no en España). El ejemplo no puede ser una forma cuya versión sin tildes sea otra palabra válida en España: "tenés" se normaliza a "tenes", plural de "ten", y por eso es válida en todas las regiones.
 6. No hay ningún filtro de palabras por contenido: toda palabra presente en el diccionario de la región es válida.
-7. El overlay respeta la paleta, la tipografía, los componentes y las animaciones de §7, se ve bien en 1920×1080 y en 1280×720, y se lee bien con la compresión del stream.
+7. La página del juego respeta la paleta, la tipografía, los componentes y las animaciones de §7, se lee bien capturada en 1920×1080 y en 1280×720, y aguanta la compresión del stream.
 8. Los créditos y las licencias de RLA-ES y FrequencyWords figuran en el repo y en la landing.
 9. Todos los tests pasan en CI.
 
@@ -552,33 +544,30 @@ Todo corre en planes gratuitos y **solo consume recursos mientras alguien está 
 | Componente | Plataforma (plan gratuito) | Comportamiento |
 |---|---|---|
 | Landing (`apps/web`, build estático solo de la landing) | Render Static Site | siempre disponible, sin apagado |
-| App: API + WebSocket + webhooks + dashboard + overlay (`apps/server` sirviendo el build de dashboard y overlay) | Render Web Service (Free) | se apaga tras 15 min sin tráfico entrante; despierta en ~1 min con el siguiente request |
+| App: API + WebSocket + webhooks + página del juego (`apps/server` sirviendo el build de la web) | Render Web Service (Free) | se apaga tras 15 min sin tráfico entrante; despierta en ~1 min con el siguiente request |
 | Base de datos | Neon Postgres (Free) | se suspende tras 5 min sin consultas; despierta en milisegundos |
 
 - Dominios: `palabreo.onrender.com` (landing) y `palabreo-app.onrender.com` (app) mientras no haya dominio propio. Con dominio propio: `palabreo.gg` y `app.palabreo.gg`.
-- El dashboard y el overlay se sirven desde el **mismo origen** que la API (no hace falta CORS ni cookies entre dominios). La landing solo enlaza a `https://<app>/auth/twitch` y `https://<app>/auth/kick`.
+- La página del juego se sirve desde el **mismo origen** que la API (no hace falta CORS ni cookies entre dominios). La landing solo enlaza a `https://<app>/auth/twitch` y `https://<app>/auth/kick`.
 - Una sola instancia del servidor (el estado de las partidas está en memoria).
 
 ### Ciclo de vida del servidor
-1. **Despertar**: cualquier request al dominio de la app (login, dashboard, overlay) despierta el servidor.
-2. **Mantener despierto mientras se usa**: el dashboard y el overlay envían un mensaje `ping` por WebSocket cada 60 s; el servidor responde `pong`. Esto cuenta como tráfico entrante.
+1. **Despertar**: cualquier request al dominio de la app (login, página del juego) despierta el servidor.
+2. **Mantener despierto mientras se usa**: la página del juego envía un mensaje `ping` por WebSocket cada 60 s; el servidor responde `pong`. Esto cuenta como tráfico entrante.
 3. **Suscripción al chat bajo demanda**:
-   - El servidor se suscribe al chat del canal (EventSub de Twitch / webhooks de Kick) cuando el streamer abre el dashboard o inicia una partida.
-   - Se desuscribe cuando se cumplen las dos condiciones: no hay partida en curso y no hay dashboards conectados para ese canal durante 5 min.
+   - El servidor se suscribe al chat del canal (EventSub de Twitch / webhooks de Kick) cuando el streamer abre la página del juego o inicia una partida.
+   - Se desuscribe cuando se cumplen las dos condiciones: no hay partida en curso y no hay ninguna página del juego conectada para ese canal durante 5 min.
    - Al arrancar, el servidor elimina las suscripciones huérfanas de Kick que hayan quedado de una ejecución anterior.
 4. **Dormir**: sin clientes conectados ni suscripciones activas, el servidor no recibe tráfico y Render lo apaga a los 15 min. Neon se suspende solo.
 
 ### Experiencia mientras el servidor despierta
-> **Cambia en el paso 12 (§7.13, decidido el 2026-12-17)**: sin overlay, ya no hace falta indicar el orden "abrir el dashboard y después OBS"; el `ping` de mantenimiento lo envía la página del juego.
-
 - La landing muestra, al tocar "Entrar con Twitch/Kick", un aviso: "Estamos despertando el servidor, puede tardar hasta un minuto 😴".
-- El dashboard muestra un estado "Conectando…" hasta recibir el `state.snapshot`.
-- En la pantalla Overlay del dashboard, las instrucciones indican el orden: **1) abrir el dashboard, 2) abrir OBS**. Si OBS carga el overlay con el servidor dormido, el overlay reintenta la conexión con backoff exponencial (1 s → 30 s máximo) y se recupera solo.
+- La página del juego muestra "Conectando…" hasta recibir el `state.snapshot`; si pierde la conexión, reintenta con backoff exponencial (1 s → 30 s máximo) y se recupera sola. OBS captura la ventana, así que no hay un orden de apertura que respetar.
 
 ### Tolerancia a reinicios
 - Render puede reiniciar el servicio gratuito en cualquier momento.
 - Al terminar cada nivel se guarda en `game_sessions` un snapshot de la partida: nivel actual, ranking, región y configuración.
-- Si el servidor se reinicia con una partida en curso, el dashboard ofrece "Continuar desde el nivel X" o "Empezar de nuevo". La ronda interrumpida se pierde.
+- Si el servidor se reinicia con una partida en curso, la página del juego ofrece "Continuar desde el nivel X" o "Empezar de nuevo". La ronda interrumpida se pierde.
 - Ante `SIGTERM`: avisar a los clientes (`connection.status: restarting`), guardar los snapshots pendientes y cerrar en menos de 10 s.
 
 ### Base de datos (Neon)

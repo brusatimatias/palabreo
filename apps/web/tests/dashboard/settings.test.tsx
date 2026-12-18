@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copy } from '../../src/copy';
 import { SettingsSection } from '../../src/features/dashboard/SettingsSection';
 import { initialDashboardState } from '../../src/features/dashboard/state';
-import { initialOverlayState } from '../../src/features/overlay/state';
+import { initialGameViewState } from '../../src/features/game/state';
 import {
   bodyOf,
   dashboardContext,
@@ -70,14 +70,14 @@ describe('SettingsSection', () => {
 
     fireEvent.change(slider(text.goalPercent), { target: { value: '65' } });
     fireEvent.change(slider(text.goalPercent), { target: { value: '80' } });
-    fireEvent.click(screen.getByRole('radio', { name: /Compacto/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: text.sound }));
     // On screen at once, before the save.
     expect(screen.getByText(text.goalPercentValue(80))).toBeTruthy();
     expect(screen.getByText(text.status.saving)).toBeTruthy();
 
     await screen.findByText(text.status.saved, undefined, { timeout: 2000 });
     expect(sentBodies(fetchMock, '/api/settings', 'PATCH')).toEqual([
-      { goalPercent: 80, overlayLayout: 'compact' },
+      { goalPercent: 80, soundEnabled: false },
     ]);
   });
 
@@ -86,7 +86,7 @@ describe('SettingsSection', () => {
     const context = dashboardContext({
       game: {
         ...initialDashboardState,
-        game: { ...initialOverlayState, synced: true, phase: 'paused' },
+        game: { ...initialGameViewState, synced: true, phase: 'paused' },
       },
     });
     renderSection(<SettingsSection />, context);

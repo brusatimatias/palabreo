@@ -39,7 +39,7 @@
   stroke-dasharray: 1;
   stroke-linecap: round;
 
-  /* The overlay updates progress every second; this fills the gap linearly. With
+  /* The game updates progress every second; this fills the gap linearly. With
      reduced motion the global safety net shortens it, so the ring steps each second. */
   transition: stroke-dashoffset 1s linear;
 }
