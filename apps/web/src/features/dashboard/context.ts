@@ -6,7 +6,6 @@ import type { DashboardState } from './state';
 /** What the dashboard shell hands to every section (§7.9). */
 export type DashboardContext = {
   me: MeResponse;
-  updateMe: (patch: Partial<MeResponse>) => void;
   logOut: () => Promise<void>;
   /** After a 401 anywhere: reads the session again, and a gone session shows the login. */
   checkSession: () => void;

@@ -92,7 +92,7 @@ describeWithDb('Twitch login', (db) => {
     expect(twitch.to(USERS_URL)[0]?.headers.authorization).toBe('Bearer access-1');
   });
 
-  it('keeps the channel id and overlay token on the next login, with the new tokens', async () => {
+  it('keeps the channel id on the next login, with the new tokens', async () => {
     const first = await startLogin();
     await callback({ code: 'one', state: first.state }, first.cookie);
     const [before] = await db().select().from(streamers);
@@ -106,7 +106,6 @@ describeWithDb('Twitch login', (db) => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       id: before?.id,
-      overlayToken: before?.overlayToken,
       displayName: 'TwitchDevNew',
     });
     expect(cipher.decrypt(rows[0]?.accessToken ?? '')).toBe('access-2');

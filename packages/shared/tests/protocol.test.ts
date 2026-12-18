@@ -5,7 +5,6 @@ import {
   dashboardClientMessageSchema,
   GAME_PHASES,
   isRunningPhase,
-  overlayClientMessageSchema,
   serverEventSchema,
   serverMessageSchema,
   type Command,
@@ -28,7 +27,7 @@ const events: ServerEvent[] = [
     serverNow: now,
     phase: 'playing',
     connection: 'connected',
-    overlay: { layout: 'full', soundEnabled: true },
+    soundEnabled: true,
     round: {
       level: 3,
       region: 'rioplatense',
@@ -182,11 +181,6 @@ describe('commands', () => {
   it('accepts commands and ping on the dashboard socket', () => {
     expect(dashboardClientMessageSchema.safeParse({ type: 'game.pause' }).success).toBe(true);
     expect(dashboardClientMessageSchema.safeParse({ type: 'ping' }).success).toBe(true);
-  });
-
-  it('accepts only ping on the overlay socket', () => {
-    expect(overlayClientMessageSchema.safeParse({ type: 'ping' }).success).toBe(true);
-    expect(overlayClientMessageSchema.safeParse({ type: 'game.start' }).success).toBe(false);
   });
 });
 

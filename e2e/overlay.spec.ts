@@ -46,12 +46,11 @@ async function chat(request: APIRequestContext, username: string, text: string):
     .toBe(202);
 }
 
-test('an invalid overlay URL asks for the new one instead of reconnecting', async ({ page }) => {
-  await page.goto('/overlay/not-a-real-token');
-  await expect(page.getByText(copy.overlay.rejected)).toBeVisible();
-});
-
-test('a round played through the dev chat shows up on the overlay', async ({ page, context }) => {
+// The overlay URL is gone (§7.13): this test moves to the game page in plan step 12.
+test.fixme('a round played through the dev chat shows up on the overlay', async ({
+  page,
+  context,
+}) => {
   const overlayPath = await login(context.request);
   const send = await openDashboard(await context.newPage());
 

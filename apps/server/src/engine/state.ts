@@ -21,7 +21,7 @@ export type Transition = { state: GameState; events: EngineEvent[] };
 /** Random number in [0, 1); injected so shuffles are reproducible in tests. */
 export type Random = () => number;
 
-/** The settings a game runs with (overlay layout and sound don't concern the rules). */
+/** The settings a game runs with (sound doesn't concern the rules). */
 export type GameSettings = Pick<
   Settings,
   'roundSeconds' | 'goalPercent' | 'lockSeconds' | 'dictionaryRegion'

@@ -2,7 +2,6 @@
 // camelCase here: both the client (`createDb`) and drizzle-kit use `casing: 'snake_case'`.
 import {
   DEFAULT_SETTINGS,
-  OVERLAY_LAYOUTS,
   PLATFORMS,
   SETTINGS_LIMITS,
   type BoardAnswer,
@@ -34,8 +33,6 @@ const between = (column: AnyPgColumn, { min, max }: { min: number; max: number }
 
 export const platform = pgEnum('platform', PLATFORMS);
 
-export const overlayLayout = pgEnum('overlay_layout', OVERLAY_LAYOUTS);
-
 export const streamers = pgTable(
   'streamers',
   {
@@ -50,10 +47,9 @@ export const streamers = pgTable(
     accessToken: text(),
     refreshToken: text(),
     tokenExpiresAt: timestamp({ withTimezone: true }),
-    // Constraint names are explicit: drizzle-kit would build them from the camelCase keys.
-    overlayToken: text().notNull().unique('streamers_overlay_token_unique'),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
+  // Constraint names are explicit: drizzle-kit would build them from the camelCase keys.
   (t) => [unique('streamers_platform_user_unique').on(t.platform, t.platformUserId)],
 );
 
@@ -71,7 +67,6 @@ export const settings = pgTable(
       .$type<RegionProfileId>()
       .notNull()
       .default(DEFAULT_SETTINGS.dictionaryRegion),
-    overlayLayout: overlayLayout().notNull().default(DEFAULT_SETTINGS.overlayLayout),
     soundEnabled: boolean().notNull().default(DEFAULT_SETTINGS.soundEnabled),
   },
   (t) => [

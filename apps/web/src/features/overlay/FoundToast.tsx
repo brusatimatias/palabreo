@@ -1,4 +1,4 @@
-import type { OverlayLayout } from '@palabreo/shared';
+import type { BoardLayout } from './layout';
 import { useEffect, useState } from 'react';
 import { copy } from '../../copy';
 import { cx } from '../../design/cx';
@@ -13,7 +13,7 @@ export const TOAST_EXIT_MS = 200;
 export type FoundToastProps = {
   /** The queue; only its head is on screen, the rest wait their turn (max 3, §7.5). */
   toasts: Toast[];
-  layout: OverlayLayout;
+  layout: BoardLayout;
   onDone: (id: number) => void;
 };
 
@@ -31,7 +31,7 @@ function ToastCard({
   onDone,
 }: {
   toast: Toast;
-  layout: OverlayLayout;
+  layout: BoardLayout;
   onDone: (id: number) => void;
 }) {
   const [leaving, setLeaving] = useState(false);

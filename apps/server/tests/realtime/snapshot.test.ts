@@ -6,7 +6,7 @@ import { CAMINO, SECOND, T0, guess, playing } from '../engine/fixtures';
 
 const context: SnapshotContext = {
   connection: 'connected',
-  overlay: { layout: 'full', soundEnabled: true },
+  soundEnabled: true,
   resumable: null,
   serverNow: T0 + 5 * SECOND,
 };
@@ -18,7 +18,7 @@ describe('buildSnapshot', () => {
       serverNow: T0 + 5 * SECOND,
       phase: 'idle',
       connection: 'connected',
-      overlay: { layout: 'full', soundEnabled: true },
+      soundEnabled: true,
       round: null,
       levelEnd: null,
       gameOver: null,

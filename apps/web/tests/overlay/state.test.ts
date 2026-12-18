@@ -26,14 +26,13 @@ describe('overlayReducer: snapshot', () => {
       snapshot({
         phase: 'idle',
         connection: 'error',
-        overlay: { layout: 'compact', soundEnabled: false },
+        soundEnabled: false,
       }),
     ]);
     expect(state).toMatchObject({
       synced: true,
       phase: 'idle',
       chat: 'error',
-      layout: 'compact',
       soundEnabled: false,
       round: null,
     });

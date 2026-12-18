@@ -1,19 +1,10 @@
 // End to end (§10 "Integración"): dev adapter → engine → hub → WebSocket clients, with the
 // dashboard's commands and their authorization.
-import { OVERLAY_CLOSE_CODES } from '@palabreo/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { describeWithDb } from '../helpers/db';
 import { CAMINO } from '../engine/fixtures';
-import {
-  ORIGIN,
-  buildTestApp,
-  closeCodeOf,
-  devLogin,
-  insertPlayableBoards,
-  listen,
-  send,
-} from '../helpers/app';
+import { ORIGIN, buildTestApp, devLogin, insertPlayableBoards, listen, send } from '../helpers/app';
 
 describeWithDb('realtime', (db) => {
   let app: FastifyInstance;
@@ -29,12 +20,6 @@ describeWithDb('realtime', (db) => {
 
   const openDashboard = () =>
     app.injectWS('/ws/dashboard', { headers: { cookie, origin: ORIGIN } });
-  const openOverlay = async () => {
-    const me = (await app.inject({ url: '/api/me', headers: { cookie } })).json<{
-      overlayUrl: string;
-    }>();
-    return app.injectWS(`/ws/overlay?token=${me.overlayUrl.split('/').pop() ?? ''}`);
-  };
   const say = (username: string, text: string) =>
     app.inject({
       method: 'POST',
@@ -43,7 +28,7 @@ describeWithDb('realtime', (db) => {
       payload: { username, text },
     });
 
-  it('authorizes the dashboard by origin and session, the overlay by token', async () => {
+  it('authorizes the dashboard by origin and session', async () => {
     await expect(app.injectWS('/ws/dashboard', { headers: { cookie } })).rejects.toThrow(/403/);
     await expect(
       app.injectWS('/ws/dashboard', { headers: { cookie, origin: 'https://evil.example' } }),
@@ -51,57 +36,46 @@ describeWithDb('realtime', (db) => {
     await expect(app.injectWS('/ws/dashboard', { headers: { origin: ORIGIN } })).rejects.toThrow(
       /401/,
     );
-    // An invalid overlay token is closed with a code the browser can read (§7.6).
-    expect(await closeCodeOf(app, '/ws/overlay')).toBe(OVERLAY_CLOSE_CODES.invalidToken);
-    expect(await closeCodeOf(app, '/ws/overlay?token=nope')).toBe(OVERLAY_CLOSE_CODES.invalidToken);
-    expect(await closeCodeOf(app, `/ws/overlay?token=${'a'.repeat(43)}`)).toBe(
-      OVERLAY_CLOSE_CODES.invalidToken,
-    );
   });
 
-  it('greets both clients with a snapshot; the dashboard connects the chat', async () => {
-    const dashboard = listen(await openDashboard());
-    const overlay = listen(await openOverlay());
-    const [dashSnapshot, overlaySnapshot] = [
-      await dashboard.next('state.snapshot'),
-      await overlay.next('state.snapshot'),
-    ];
+  it('has no overlay socket anymore (§7.13)', async () => {
+    await expect(app.injectWS('/ws/overlay?token=x')).rejects.toThrow(/404/);
+  });
 
-    expect(dashSnapshot).toMatchObject({
+  it('greets the dashboard with a snapshot and connects the chat', async () => {
+    const dashboard = listen(await openDashboard());
+    expect(await dashboard.next('state.snapshot')).toMatchObject({
       phase: 'idle',
       connection: 'connected',
+      soundEnabled: true,
       round: null,
       resumable: null,
     });
-    expect(overlaySnapshot).toMatchObject({
-      phase: 'idle',
-      overlay: { layout: 'full', soundEnabled: true },
-    });
   });
 
-  it('plays a round: start, chat hits and locks reach both clients', async () => {
+  it('plays a round: start, chat hits and locks reach every open tab', async () => {
     const dashSocket = await openDashboard();
     const dashboard = listen(dashSocket);
-    const overlay = listen(await openOverlay());
+    const other = listen(await openDashboard());
     await dashboard.next('state.snapshot');
-    await overlay.next('state.snapshot');
+    await other.next('state.snapshot');
 
     send(dashSocket, { type: 'game.start', from: 'new' });
-    const started = await overlay.next('round.started');
+    const started = await other.next('round.started');
     expect(started).toMatchObject({ level: 1, goal: 9, region: 'general' });
     expect(started.slots).toHaveLength(CAMINO.answers.length);
     // After a start, a fresh snapshot follows with the new game.
-    expect((await overlay.next('state.snapshot', 2)).phase).toBe('playing');
+    expect((await other.next('state.snapshot', 2)).phase).toBe('playing');
 
     expect((await say('ana', 'CAMIÓN!! jaja')).statusCode).toBe(202);
-    const found = await overlay.next('word.found');
+    const found = await other.next('word.found');
     expect(found).toMatchObject({
       word: 'camión',
       player: { username: 'ana' },
       points: 20,
       isFullWord: true,
     });
-    await overlay.next('lock.added');
+    await other.next('lock.added');
 
     // Locked: ana's next hit is ignored; beto's counts.
     await say('ana', 'mano');
@@ -123,16 +97,6 @@ describeWithDb('realtime', (db) => {
     expect(dashboard.types()).toEqual(['state.snapshot', 'pong']);
   });
 
-  it("ignores commands sent on the overlay: it's read-only", async () => {
-    const overlaySocket = await openOverlay();
-    const overlay = listen(overlaySocket);
-    await overlay.next('state.snapshot');
-    send(overlaySocket, { type: 'game.start', from: 'new' });
-    send(overlaySocket, { type: 'ping' });
-    await overlay.next('pong');
-    expect(overlay.types()).toEqual(['state.snapshot', 'pong']);
-  });
-
   it('tells the dashboard when a command is rejected', async () => {
     const dashSocket = await openDashboard();
     const dashboard = listen(dashSocket);
@@ -147,41 +111,43 @@ describeWithDb('realtime', (db) => {
   it('pauses, resumes and stops the game for every client', async () => {
     const dashSocket = await openDashboard();
     const dashboard = listen(dashSocket);
-    const overlay = listen(await openOverlay());
-    await overlay.next('state.snapshot');
+    const other = listen(await openDashboard());
+    await other.next('state.snapshot');
     send(dashSocket, { type: 'game.start', from: 'new' });
-    await overlay.next('round.started');
+    await other.next('round.started');
 
     send(dashSocket, { type: 'game.pause' });
-    expect((await overlay.next('game.paused')).remainingMs).toBeGreaterThan(0);
+    expect((await other.next('game.paused')).remainingMs).toBeGreaterThan(0);
     send(dashSocket, { type: 'game.resume' });
-    await overlay.next('game.resumed');
+    await other.next('game.resumed');
     send(dashSocket, { type: 'game.stop' });
-    expect((await overlay.next('state.snapshot', 3)).phase).toBe('idle');
+    expect((await other.next('state.snapshot', 3)).phase).toBe('idle');
     expect((await dashboard.next('state.snapshot', 3)).round).toBeNull();
   });
 
   it('closes a socket that sends a frame over the size limit', async () => {
-    const overlaySocket = await openOverlay();
-    await listen(overlaySocket).next('state.snapshot');
+    const dashSocket = await openDashboard();
+    await listen(dashSocket).next('state.snapshot');
     const closed = new Promise<number>((resolve) =>
-      overlaySocket.on('close', (code) => resolve(code)),
+      dashSocket.on('close', (code) => resolve(code)),
     );
-    overlaySocket.send('x'.repeat(5000));
+    dashSocket.send('x'.repeat(5000));
     expect(await closed).toBe(1009);
   });
 
-  it('caps the overlays of a channel', async () => {
-    const sockets = await Promise.all(Array.from({ length: 10 }, () => openOverlay()));
+  it('caps the tabs of a channel', async () => {
+    const sockets = await Promise.all(Array.from({ length: 5 }, () => openDashboard()));
     await Promise.all(sockets.map((socket) => listen(socket).next('state.snapshot')));
-    const extra = await openOverlay();
+    const extra = await openDashboard();
     const closed = new Promise<number>((resolve) => extra.on('close', (code) => resolve(code)));
     expect(await closed).toBe(1013);
   });
 
-  it('rate limits WebSocket upgrades by IP, across both endpoints', async () => {
-    // Malformed tokens: refused without a database query, so this is only the limit at work.
-    for (let i = 0; i < 60; i++) expect(await closeCodeOf(app, '/ws/overlay?token=bad')).toBe(4004);
+  it('rate limits WebSocket upgrades by IP, refused ones included', async () => {
+    // No Origin: refused before any database query, so this is only the limit at work.
+    for (let i = 0; i < 60; i++) {
+      await expect(app.injectWS('/ws/dashboard', { headers: { cookie } })).rejects.toThrow(/403/);
+    }
     await expect(
       app.injectWS('/ws/dashboard', { headers: { cookie, origin: ORIGIN } }),
     ).rejects.toThrow(/429/);

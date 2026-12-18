@@ -1,4 +1,4 @@
-import type { OverlayLayout } from '@palabreo/shared';
+import type { BoardLayout } from './layout';
 import { cx } from '../../design/cx';
 import { Panel } from '../../design/Panel';
 import { msUntil } from './clock';
@@ -12,7 +12,7 @@ import styles from './Board.module.css';
 
 export type BoardProps = {
   round: OverlayRound;
-  layout: OverlayLayout;
+  layout: BoardLayout;
   /** Local time of the current clock tick, and the server clock offset. */
   now: number;
   clockOffset: number;

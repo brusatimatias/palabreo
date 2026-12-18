@@ -91,7 +91,7 @@ export const DEFAULT_REGION_PROFILE: RegionProfileId = 'general';
 
 export type RegionProfile = {
   id: RegionProfileId;
-  /** Name shown in the selector and in the overlay's region badge. */
+  /** Name shown in the selector and in the game's region badge. */
   label: string;
   /** Help line shown under the option in the selector. */
   help: string;

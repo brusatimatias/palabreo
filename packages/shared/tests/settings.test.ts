@@ -8,7 +8,6 @@ describe('settingsSchema', () => {
       goalPercent: 60,
       lockSeconds: 15,
       dictionaryRegion: 'general',
-      overlayLayout: 'full',
       soundEnabled: true,
     });
   });
@@ -26,11 +25,12 @@ describe('settingsSchema', () => {
     expect(settingsSchema.safeParse(withValue(min + 0.5)).success).toBe(false);
   });
 
-  it('rejects unknown regions and layouts', () => {
+  it('rejects unknown regions and fields', () => {
     expect(
       settingsSchema.safeParse({ ...DEFAULT_SETTINGS, dictionaryRegion: 'es_XX' }).success,
     ).toBe(false);
-    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, overlayLayout: 'wide' }).success).toBe(
+    // The overlay layout is gone (§7.13): an old client sending it is refused, not ignored.
+    expect(settingsSchema.safeParse({ ...DEFAULT_SETTINGS, overlayLayout: 'full' }).success).toBe(
       false,
     );
   });

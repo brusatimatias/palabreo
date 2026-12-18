@@ -69,7 +69,6 @@ export async function insertStreamer(db: Database): Promise<string> {
       platformUserId: `user-${streamerCount}`,
       login: `dev${streamerCount}`,
       displayName: `Dev ${streamerCount}`,
-      overlayToken: `overlay-token-${streamerCount}`,
     })
     .returning({ id: streamers.id });
   if (!row) throw new Error('Inserting a streamer returned no row');

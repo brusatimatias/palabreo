@@ -9,12 +9,6 @@ export const SETTINGS_LIMITS = {
   lockSeconds: { min: 0, max: 60 },
 } as const;
 
-export const OVERLAY_LAYOUTS = ['full', 'compact'] as const;
-
-export const overlayLayoutSchema = z.enum(OVERLAY_LAYOUTS);
-
-export type OverlayLayout = z.infer<typeof overlayLayoutSchema>;
-
 const intInRange = ({ min, max }: { min: number; max: number }) =>
   z.number().int().min(min).max(max);
 
@@ -24,7 +18,6 @@ export const settingsSchema = z.strictObject({
   goalPercent: intInRange(SETTINGS_LIMITS.goalPercent),
   lockSeconds: intInRange(SETTINGS_LIMITS.lockSeconds),
   dictionaryRegion: regionProfileIdSchema,
-  overlayLayout: overlayLayoutSchema,
   soundEnabled: z.boolean(),
 });
 
@@ -48,6 +41,5 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   goalPercent: 60,
   lockSeconds: 15,
   dictionaryRegion: DEFAULT_REGION_PROFILE,
-  overlayLayout: 'full',
   soundEnabled: true,
 });

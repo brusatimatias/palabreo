@@ -1,6 +1,5 @@
 import {
   isRunningPhase,
-  OVERLAY_LAYOUTS,
   REGION_PROFILES,
   type RegionProfileId,
   SETTINGS_LIMITS,
@@ -139,27 +138,7 @@ export function SettingsSection() {
       </Panel>
 
       <Panel className={styles.group}>
-        <h2 className={styles.heading}>{text.overlay}</h2>
-        <fieldset className={styles.fieldset}>
-          <legend className={styles.legend}>{text.layout}</legend>
-          <div className={styles.choices}>
-            {OVERLAY_LAYOUTS.map((layout) => (
-              <label key={layout} className={styles.choice}>
-                <input
-                  type="radio"
-                  name={`${id}-layout`}
-                  value={layout}
-                  checked={settings.overlayLayout === layout}
-                  onChange={() => change({ overlayLayout: layout })}
-                />
-                <span>
-                  <span className={styles.choiceLabel}>{text.layoutOptions[layout].label}</span>
-                  <span className={styles.muted}>{text.layoutOptions[layout].help}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <h2 className={styles.heading}>{text.soundTitle}</h2>
         <label className={styles.toggle}>
           <input
             type="checkbox"

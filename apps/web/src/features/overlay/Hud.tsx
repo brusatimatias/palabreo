@@ -1,12 +1,12 @@
-import { getRegionProfile, type OverlayLayout, type RegionProfileId } from '@palabreo/shared';
+import { getRegionProfile, type RegionProfileId } from '@palabreo/shared';
 import { copy } from '../../copy';
 import { Badge } from '../../design/Badge';
 import { cx } from '../../design/cx';
-import { formatClock, LOW_TIME_MS } from './layout';
+import { type BoardLayout, formatClock, LOW_TIME_MS } from './layout';
 import styles from './Hud.module.css';
 
 export type HudProps = {
-  layout: OverlayLayout;
+  layout: BoardLayout;
   level: number;
   region: RegionProfileId;
   /** Time left in the round, already converted to local time. */

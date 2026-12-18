@@ -1,4 +1,5 @@
-import type { OverlayLayout, RankingEntry } from '@palabreo/shared';
+import type { RankingEntry } from '@palabreo/shared';
+import type { BoardLayout } from './layout';
 import { copy } from '../../copy';
 import { cx } from '../../design/cx';
 import { truncateName } from '../../design/letters';
@@ -12,7 +13,7 @@ import styles from './EndScreen.module.css';
 const TOP_LISTED = 3;
 
 export type EndScreenProps = {
-  layout: OverlayLayout;
+  layout: BoardLayout;
   levelEnd: OverlayLevelEnd | null;
   gameOver: OverlayGameOver | null;
   now: number;

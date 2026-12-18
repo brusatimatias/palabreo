@@ -13,7 +13,6 @@ function toSettings(row: SettingsRow): Settings {
     goalPercent: row.goalPercent,
     lockSeconds: row.lockSeconds,
     dictionaryRegion: row.dictionaryRegion,
-    overlayLayout: row.overlayLayout,
     soundEnabled: row.soundEnabled,
   };
 }

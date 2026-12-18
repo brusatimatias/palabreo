@@ -1,4 +1,4 @@
-import type { OverlayLayout } from '@palabreo/shared';
+import type { BoardLayout } from './layout';
 import { type CSSProperties, useLayoutEffect, useRef } from 'react';
 import { copy } from '../../copy';
 import { cx } from '../../design/cx';
@@ -12,7 +12,7 @@ export const SHUFFLE_MS = 400;
 /** With reduced motion every animation becomes a 150 ms fade (§7.7). */
 export const REDUCED_FADE_MS = 150;
 
-export type LettersProps = { tiles: LetterTile[]; layout: OverlayLayout };
+export type LettersProps = { tiles: LetterTile[]; layout: BoardLayout };
 
 /**
  * The round's seed letters as big tiles (§7.5): L in `full`, M in the 640 px column. They enter

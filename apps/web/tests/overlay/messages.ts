@@ -34,7 +34,7 @@ export function snapshot(
     serverNow: T0,
     phase: 'idle',
     connection: 'connected',
-    overlay: { layout: 'full', soundEnabled: true },
+    soundEnabled: true,
     round: null,
     levelEnd: null,
     gameOver: null,

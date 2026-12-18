@@ -70,14 +70,14 @@ describe('SettingsSection', () => {
 
     fireEvent.change(slider(text.goalPercent), { target: { value: '65' } });
     fireEvent.change(slider(text.goalPercent), { target: { value: '80' } });
-    fireEvent.click(screen.getByRole('radio', { name: /Compacto/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: text.sound }));
     // On screen at once, before the save.
     expect(screen.getByText(text.goalPercentValue(80))).toBeTruthy();
     expect(screen.getByText(text.status.saving)).toBeTruthy();
 
     await screen.findByText(text.status.saved, undefined, { timeout: 2000 });
     expect(sentBodies(fetchMock, '/api/settings', 'PATCH')).toEqual([
-      { goalPercent: 80, overlayLayout: 'compact' },
+      { goalPercent: 80, soundEnabled: false },
     ]);
   });
 

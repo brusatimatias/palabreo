@@ -1,8 +1,12 @@
-import type { OverlayLayout } from '@palabreo/shared';
-
 /** The overlay's design canvas (§7.6): everything is drawn in these pixels, then scaled. */
 export const CANVAS_WIDTH = 1920;
 export const CANVAS_HEIGHT = 1080;
+
+/**
+ * The board's two arrangements: `full` across the top, `compact` as a narrow column. The game
+ * page's fluid layout replaces them (§7.13, plan step 12).
+ */
+export type BoardLayout = 'full' | 'compact';
 
 /** Scale that fits the canvas inside a viewport without cropping. */
 export function canvasScale(width: number, height: number): number {
@@ -14,7 +18,7 @@ export function canvasScale(width: number, height: number): number {
  * Columns for the answer slots, so they never scroll (§7.6): 2 to 4 in `full` by answer count
  * (boards have 15–40); always 2 in the 640 px `compact` column, which has the height instead.
  */
-export function slotColumns(count: number, layout: OverlayLayout): number {
+export function slotColumns(count: number, layout: BoardLayout): number {
   if (layout === 'compact') return 2;
   if (count <= 12) return 2;
   if (count <= 24) return 3;

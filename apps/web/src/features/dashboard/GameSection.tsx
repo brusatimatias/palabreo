@@ -5,11 +5,10 @@ import { useDashboard } from './context';
 import { GameControls } from './GameControls';
 import styles from './GameSection.module.css';
 import { GameStatus } from './GameStatus';
-import { OverlayPreview } from './OverlayPreview';
 import { Ranking } from './Ranking';
 import { Section } from './Section';
 
-/** "Partida" (§7.9): chat status, game controls, live preview and ranking. */
+/** "Partida" (§7.9): chat status, game controls and ranking. */
 export function GameSection() {
   const { me, game, socketStatus, send, dismissRejection } = useDashboard();
   const synced = game.game.synced;
@@ -38,10 +37,7 @@ export function GameSection() {
         </p>
       )}
       <div className={styles.columns}>
-        <div className={styles.main}>
-          <OverlayPreview overlayUrl={me.overlayUrl} />
-          {import.meta.env.DEV && <ChatSimulator />}
-        </div>
+        <div className={styles.main}>{import.meta.env.DEV && <ChatSimulator />}</div>
         <Ranking ranking={game.ranking} />
       </div>
     </Section>

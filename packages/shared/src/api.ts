@@ -18,8 +18,6 @@ export const meResponseSchema = z.object({
   login: z.string().min(1),
   displayName: z.string().min(1),
   avatarUrl: z.url().nullable(),
-  /** URL to paste in OBS; it grants read-only access to the game (§5.3). */
-  overlayUrl: z.url(),
 });
 
 export type MeResponse = z.infer<typeof meResponseSchema>;
@@ -30,11 +28,6 @@ export const regionsResponseSchema = z.array(
 );
 
 export type RegionsResponse = z.infer<typeof regionsResponseSchema>;
-
-/** `POST /api/overlay-token/rotate`: the new overlay URL; the old one stops working. */
-export const overlayTokenRotateResponseSchema = z.object({ overlayUrl: z.url() });
-
-export type OverlayTokenRotateResponse = z.infer<typeof overlayTokenRotateResponseSchema>;
 
 /**
  * Why a platform login didn't finish; the OAuth callback redirects to `/dashboard?login=<reason>`

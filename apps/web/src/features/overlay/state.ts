@@ -6,7 +6,6 @@ import type {
   FoundWord,
   GameOverReason,
   GamePhase,
-  OverlayLayout,
   Player,
   RankingEntry,
   RegionProfileId,
@@ -76,7 +75,6 @@ export type OverlayState = {
   clockOffset: number;
   phase: GamePhase;
   chat: ConnectionStatus;
-  layout: OverlayLayout;
   soundEnabled: boolean;
   round: OverlayRound | null;
   levelEnd: OverlayLevelEnd | null;
@@ -95,7 +93,6 @@ export const initialOverlayState: OverlayState = {
   clockOffset: 0,
   phase: 'idle',
   chat: 'disconnected',
-  layout: 'full',
   soundEnabled: true,
   round: null,
   levelEnd: null,
@@ -151,8 +148,7 @@ function applyMessage(
         roundKey: same ? state.roundKey : state.roundKey + 1,
         phase: message.phase,
         chat: message.connection,
-        layout: message.overlay.layout,
-        soundEnabled: message.overlay.soundEnabled,
+        soundEnabled: message.soundEnabled,
         round,
         levelEnd: message.levelEnd && withoutMissed(message.levelEnd),
         gameOver: message.gameOver,

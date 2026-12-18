@@ -16,7 +16,7 @@ import styles from './Dashboard.module.css';
  * section of the URL, all sharing the session and the live game.
  */
 export function Dashboard() {
-  const { session, refresh, update, clear } = useSession();
+  const { session, refresh, clear } = useSession();
   const reload = useCallback(() => refresh(), [refresh]);
 
   switch (session.status) {
@@ -38,18 +38,17 @@ export function Dashboard() {
     case 'anonymous':
       return <LoginScreen onLoggedIn={reload} />;
     case 'ready':
-      return <DashboardShell me={session.me} refresh={reload} update={update} clear={clear} />;
+      return <DashboardShell me={session.me} refresh={reload} clear={clear} />;
   }
 }
 
 type DashboardShellProps = {
   me: MeResponse;
   refresh: () => Promise<void>;
-  update: (patch: Partial<MeResponse>) => void;
   clear: () => void;
 };
 
-function DashboardShell({ me, refresh, update, clear }: DashboardShellProps) {
+function DashboardShell({ me, refresh, clear }: DashboardShellProps) {
   const { state, status, send, dismissRejection } = useDashboardGame();
 
   // A socket that keeps failing may mean the session expired: `/api/me` tells, and a 401 brings
@@ -72,7 +71,6 @@ function DashboardShell({ me, refresh, update, clear }: DashboardShellProps) {
 
   const context: DashboardContext = {
     me,
-    updateMe: update,
     logOut,
     checkSession,
     game: state,

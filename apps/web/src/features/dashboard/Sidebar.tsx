@@ -7,13 +7,12 @@ import styles from './Sidebar.module.css';
 const SECTIONS = [
   { to: '/dashboard', label: copy.dashboard.nav.game, end: true },
   { to: '/dashboard/configuracion', label: copy.dashboard.nav.settings, end: false },
-  { to: '/dashboard/overlay', label: copy.dashboard.nav.overlay, end: false },
   { to: '/dashboard/cuenta', label: copy.dashboard.nav.account, end: false },
 ] as const;
 
 export type SidebarProps = { displayName: string };
 
-/** Navy-800 side bar with the four sections (§7.9); a top bar on narrow screens. */
+/** Navy-800 side bar with the sections (§7.9); a top bar on narrow screens. */
 export function Sidebar({ displayName }: SidebarProps) {
   return (
     <aside className={styles.sidebar}>

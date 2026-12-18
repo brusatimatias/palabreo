@@ -1,14 +1,14 @@
-import type { OverlayLayout, SlotState } from '@palabreo/shared';
+import type { SlotState } from '@palabreo/shared';
 import type { CSSProperties } from 'react';
 import { copy } from '../../copy';
 import { AnswerSlot } from '../../design/AnswerSlot';
 import { cx } from '../../design/cx';
-import { slotColumns, slotRows } from './layout';
+import { type BoardLayout, slotColumns, slotRows } from './layout';
 import styles from './Slots.module.css';
 
 export type SlotsProps = {
   slots: SlotState[];
-  layout: OverlayLayout;
+  layout: BoardLayout;
   /** Slots found live in this round: only they animate. */
   liveFound: readonly number[];
 };

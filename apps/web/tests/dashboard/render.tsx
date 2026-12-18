@@ -15,13 +15,11 @@ export const me: MeResponse = {
   login: 'dev',
   displayName: 'Streamer de prueba',
   avatarUrl: null,
-  overlayUrl: 'http://localhost:5173/overlay/old-token',
 };
 
 export function dashboardContext(overrides: Partial<DashboardContext> = {}): DashboardContext {
   return {
     me,
-    updateMe: vi.fn(),
     logOut: vi.fn(() => Promise.resolve()),
     checkSession: vi.fn(),
     game: { ...initialDashboardState, game: { ...initialOverlayState, synced: true } },

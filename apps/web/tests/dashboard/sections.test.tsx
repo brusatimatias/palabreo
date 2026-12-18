@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copy } from '../../src/copy';
 import { AccountSection } from '../../src/features/dashboard/AccountSection';
 import { GameSection } from '../../src/features/dashboard/GameSection';
-import { OverlaySection } from '../../src/features/dashboard/OverlaySection';
 import { type DashboardState, initialDashboardState } from '../../src/features/dashboard/state';
 import { initialOverlayState, type OverlayState } from '../../src/features/overlay/state';
 import { juli } from '../overlay/messages';
@@ -99,7 +98,7 @@ describe('GameSection', () => {
     expect(screen.getByRole('alert').textContent).toBe(gameText.rejected.noSavedGame);
   });
 
-  it('shows the ranking and the live overlay preview', () => {
+  it('shows the ranking', () => {
     renderSection(
       <GameSection />,
       dashboardContext({
@@ -108,7 +107,6 @@ describe('GameSection', () => {
     );
     const row = screen.getByRole('row', { name: /@juli/ });
     expect(within(row).getByText('12')).toBeTruthy();
-    expect(screen.getByTitle(gameText.preview).getAttribute('src')).toBe('/overlay/old-token');
   });
 
   it('sends simulated chat messages (development only)', async () => {
@@ -141,61 +139,6 @@ describe('GameSection', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: gameText.simulator.send }));
     expect((await screen.findByRole('alert')).textContent).toBe(gameText.simulator.notConnected);
-  });
-});
-
-describe('OverlaySection', () => {
-  const text = copy.dashboard.overlay;
-
-  it('hides the URL until "Mostrar"', () => {
-    renderSection(<OverlaySection />);
-    expect(screen.queryByDisplayValue(me.overlayUrl)).toBeNull();
-    expect(screen.getByText(text.hidden)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: text.show }));
-    expect(screen.getByDisplayValue(me.overlayUrl)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: text.hide }));
-    expect(screen.queryByDisplayValue(me.overlayUrl)).toBeNull();
-  });
-
-  it('copies the URL even while hidden', async () => {
-    const writeText = vi.fn(() => Promise.resolve());
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    renderSection(<OverlaySection />);
-    fireEvent.click(screen.getByRole('button', { name: text.copy }));
-    expect(await screen.findByRole('button', { name: text.copied })).toBeTruthy();
-    expect(writeText).toHaveBeenCalledWith(me.overlayUrl);
-  });
-
-  it('lists the OBS steps', () => {
-    renderSection(<OverlaySection />);
-    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(text.steps);
-  });
-
-  it('regenerates the URL only after confirming', async () => {
-    const newUrl = 'http://localhost:5173/overlay/new-token';
-    const fetchMock = mockFetch(() => jsonResponse({ overlayUrl: newUrl }));
-    const context = renderSection(<OverlaySection />);
-
-    fireEvent.click(screen.getByRole('button', { name: text.regenerate }));
-    expect(screen.getByRole('alertdialog').textContent).toContain(text.confirm);
-    expect(document.activeElement?.textContent).toBe(text.confirmYes);
-    fireEvent.click(screen.getByRole('button', { name: text.confirmNo }));
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: text.regenerate }));
-    fireEvent.click(screen.getByRole('button', { name: text.confirmYes }));
-    expect(await screen.findByText(text.regenerated)).toBeTruthy();
-    expect(sentBodies(fetchMock, '/api/overlay-token/rotate', 'POST')).toEqual([undefined]);
-    expect(context.updateMe).toHaveBeenCalledWith({ overlayUrl: newUrl });
-  });
-
-  it('says when regenerating failed', async () => {
-    mockFetch(() => jsonResponse({ error: 'INTERNAL' }, 500));
-    const context = renderSection(<OverlaySection />);
-    fireEvent.click(screen.getByRole('button', { name: text.regenerate }));
-    fireEvent.click(screen.getByRole('button', { name: text.confirmYes }));
-    expect((await screen.findByRole('alert')).textContent).toBe(text.regenerateFailed);
-    expect(context.updateMe).not.toHaveBeenCalled();
   });
 });
 

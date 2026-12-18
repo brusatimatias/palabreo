@@ -57,8 +57,8 @@ describe('client IP for rate limiting', () => {
     await build(0);
     await exhaust(() => undefined);
     expect(await login()).toBe(429);
-    // The upgrade budget is untouched: the overlay endpoint answers instead of 429.
-    const upgrade = await app.inject({ url: '/ws/overlay?token=bad' });
+    // The upgrade budget is untouched: the WebSocket endpoint answers instead of 429.
+    const upgrade = await app.inject({ url: '/ws/dashboard' });
     expect(upgrade.statusCode).not.toBe(429);
   });
 });
