@@ -4,7 +4,7 @@ import { loadEnv } from './config/env';
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 const env = loadEnv();
-const app = await buildApp(env);
+const app = await buildApp(env, { sweepKickSubscriptions: true });
 
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {

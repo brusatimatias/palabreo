@@ -9,20 +9,45 @@
 //   proves the event comes from Kick. The broadcaster must be one of the channels connected
 //   here, or the event is dropped: that map is the access gate.
 // - disconnect: forgets the channel at once and deletes the subscription (best effort).
-//
-// Orphan subscriptions after a crash are cleaned on boot in step 13 (§12).
-import type { ChatMessage } from '@palabreo/shared';
+// - Boot (§12): `sweepOrphans` deletes the subscriptions a previous run left behind, with the app
+//   access token; connects wait for it, so it never deletes one they reuse.
+// - Kick drops the subscriptions of an app whose webhook keeps failing for over a day, and says
+//   nothing (https://docs.kick.com/events/webhook-security): while channels are connected their
+//   subscriptions are checked every SUBSCRIPTION_CHECK_MS, and a missing one forgets the channel
+//   and reports `error`, so the channel lifecycle connects it again.
+import type { ChatMessage, ConnectionStatus } from '@palabreo/shared';
 import { KickApiError } from '../../auth/kick-oauth';
 import { ChatAuthError, type ChatAdapter, type ConnectedChannel } from '../types';
 import type { KickApi } from './api';
+import type { KickAppTokenProvider } from './app-token';
 import type { KickTokens } from './tokens';
 import { type KickChatMessageEvent, toChatMessage } from './webhook';
 
+/** How often the connected channels' subscriptions are checked (Kick drops them after a day). */
+export const SUBSCRIPTION_CHECK_MS = 10 * 60_000;
+
+/** Subscription ids per DELETE request, so the query string stays short. */
+const UNSUBSCRIBE_BATCH = 50;
+
+export type KickInterval = { cancel(): void };
+
 export type KickChatAdapterOptions = {
   tokens: Pick<KickTokens, 'accessToken' | 'refresh'>;
-  api: Pick<KickApi, 'findChatSubscription' | 'subscribeToChat' | 'unsubscribe'>;
+  api: Pick<
+    KickApi,
+    'findChatSubscription' | 'listChatSubscriptions' | 'subscribeToChat' | 'unsubscribe'
+  >;
+  /** For the boot sweep and the subscription checks; without it neither runs. */
+  appToken?: KickAppTokenProvider;
   /** Logged by the caller; never carries a token. */
   onError: (channelId: string, error: unknown) => void;
+  every?: (callback: () => void, intervalMs: number) => KickInterval;
+};
+
+const defaultEvery = (callback: () => void, intervalMs: number): KickInterval => {
+  const handle = setInterval(callback, intervalMs);
+  handle.unref();
+  return { cancel: () => clearInterval(handle) };
 };
 
 type KickChannel = { channelId: string; subscriptionId: string };
@@ -36,8 +61,48 @@ export class KickChatAdapter implements ChatAdapter {
   /** Connects in flight; a disconnect meanwhile cancels them. */
   private readonly connecting = new Map<string, { cancelled: boolean }>();
   private readonly messageHandlers: ((message: ChatMessage) => void)[] = [];
+  private readonly statusHandlers: ((channelId: string, status: ConnectionStatus) => void)[] = [];
+  /** The boot sweep, while it runs: connects wait for it. */
+  private sweeping: Promise<unknown> | null = null;
+  private checks: KickInterval | null = null;
+  private checking = false;
+  private readonly every: NonNullable<KickChatAdapterOptions['every']>;
 
-  constructor(private readonly options: KickChatAdapterOptions) {}
+  constructor(private readonly options: KickChatAdapterOptions) {
+    this.every = options.every ?? defaultEvery;
+  }
+
+  onStatusChange(handler: (channelId: string, status: ConnectionStatus) => void): void {
+    this.statusHandlers.push(handler);
+  }
+
+  /**
+   * Deletes the chat subscriptions a previous run left behind (§12): run on boot, before any
+   * channel connects, so every subscription of the app is an orphan except the ones connected
+   * meanwhile. Resolves with how many were deleted; rejects when Kick fails (connects go on).
+   */
+  sweepOrphans(): Promise<number> {
+    const { appToken } = this.options;
+    if (!appToken) return Promise.resolve(0);
+    const sweep = (async () => {
+      const subscriptions = await this.withAppToken((token) =>
+        this.options.api.listChatSubscriptions(token),
+      );
+      const inUse = new Set([...this.channels.values()].map((entry) => entry.subscriptionId));
+      const orphans = subscriptions.map(({ id }) => id).filter((id) => !inUse.has(id));
+      for (let start = 0; start < orphans.length; start += UNSUBSCRIBE_BATCH) {
+        const batch = orphans.slice(start, start + UNSUBSCRIBE_BATCH);
+        await this.withAppToken((token) => this.options.api.unsubscribe(token, batch));
+      }
+      return orphans.length;
+    })();
+    const settled = sweep.catch(() => undefined);
+    this.sweeping = settled;
+    void settled.then(() => {
+      if (this.sweeping === settled) this.sweeping = null;
+    });
+    return sweep;
+  }
 
   onMessage(handler: (message: ChatMessage) => void): void {
     this.messageHandlers.push(handler);
@@ -53,6 +118,7 @@ export class KickChatAdapter implements ChatAdapter {
     this.connecting.set(channel.channelId, attempt);
     let subscriptionId: string;
     try {
+      if (this.sweeping) await this.sweeping;
       subscriptionId = await this.withToken(channel.channelId, async (token) => {
         const existing = await this.options.api.findChatSubscription(token, channel.platformUserId);
         return existing ?? (await this.options.api.subscribeToChat(token));
@@ -69,6 +135,7 @@ export class KickChatAdapter implements ChatAdapter {
     }
     this.channels.set(channel.platformUserId, { channelId: channel.channelId, subscriptionId });
     this.broadcasters.set(channel.channelId, channel.platformUserId);
+    this.startChecks();
   }
 
   async disconnect(channelId: string): Promise<void> {
@@ -80,13 +147,49 @@ export class KickChatAdapter implements ChatAdapter {
     // Forget it first: from now on its events are dropped, whatever Kick answers.
     this.broadcasters.delete(channelId);
     this.channels.delete(broadcasterId);
+    this.stopChecksIfIdle();
     if (entry) await this.unsubscribe(channelId, entry.subscriptionId);
   }
 
-  /** Forgets every channel (server shutdown); their subscriptions are reused on the next run. */
+  /** Forgets every channel (server shutdown); the next run's boot sweep deletes them. */
   disconnectAll(): void {
     this.channels.clear();
     this.broadcasters.clear();
+    this.stopChecksIfIdle();
+  }
+
+  /**
+   * One check of the connected channels' subscriptions (§12): a channel whose subscription Kick
+   * dropped is forgotten and reported as `error`. A failed lookup changes nothing.
+   */
+  async checkSubscriptions(): Promise<void> {
+    if (!this.options.appToken || this.checking) return;
+    this.checking = true;
+    try {
+      for (const [broadcasterId, entry] of [...this.channels]) {
+        let ids: string[];
+        try {
+          const found = await this.withAppToken((token) =>
+            this.options.api.listChatSubscriptions(token, broadcasterId),
+          );
+          ids = found.map(({ id }) => id);
+        } catch (error) {
+          this.options.onError(entry.channelId, error);
+          continue;
+        }
+        // Disconnected or connected again during the lookup: nothing to judge.
+        if (this.channels.get(broadcasterId) !== entry || ids.includes(entry.subscriptionId)) {
+          continue;
+        }
+        this.channels.delete(broadcasterId);
+        this.broadcasters.delete(entry.channelId);
+        this.options.onError(entry.channelId, new Error('Kick dropped the chat subscription'));
+        for (const handler of this.statusHandlers) handler(entry.channelId, 'error');
+      }
+    } finally {
+      this.checking = false;
+      this.stopChecksIfIdle();
+    }
   }
 
   isConnected(channelId: string): boolean {
@@ -113,6 +216,30 @@ export class KickChatAdapter implements ChatAdapter {
       await this.options.api.unsubscribe(token, [subscriptionId]);
     } catch (error) {
       this.options.onError(channelId, error);
+    }
+  }
+
+  private startChecks(): void {
+    if (this.checks || !this.options.appToken) return;
+    this.checks = this.every(() => void this.checkSubscriptions(), SUBSCRIPTION_CHECK_MS);
+  }
+
+  private stopChecksIfIdle(): void {
+    if (this.channels.size > 0 || !this.checks) return;
+    this.checks.cancel();
+    this.checks = null;
+  }
+
+  /** Runs a Kick call with the app token; a 401 asks for a new one and retries once. */
+  private async withAppToken<T>(call: (token: string) => Promise<T>): Promise<T> {
+    const provider = this.options.appToken;
+    if (!provider) throw new Error('No Kick app token');
+    try {
+      return await call(await provider.get());
+    } catch (error) {
+      if (!(error instanceof KickApiError) || error.status !== 401) throw error;
+      provider.invalidate();
+      return call(await provider.get());
     }
   }
 

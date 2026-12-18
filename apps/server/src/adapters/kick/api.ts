@@ -1,7 +1,8 @@
 // Kick event subscriptions (https://docs.kick.com/events/subscribe-to-events, checked
 // 2026-12-17). With a user access token (`events:subscribe`) Kick infers the broadcaster from the
 // token, so a streamer can only subscribe to their own chat. Events are delivered to the webhook
-// URL set in the Kick app's settings (one per app): there is no per-subscription URL.
+// URL set in the Kick app's settings (one per app): there is no per-subscription URL. The app
+// access token may list, create and delete subscriptions too (checked 2026-12-18).
 import { z } from 'zod';
 import { KickApiError } from '../../auth/kick-oauth';
 import { CHAT_MESSAGE_EVENT } from './webhook';
@@ -34,6 +35,8 @@ const subscribeResponseSchema = z.object({
   ),
 });
 
+export type KickChatSubscription = { id: string; broadcasterId: string };
+
 /** Kick answered 200 but didn't create the subscription; the message is Kick's, never a token. */
 export class KickSubscriptionError extends Error {
   constructor(reason: string) {
@@ -57,25 +60,34 @@ export function createKickApi(fetchImpl: typeof fetch = fetch) {
     return response;
   }
 
-  return {
+  const api = {
     /**
-     * The id of the channel's chat subscription, if it already has one (a previous run's). The
-     * docs don't say so, but the list should hold only this app's subscriptions (check it on the
-     * first real run).
+     * This app's `chat.message.sent` subscriptions, of one broadcaster or (no filter) of every
+     * channel. Both tokens are accepted: the user's for its own channel, the app's for any. The
+     * docs list no pagination, and don't say that an unfiltered list with the app token holds
+     * every subscription of the app (check it on the first real run).
      */
-    async findChatSubscription(accessToken: string, broadcasterId: string): Promise<string | null> {
+    async listChatSubscriptions(
+      accessToken: string,
+      broadcasterId?: string,
+    ): Promise<KickChatSubscription[]> {
       const url = new URL(KICK_SUBSCRIPTIONS_URL);
-      url.searchParams.set('broadcaster_user_id', broadcasterId);
+      if (broadcasterId !== undefined) url.searchParams.set('broadcaster_user_id', broadcasterId);
       const response = await request('subscriptions list', accessToken, url.toString(), {});
       const { data } = listResponseSchema.parse(await response.json());
-      const found = data.find(
-        (subscription) =>
-          subscription.event === CHAT_MESSAGE_EVENT.type &&
-          String(subscription.version) === CHAT_MESSAGE_EVENT.version &&
-          String(subscription.broadcaster_user_id) === broadcasterId &&
-          (subscription.method === undefined || subscription.method === 'webhook'),
-      );
-      return found?.id ?? null;
+      return data
+        .filter(
+          (subscription) =>
+            subscription.event === CHAT_MESSAGE_EVENT.type &&
+            String(subscription.version) === CHAT_MESSAGE_EVENT.version &&
+            (subscription.method === undefined || subscription.method === 'webhook') &&
+            (broadcasterId === undefined ||
+              String(subscription.broadcaster_user_id) === broadcasterId),
+        )
+        .map((subscription) => ({
+          id: subscription.id,
+          broadcasterId: String(subscription.broadcaster_user_id),
+        }));
     },
 
     /** Subscribes the token's own channel to `chat.message.sent`; returns the subscription id. */
@@ -103,5 +115,12 @@ export function createKickApi(fetchImpl: typeof fetch = fetch) {
       for (const id of subscriptionIds) url.searchParams.append('id', id);
       await request('unsubscribe', accessToken, url.toString(), { method: 'DELETE' });
     },
+
+    /** The id of the channel's chat subscription, if it already has one (a previous run's). */
+    async findChatSubscription(accessToken: string, broadcasterId: string): Promise<string | null> {
+      const [found] = await api.listChatSubscriptions(accessToken, broadcasterId);
+      return found?.id ?? null;
+    },
   };
+  return api;
 }

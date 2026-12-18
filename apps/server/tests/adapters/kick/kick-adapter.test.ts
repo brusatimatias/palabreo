@@ -22,6 +22,9 @@ function setup() {
     findChatSubscription: vi.fn((_token: string, _broadcasterId: string) =>
       Promise.resolve<string | null>(null),
     ),
+    listChatSubscriptions: vi.fn((_token: string, _broadcasterId?: string) =>
+      Promise.resolve<{ id: string; broadcasterId: string }[]>([]),
+    ),
     subscribeToChat: vi.fn((_token: string) => Promise.resolve('sub-1')),
     unsubscribe: vi.fn((_token: string, _ids: string[]) => Promise.resolve()),
   };

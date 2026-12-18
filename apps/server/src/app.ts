@@ -17,6 +17,7 @@ import { registerOriginCheck } from './auth/origin';
 import { registerSession } from './auth/session';
 import { createTokenCipher } from './auth/token-cipher';
 import { createKickOAuth } from './auth/kick-oauth';
+import { createKickAppTokenProvider } from './adapters/kick/app-token';
 import { createTwitchOAuth } from './auth/twitch-oauth';
 import type { Env } from './config/env';
 import { createDb, type Database } from './db/client';
@@ -77,6 +78,11 @@ export type AppOptions = {
   db?: Database;
   /** HTTP client for Twitch's and Kick's APIs; tests answer for them with a fake. */
   fetch?: typeof fetch;
+  /**
+   * Deletes the Kick chat subscriptions a previous run left behind, once the app is ready (§12).
+   * Only the real server (`index.ts`) turns it on: tests don't expect those Kick requests.
+   */
+  sweepKickSubscriptions?: boolean;
 };
 
 export async function buildApp(env: Env, options: AppOptions = {}): Promise<FastifyInstance> {
@@ -233,8 +239,21 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
           oauth: kickOAuth,
         }),
         api: createKickApi(options.fetch),
+        appToken: createKickAppTokenProvider(kickOAuth),
         onError: (channelId, error) => app.log.warn({ err: error, channelId }, 'kick chat'),
       });
+      if (options.sweepKickSubscriptions) {
+        app.addHook('onReady', (done) => {
+          // In the background: Kick may be slow, and connects wait for the sweep anyway.
+          kickAdapter
+            .sweepOrphans()
+            .then((count) => app.log.info({ count }, 'kick orphan subscriptions deleted'))
+            .catch((error: unknown) =>
+              app.log.warn({ err: error }, 'kick orphan subscriptions sweep failed'),
+            );
+          done();
+        });
+      }
       app.addHook('onClose', (_instance, done) => {
         kickAdapter.disconnectAll();
         done();
