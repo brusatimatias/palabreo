@@ -5,7 +5,9 @@ import { loadEnv } from './config/env';
 const SHUTDOWN_TIMEOUT_MS = 9_000;
 
 const env = loadEnv();
-const app = await buildApp(env, { sweepKickSubscriptions: true });
+// The Kick sweep deletes every chat subscription of the Kick app: only production runs it, so a
+// local server sharing the app's credentials never silences the live one (§12).
+const app = await buildApp(env, { sweepKickSubscriptions: env.NODE_ENV === 'production' });
 
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {

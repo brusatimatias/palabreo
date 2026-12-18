@@ -220,7 +220,8 @@ export class GameEngine {
       game.timer?.cancel();
       game.timer = null;
     }
-    // A queued command may start more writes: wait until nothing is left (a few rounds at most).
+    // A queued command may start more writes: wait until nothing is left. Past a few rounds it
+    // gives up and the close goes on; index.ts bounds the whole shutdown anyway.
     for (let round = 0; round < 5; round++) {
       const work = [...this.queues.values(), ...this.pending];
       if (work.length === 0) return;

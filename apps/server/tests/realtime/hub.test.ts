@@ -125,4 +125,47 @@ describe('RealtimeHub', () => {
     failing.emit('error', new Error('ECONNRESET'));
     expect(errors).toEqual([new Error('ECONNRESET')]);
   });
+
+  it('reports a channel emptied only when its last socket closes (§12)', async () => {
+    const { hub, socket } = setup();
+    const emptied: string[] = [];
+    hub.onChannelEmptied((channelId) => emptied.push(channelId));
+    const first = socket();
+    const second = socket();
+    await hub.connect('c1', asWs(first));
+    await hub.connect('c1', asWs(second));
+
+    first.close(1001);
+    expect(emptied).toEqual([]);
+    second.terminate();
+    expect(emptied).toEqual(['c1']);
+  });
+
+  it('forgets the status of a channel without sockets only', async () => {
+    const { hub, socket } = setup();
+    hub.setConnectionStatus('c1', 'connected');
+    const page = socket();
+    await hub.connect('c1', asWs(page));
+    hub.forgetChannel('c1');
+    expect(hub.connectionStatus('c1')).toBe('connected');
+
+    page.close(1001);
+    hub.forgetChannel('c1');
+    expect(hub.connectionStatus('c1')).toBe('disconnected');
+  });
+
+  it('announces a restart to every connected channel before closing them', async () => {
+    const { hub, socket } = setup();
+    const one = socket();
+    const two = socket();
+    await hub.connect('c1', asWs(one));
+    await hub.connect('c2', asWs(two));
+    hub.announceRestart();
+    hub.closeAll();
+
+    for (const page of [one, two]) {
+      expect(page.sent.at(-1)).toEqual({ type: 'connection.status', status: 'restarting' });
+      expect(page.closedWith).toBe(1001);
+    }
+  });
 });

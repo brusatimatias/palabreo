@@ -19,7 +19,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 10 | Twitch | `twitch` | ✅ |
 | 11 | Kick | `kick` | ✅ |
 | 12 | Game page (replaces the overlay) | `game-page` | ✅ |
-| 13 | Lifecycle and restarts | `lifecycle` | ⬜ |
+| 13 | Lifecycle and restarts | `lifecycle` | ✅ |
 | 14 | Landing | `landing` | ⬜ |
 | 15 | Deploy and acceptance | `deploy` | ⬜ |
 
@@ -152,6 +152,12 @@ Spec: §12.
 - SIGTERM: `connection.status: restarting`, save pending snapshots, close in < 10 s.
 - Notes from step 6: today `ChatService.connect` runs when a dashboard opens and nothing disconnects; build the idle teardown on `hub.clientCount` + the engine state, call `ChatService.disconnect`, and drop the channel's entry from the hub's `connections` map. Offer a retry after an `error` status (today only a new dashboard connection retries).
 - Tests: subscription manager timing, restore from snapshot.
+- Progress (2026-12-18), by sub-step:
+  1. `realtime/channel-lifecycle.ts`: the one place that connects a channel's chat (game page opening, game starting) and tears it down after 5 min with no game and no page (chat unsubscribed, idle game released from the engine, hub status forgotten); a page opening during a teardown waits for it. A chat `error` is retried on its own (5 s, 15 s, 30 s, then every 60 s) while the channel is active, never an `authError` (decided instead of a retry button, §12).
+  2. Kick: app access token (`client_credentials`, memory only); boot sweep of orphan chat subscriptions (connects wait for it; only the production server runs it, `sweepKickSubscriptions`: it deletes every subscription of the Kick app); every 10 min while channels are connected, a dropped subscription forgets the channel and reports `error`, so the lifecycle subscribes again. Unconfirmed until the first real run: that the unfiltered list with the app token holds every subscription of the app, and that the app token can delete the ones made with a user token.
+  3. SIGTERM: the lifecycle stops, the pages get `restarting` and are closed, the engine stops its timers and chat and waits for queued commands and writes in flight; the process exits after 9 s at most. Kick subscriptions aren't deleted on shutdown (the next boot sweeps them).
+  4. "Continuar desde el nivel X" already worked from step 9; the game area now shows "Reiniciando el servidor…" instead of the lost round (no countdown) between `restarting` and the new server's snapshot (§7.6).
+  5. Tests: lifecycle timing and retries, hub (emptied channel, forget, restart notice), engine (`release`, shutdown waiting for writes), Kick (app token, unfiltered list, sweep, subscription checks), restart end to end (graceful shutdown, continue from the saved level with its ranking), the game area while restarting. SPEC §5.1, §7.6 and §12 updated.
 
 ## 14. Landing
 Spec: §7.10.

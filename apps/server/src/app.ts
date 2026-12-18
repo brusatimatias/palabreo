@@ -274,7 +274,8 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     lifecycle = channelLifecycle;
     // Graceful shutdown (§12), before the database closes: no more teardowns, the pages hear
     // `restarting` and are closed, then the game timers stop and the writes in flight finish.
-    // index.ts bounds the whole close to 10 s.
+    // index.ts bounds the whole close to 10 s. This hook must stay registered before
+    // @fastify/websocket, whose own preClose closes the sockets without the `restarting` notice.
     app.addHook('preClose', async () => {
       channelLifecycle.stop();
       hub.announceRestart();

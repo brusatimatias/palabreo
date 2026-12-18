@@ -211,4 +211,25 @@ describe('ChatService', () => {
       'connected',
     ]);
   });
+
+  it('waits for a connect in flight on disconnect, so disconnected is the last status', async () => {
+    let rejectConnect: (error: Error) => void = () => {};
+    const slow: ChatAdapter = {
+      platform: 'kick',
+      connect: () => new Promise((_resolve, reject) => (rejectConnect = reject)),
+      // Like Kick's adapter: a disconnect cancels the pending connect, which then fails.
+      disconnect: () => {
+        rejectConnect(new Error('Channel disconnected while connecting'));
+        return Promise.resolve();
+      },
+      onMessage: () => {},
+    };
+    const { service, statuses } = setup([slow]);
+    const connecting = service.connect({ ...CHANNEL, platform: 'kick' });
+    await service.disconnect('channel-1', 'kick');
+    await connecting;
+
+    expect(statuses.map(([, status]) => status)).toEqual(['connecting', 'error', 'disconnected']);
+    expect(service.isConnected('channel-1')).toBe(false);
+  });
 });

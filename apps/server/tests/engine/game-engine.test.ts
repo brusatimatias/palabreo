@@ -370,11 +370,68 @@ describe('GameEngine: commands', () => {
     expect(types()).toContain('word.found');
   });
 
-  it('stops every timer on shutdown', async () => {
+  it('stops every timer on shutdown and ignores chat afterwards', async () => {
     const engine = createEngine(fakeStore(DEFAULT_CATALOG));
     await engine.handleCommand(CHANNEL, { type: 'game.start', from: 'new' });
     await engine.shutdown();
     expect(activeTimers()).toEqual([]);
+
+    engine.handleChatMessage(message('ana', 'mano'));
+    expect(types()).not.toContain('word.found');
+    expect(activeTimers()).toEqual([]);
+  });
+
+  it('waits on shutdown for the level snapshot being written (§12)', async () => {
+    const store = fakeStore(DEFAULT_CATALOG);
+    let finishWrite: () => void = () => {};
+    store.saveLevelSnapshot.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishWrite = resolve)),
+    );
+    const engine = createEngine(store);
+    await engine.handleCommand(CHANNEL, { type: 'game.start', from: 'new' });
+    hit(engine, 9);
+    await advanceTo(T0 + 60 * SECOND);
+    expect(store.saveLevelSnapshot).toHaveBeenCalledOnce();
+
+    let closed = false;
+    const shutdown = engine.shutdown().then(() => (closed = true));
+    await settle();
+    expect(closed).toBe(false);
+    finishWrite();
+    await shutdown;
+    expect(closed).toBe(true);
+  });
+
+  it('waits on shutdown for a queued command and its writes', async () => {
+    const store = fakeStore(DEFAULT_CATALOG);
+    const engine = createEngine(store);
+    await engine.handleCommand(CHANNEL, { type: 'game.start', from: 'new' });
+    const stop = engine.handleCommand(CHANNEL, { type: 'game.stop' });
+    await engine.shutdown();
+    expect(store.endGameSession).toHaveBeenCalledOnce();
+    await stop;
+  });
+});
+
+describe('GameEngine: release (§12)', () => {
+  it('drops an idle or finished game from memory', async () => {
+    const engine = createEngine(fakeStore(DEFAULT_CATALOG));
+    await engine.handleCommand(CHANNEL, { type: 'game.start', from: 'new' });
+    hit(engine, 3);
+    await advanceTo(T0 + 60 * SECOND);
+    expect(engine.getState(CHANNEL)?.phase).toBe('gameOver');
+
+    engine.release(CHANNEL);
+    expect(engine.getState(CHANNEL)).toBeUndefined();
+    expect(activeTimers()).toEqual([]);
+  });
+
+  it('keeps a running game', async () => {
+    const engine = createEngine(fakeStore(DEFAULT_CATALOG));
+    await engine.handleCommand(CHANNEL, { type: 'game.start', from: 'new' });
+    engine.release(CHANNEL);
+    expect(engine.getState(CHANNEL)?.phase).toBe('playing');
+    expect(activeTimers()).toHaveLength(1);
   });
 });
 

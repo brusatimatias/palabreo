@@ -97,4 +97,25 @@ describe('Kick events API', () => {
     await api.unsubscribe('tok', []);
     expect(kick.requests).toHaveLength(3);
   });
+
+  it("lists every chat subscription of the app, or one broadcaster's", async () => {
+    const { kick, api } = setup({
+      [LIST]: json({
+        data: [
+          subscription({ id: 'follow', event: 'channel.followed' }),
+          subscription({ id: 'a', broadcaster_user_id: 1 }),
+          subscription({ id: 'b', broadcaster_user_id: 2 }),
+        ],
+        message: 'OK',
+      }),
+    });
+    expect(await api.listChatSubscriptions('app')).toEqual([
+      { id: 'a', broadcasterId: '1' },
+      { id: 'b', broadcasterId: '2' },
+    ]);
+    expect(new URL(kick.requests[0]?.url ?? '').searchParams.has('broadcaster_user_id')).toBe(
+      false,
+    );
+    expect(await api.listChatSubscriptions('app', '2')).toEqual([{ id: 'b', broadcasterId: '2' }]);
+  });
 });
