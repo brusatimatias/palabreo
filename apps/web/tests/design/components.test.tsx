@@ -237,4 +237,10 @@ describe('Logo', () => {
     expect(logo.classList.contains('mono')).toBe(true);
     expect(logo.style.getPropertyValue('--logo-tile')).toBe('64px');
   });
+
+  it('takes a CSS length as the size, for a wordmark that follows the screen', () => {
+    render(<Logo size="clamp(26px, 8vw, 48px)" />);
+    const logo = screen.getByRole('img', { name: copy.brand });
+    expect(logo.style.getPropertyValue('--logo-tile')).toBe('clamp(26px, 8vw, 48px)');
+  });
 });

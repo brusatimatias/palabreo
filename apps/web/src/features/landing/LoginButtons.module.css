@@ -1,0 +1,61 @@
+.login {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+}
+
+/* Mobile first: stacked, full width; side by side from tablet up. */
+.buttons {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 360px;
+}
+
+.buttons > a {
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  .buttons {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    max-width: none;
+    width: auto;
+  }
+}
+
+/* Always in the layout, so the notice appearing doesn't push the page around. */
+.notice {
+  margin: 0;
+  min-height: calc(var(--text-16) * 1.5 * 2);
+  max-width: 32ch;
+  color: var(--mustard-200);
+  font-size: var(--text-16);
+  font-weight: var(--weight-semibold);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.notice:not(:empty) {
+  animation: notice-in 300ms var(--ease-bounce) both;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice:not(:empty) {
+    animation: notice-fade 150ms ease-out both;
+  }
+
+  @keyframes notice-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

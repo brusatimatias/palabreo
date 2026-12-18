@@ -475,7 +475,10 @@ Lo que acompaña a la zona del juego (§7.6) en la página del juego (§7.13). H
 - **Tu español, tus palabras**: bloque que explica la selección de región.
 - **Para streamers**: 2 pasos (conectá tu cuenta → capturá la ventana en OBS y arrancá).
 - **Footer**: contacto, privacidad, términos y créditos del diccionario (RLA-ES y FrequencyWords, con sus licencias).
-- Responsive mobile first.
+  - Contacto: el email del autor, con un link `mailto:`. También dice que Palabreo no está afiliado a Twitch ni a Kick.
+  - **Privacidad** (`/privacidad/`) y **Términos** (`/terminos/`): páginas propias y breves, fieles a lo que la app guarda y hace (decidido el 2026-12-18). Están en el build de la landing y también en la app, porque la app muestra la landing en `/`.
+- Los botones de login son links comunes a `https://<app>/auth/<plataforma>/login`; al tocarlos aparece el aviso de "despertando el servidor" (§12) mientras el navegador espera a la app.
+- Responsive mobile first: sin scroll horizontal desde 320 px y zonas táctiles de al menos 44 px en los links sueltos.
 
 ### 7.11 Logo
 Wordmark "PALABREO" en Fredoka 700, con cada letra sobre una ficha crema; la "O" final ligeramente rotada, como si se estuviera acomodando. Versiones: completa, ícono (una ficha con la "P") y monocromática crema.
@@ -585,7 +588,7 @@ Todo corre en planes gratuitos y **solo consume recursos mientras alguien está 
 - Kick y Twitch: respetar los límites de suscripciones y de requests de sus APIs.
 
 ### Build y arranque (Render)
-- Landing (Static Site): `pnpm install --frozen-lockfile && pnpm --filter web build:landing`, publicando `apps/web/dist-landing`.
+- Landing (Static Site): `pnpm install --frozen-lockfile && pnpm --filter web build:landing`, publicando `apps/web/dist-landing`. Necesita la variable `VITE_APP_URL` con el origen de la app (por ejemplo `https://palabreo-app.onrender.com`), a donde apuntan los botones de login; sin ella el build falla. Genera `index.html`, `privacidad/index.html` y `terminos/index.html`. En la configuración del Static Site: una regla de redirección de `/privacidad` y `/terminos` a sus versiones con barra final si Render no las resuelve solo (verificarlo en el primer deploy), y los headers `X-Content-Type-Options: nosniff` y `X-Frame-Options: DENY`, porque el sitio estático no pasa por los headers de seguridad del servidor (§8).
 - App (Web Service): build con `pnpm install --frozen-lockfile && pnpm build && pnpm --filter server db:migrate`; start con `pnpm start` (que fija `NODE_ENV=production`); health check en `GET /health`.
   - Las migraciones corren al final del build porque el pre-deploy command de Render es solo para planes pagos. Si el build falla, no se migra nada.
   - `NODE_ENV` **no** se define en Render: durante el build haría que pnpm omita las devDependencies que el build necesita.
