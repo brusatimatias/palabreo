@@ -9,10 +9,10 @@ import type { z } from 'zod';
 import { hasAllowedOrigin } from '../auth/origin';
 import { sessionStreamerId } from '../auth/session';
 import type { Database } from '../db/client';
-import type { ChatService } from '../adapters/chat-service';
 import { findStreamerById } from '../db/repositories/streamers';
 import { CommandRejectedError, type GameEngine } from '../engine';
 import type { ChannelEvents } from '../realtime/channel-events';
+import type { ChannelLifecycle } from '../realtime/channel-lifecycle';
 import type { RealtimeHub } from '../realtime/hub';
 import type { RateLimitHook } from '../http/rate-limit';
 
@@ -21,7 +21,7 @@ export type WsRoutesOptions = {
   engine: Pick<GameEngine, 'handleCommand'>;
   hub: RealtimeHub;
   channelEvents: ChannelEvents;
-  chat: Pick<ChatService, 'connect'>;
+  lifecycle: Pick<ChannelLifecycle, 'pageOpened'>;
   publicBaseUrl: string;
   /** Upgrade attempts per IP. */
   rateLimit: RateLimitHook;
@@ -31,7 +31,7 @@ export type WsRoutesOptions = {
 const RESETTING_COMMANDS = new Set<Command['type']>(['game.start', 'game.restart', 'game.stop']);
 
 export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, done) => {
-  const { db, engine, hub, channelEvents, chat, rateLimit } = options;
+  const { db, engine, hub, channelEvents, lifecycle, rateLimit } = options;
   const allowedOrigin = new URL(options.publicBaseUrl).origin;
   // The channel each authorized upgrade request belongs to; set before the upgrade.
   const channels = new WeakMap<FastifyRequest, string>();
@@ -81,9 +81,9 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
         const streamer = streamerId ? await findStreamerById(db, streamerId) : null;
         if (!streamer) return reply.code(401).send({ error: 'UNAUTHORIZED' });
         channels.set(request, streamer.id);
-        // An open dashboard is when the channel's chat is listened to (no-op if it already is).
-        // Its status reaches the dashboard as `connection.status`.
-        void chat.connect({
+        // An open game page is when the channel's chat is listened to (no-op if it already
+        // is, §12). Its status reaches the page as `connection.status`.
+        void lifecycle.pageOpened({
           channelId: streamer.id,
           platform: streamer.platform,
           platformUserId: streamer.platformUserId,

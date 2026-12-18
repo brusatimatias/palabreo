@@ -194,6 +194,17 @@ export class GameEngine {
     game.state = { ...game.state, settings: { ...game.state.settings, goalPercent, lockSeconds } };
   }
 
+  /**
+   * Drops the channel's game from memory when none is running (the channel went idle, §12):
+   * an idle or finished game holds only what the next snapshot from the database rebuilds.
+   */
+  release(channelId: string): void {
+    const game = this.games.get(channelId);
+    if (!game || isGameRunning(game.state)) return;
+    game.timer?.cancel();
+    this.games.delete(channelId);
+  }
+
   /** Stops every timer (graceful shutdown); level snapshots are already saved as levels end. */
   shutdown(): void {
     for (const game of this.games.values()) game.timer?.cancel();

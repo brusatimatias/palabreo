@@ -24,6 +24,7 @@ import { registerRateLimit } from './http/rate-limit';
 import { registerSecurityHeaders } from './http/security-headers';
 import { createEngineStore } from './db/engine-store';
 import { findResumableGame } from './db/repositories/game-sessions';
+import { ChannelLifecycle } from './realtime/channel-lifecycle';
 import { findStreamerTokens, updateStreamerTokens } from './db/repositories/streamers';
 import { getSettings } from './db/repositories/settings';
 import { GameEngine, isGameRunning } from './engine';
@@ -241,12 +242,29 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       adapters.push(kickAdapter);
       kickChat = kickAdapter;
     }
+    // Built right after the chat service, which reports statuses to it.
+    let lifecycle: ChannelLifecycle | null = null;
     const chat = new ChatService({
       // The dev chat never runs in production.
       adapters,
       onMessage: (message) => engine.handleChatMessage(message),
-      onStatus: (channelId, status) => hub.setConnectionStatus(channelId, status),
+      onStatus: (channelId, status) => {
+        hub.setConnectionStatus(channelId, status);
+        lifecycle?.statusChanged(channelId, status);
+      },
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'chat error'),
+    });
+    const channelLifecycle = new ChannelLifecycle({
+      chat,
+      engine,
+      hub,
+      channelEvents,
+      onError: (channelId, error) => app.log.warn({ err: error, channelId }, 'chat unsubscribe'),
+    });
+    lifecycle = channelLifecycle;
+    app.addHook('preClose', (done) => {
+      channelLifecycle.stop();
+      done();
     });
     if (devTools) await app.register(devChatRoutes, { devChat });
     if (kickChat) {
@@ -263,7 +281,7 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       engine,
       hub,
       channelEvents,
-      chat,
+      lifecycle: channelLifecycle,
       publicBaseUrl: env.PUBLIC_BASE_URL,
       rateLimit: rateLimits.upgrade,
     });

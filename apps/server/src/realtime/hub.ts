@@ -36,6 +36,7 @@ export class RealtimeHub {
   private readonly clients = new Map<string, Set<Client>>();
   private readonly connections = new Map<string, ConnectionStatus>();
   private heartbeat: ReturnType<typeof setInterval> | null = null;
+  private readonly emptiedListeners = new Set<(channelId: string) => void>();
   private readonly getState: HubOptions['getState'];
   private readonly loadContext: HubOptions['loadContext'];
   private readonly now: HubOptions['now'];
@@ -69,8 +70,12 @@ export class RealtimeHub {
     channel.add(client);
     this.clients.set(channelId, channel);
     socket.on('close', () => {
-      channel.delete(client);
-      if (channel.size === 0) this.clients.delete(channelId);
+      if (!channel.delete(client) || channel.size > 0) return;
+      // A later connect may already have made a new set for the channel.
+      if (this.clients.get(channelId) === channel) this.clients.delete(channelId);
+      if (this.clientCount(channelId) === 0) {
+        for (const listener of this.emptiedListeners) listener(channelId);
+      }
     });
   }
 
@@ -88,6 +93,16 @@ export class RealtimeHub {
     if (this.connections.get(channelId) === status) return;
     this.connections.set(channelId, status);
     this.broadcast(channelId, { type: 'connection.status', status });
+  }
+
+  /** Called when the last socket of a channel closes (the channel lifecycle, §12). */
+  onChannelEmptied(listener: (channelId: string) => void): void {
+    this.emptiedListeners.add(listener);
+  }
+
+  /** Forgets a channel whose chat was unsubscribed (no sockets left): its status goes too. */
+  forgetChannel(channelId: string): void {
+    if (this.clientCount(channelId) === 0) this.connections.delete(channelId);
   }
 
   clientCount(channelId: string): number {
