@@ -1,0 +1,70 @@
+.tiles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.spot {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: -50% -50%;
+  rotate: var(--tilt);
+  /* Smaller and dimmer on phones, so they stay in the background of the text. */
+  scale: 0.7;
+  opacity: 0.55;
+  animation:
+    tiles-in 600ms var(--ease-bounce) calc(var(--i) * 80ms) both,
+    tiles-float var(--duration) ease-in-out calc(var(--i) * -1.3s) infinite alternate;
+}
+
+.wide {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .spot {
+    scale: 0.85;
+    opacity: 0.8;
+  }
+
+  .wide {
+    display: block;
+  }
+}
+
+@media (min-width: 1024px) {
+  .spot {
+    scale: 1;
+  }
+}
+
+@keyframes tiles-in {
+  from {
+    opacity: 0;
+    translate: -50% -30%;
+  }
+}
+
+/* A slow bob with a slight sway around the resting tilt. */
+@keyframes tiles-float {
+  from {
+    transform: translateY(-6px) rotate(-3deg);
+  }
+  to {
+    transform: translateY(6px) rotate(3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spot {
+    animation: tiles-fade 150ms ease-out both;
+  }
+
+  @keyframes tiles-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

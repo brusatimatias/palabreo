@@ -145,3 +145,6 @@ jobs:
 
       - name: Build landing
         run: pnpm --filter web build:landing
+        env:
+          # Any https origin: the build only bakes it into the login links (§12).
+          VITE_APP_URL: https://palabreo-app.onrender.com

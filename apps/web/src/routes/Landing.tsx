@@ -1,11 +1,10 @@
-import { copy } from '../copy';
-import styles from './Landing.module.css';
+import { Hero } from '../features/landing/Hero';
 
+/** The public landing (§7.10); the same page is the landing-only static build (§12). */
 export function Landing() {
   return (
-    <main className={styles.hero}>
-      <h1 className={styles.title}>{copy.landing.title}</h1>
-      <p className={styles.subtitle}>{copy.landing.subtitle}</p>
+    <main>
+      <Hero />
     </main>
   );
 }
