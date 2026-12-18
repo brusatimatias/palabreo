@@ -31,16 +31,23 @@ server.
 
 ### Kick locally
 
-Kick delivers chat through webhooks, so it needs a public HTTPS URL even in development:
+Kick delivers chat through webhooks, so it needs a public HTTPS URL even in development. Put the
+whole app behind one tunnel to Vite (it proxies the server routes) and point everything at it:
 
-1. Create a Kick app at https://kick.com/settings/developer with the redirect URL
-   `http://localhost:5173/auth/kick/callback` and put its id and secret in `.env`.
-2. Start a tunnel to the local server, e.g. `ngrok http --url=<your-static-domain> 3000`
-   (or `cloudflared tunnel`).
-3. In the app's settings turn on "Enable Webhooks" with `https://<tunnel>/webhooks/kick`.
-4. Keep `PUBLIC_BASE_URL` at `http://localhost:5173`: only the webhooks go through the tunnel.
+1. Start a tunnel to Vite: `ngrok http 5173` (better with a static domain,
+   `ngrok http --url=<your-static-domain> 5173`, so the URL doesn't change), or `cloudflared tunnel`.
+2. Set `PUBLIC_BASE_URL=https://<tunnel>` in `.env` and restart `pnpm dev`. The server builds the
+   OAuth callbacks and checks `Origin` against it, and Vite allows that host
+   (`server.allowedHosts`), so nothing else needs configuring.
+3. Create a Kick app at https://kick.com/settings/developer with the redirect URL
+   `https://<tunnel>/auth/kick/callback`, put its id and secret in `.env`, and turn on
+   "Enable Webhooks" with `https://<tunnel>/webhooks/kick`. Use a development app: the webhook URL
+   is one per app.
+4. Open the app at `https://<tunnel>`, not at localhost.
 
-Without the tunnel the login works, but no chat message arrives.
+With a non-localhost `PUBLIC_BASE_URL` the development login and the chat simulator are off. Set it
+back to `http://localhost:5173` when you're done. Without the tunnel the login works, but no chat
+message arrives.
 
 ### Local database
 

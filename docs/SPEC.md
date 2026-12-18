@@ -604,7 +604,7 @@ Los comandos `dictionary:load-words` y `dictionary:build-boards` se ejecutan en 
 - Esquema mixto: **solo Postgres corre en Docker** (`docker-compose.yml`, Postgres 16 en el puerto 5433 del host, configurable con `DB_PORT`); server y web corren directo en la máquina. La app no se dockeriza, porque producción tampoco usa Docker.
 - Al crear el volumen se crea también la base `palabreo_test` para los tests de integración (`TEST_DATABASE_URL`).
 - `pnpm dev` levanta server y web con recarga automática; Vite hace de proxy de `/api`, `/auth`, `/ws`, `/webhooks` y `/health`.
-- Webhooks de Kick en local: túnel HTTPS (`cloudflared` o `ngrok`) con una app OAuth de Kick de desarrollo.
+- Webhooks de Kick en local: túnel HTTPS (`cloudflared` o `ngrok`) al puerto de Vite, con una app OAuth de Kick de desarrollo. `PUBLIC_BASE_URL` pasa a ser la URL del túnel: el server arma con ella los callbacks y el chequeo de `Origin`, y Vite habilita ese host (`server.allowedHosts`). Fuera de localhost el login de desarrollo y el simulador quedan apagados.
 - Simulador de chat (adaptador `dev`) para desarrollar sin plataformas.
 
 ### Monitoreo
