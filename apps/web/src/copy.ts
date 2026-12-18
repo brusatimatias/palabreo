@@ -8,6 +8,53 @@ export const copy = {
     loginTwitch: 'Entrar con Twitch',
     loginKick: 'Entrar con Kick',
     wakingServer: 'Estamos despertando el servidor, puede tardar hasta un minuto 😴',
+    /** "Cómo se juega": one block per idea, each with a real piece of the game (§7.10). */
+    howTo: {
+      title: 'Cómo se juega',
+      lead: 'Vos ponés el juego en tu stream; tu chat juega escribiendo palabras.',
+      steps: {
+        letters: {
+          title: 'Letras',
+          text: 'Aparecen unas letras mezcladas. Tu chat escribe palabras de 3 letras o más que se puedan armar con ellas.',
+        },
+        hidden: {
+          title: 'Palabras escondidas',
+          text: 'Cada casillero es una palabra escondida y se ve cuántas letras tiene. La primera persona que la escribe se la lleva, con su nombre en el tablero.',
+        },
+        locks: {
+          title: 'Candados',
+          text: 'Quien acierta descansa unos segundos, o hasta que acierten otros dos. Así juega todo el chat, no solo el más rápido.',
+        },
+        levels: {
+          title: 'Niveles',
+          text: 'Lleguen a la meta antes de que se acabe el tiempo para pasar de nivel, con hasta 3 estrellas. Cada nivel trae palabras más largas.',
+        },
+      },
+      /** The example player of the illustrations. */
+      examplePlayer: 'juli',
+      otherPlayer: 'tomi',
+      exampleLevel: 'Nivel 4',
+    },
+    region: {
+      title: 'Tu español, tus palabras',
+      text: 'Elegí qué español se juega. Con General entran solo las palabras que se usan en todos los países; también podés jugar con el rioplatense, el de España, el de México, todo el español junto o el de cualquiera de los 21 países.',
+      profiles: ['General', 'Rioplatense', 'España', 'México', 'Todo el español'],
+      countries: '+ 21 países',
+    },
+    streamers: {
+      title: 'Para streamers',
+      steps: [
+        {
+          title: 'Conectá tu cuenta',
+          text: 'Entrá con Twitch o Kick. No hay nada que instalar ni bots que sumar a tu chat.',
+        },
+        {
+          title: 'Capturá la ventana y arrancá',
+          text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tu chat juega escribiendo en el chat.',
+        },
+      ],
+      cta: '¿Arrancamos?',
+    },
   },
   dashboard: {
     connecting: 'Conectando…',
