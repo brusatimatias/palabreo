@@ -87,6 +87,16 @@
   --tile-s: 28px;
   --tile-edge: 4px;
 
+  /* Game area (§7.13): fluid sizes in container units of the game stage, so the board reads
+     the same captured at 1920×1080 or 1280×720. They resolve where they are used, inside it. */
+  --game-tile-l: clamp(36px, min(7cqi, 10cqb), 96px);
+  --game-timer: clamp(28px, min(3.6cqi, 5cqb), 48px);
+  --game-count: clamp(20px, min(2.4cqi, 3.4cqb), 32px);
+  --game-name: clamp(14px, 1.3cqi, 20px);
+  --game-toast: clamp(18px, min(2.2cqi, 3.2cqb), 32px);
+  --game-title: clamp(28px, min(3.6cqi, 5cqb), 48px);
+  --game-veil: clamp(48px, min(7cqi, 10cqb), 96px);
+
   /* Motion */
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 }

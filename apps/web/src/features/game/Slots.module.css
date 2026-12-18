@@ -1,0 +1,30 @@
+/* Answer slots (docs/SPEC.md §7.13): column-major grid, so each column reads top to bottom.
+   The block takes the board's free height and is its own size container: the tile size is
+   the largest that fits every row, and the longest answer plus a name in every column, so the
+   slots never scroll. */
+.slots {
+  --tile-s: clamp(
+    12px,
+    min(
+      calc(100cqb / var(--rows) - var(--space-2) - var(--tile-edge)),
+      calc((100cqi / var(--columns) - var(--space-6) - 6em) / var(--longest) - var(--space-1))
+    ),
+    28px
+  );
+  --slot-name: var(--game-name);
+
+  display: grid;
+  flex: 1;
+  grid-template-rows: repeat(var(--rows), auto);
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2) var(--space-6);
+  align-content: start;
+  min-block-size: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+.item {
+  min-inline-size: 0;
+}

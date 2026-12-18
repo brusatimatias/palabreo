@@ -1,17 +1,13 @@
 .letters {
+  --tile-l: var(--game-tile-l);
+
   display: flex;
+  flex: none;
   justify-content: center;
+  gap: calc(var(--tile-l) / 6);
 
   /* Room for the tiles' bottom edge. */
   padding-block-end: var(--tile-edge);
-}
-
-.full {
-  gap: var(--space-4);
-}
-
-.compact {
-  gap: var(--space-2);
 }
 
 .slot {

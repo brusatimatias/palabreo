@@ -5,7 +5,7 @@ import {
   dashboardReducer,
   initialDashboardState,
 } from '../../src/features/dashboard/state';
-import { juli, pepe, roundStarted, snapshot, T0, wordFound } from '../overlay/messages';
+import { juli, pepe, roundStarted, snapshot, T0, wordFound } from '../game/messages';
 
 function apply(messages: ServerMessage[], state = initialDashboardState): DashboardState {
   return messages.reduce(

@@ -1,7 +1,4 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
-import { AccountSection } from './features/dashboard/AccountSection';
-import { GameSection } from './features/dashboard/GameSection';
-import { SettingsSection } from './features/dashboard/SettingsSection';
 import { Dashboard } from './routes/Dashboard';
 import { Landing } from './routes/Landing';
 
@@ -18,17 +15,9 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
 
 export const routes: RouteObject[] = [
   { path: '/', element: <Landing /> },
-  {
-    // Every section has its own URL, so a reload keeps it (§7.9).
-    path: '/dashboard',
-    element: <Dashboard />,
-    children: [
-      { index: true, element: <GameSection /> },
-      { path: 'configuracion', element: <SettingsSection /> },
-      { path: 'cuenta', element: <AccountSection /> },
-      { path: '*', element: <Navigate to="/dashboard" replace /> },
-    ],
-  },
+  // The game page: one view, no sub-routes (§7.13); old section URLs land on it.
+  { path: '/dashboard', element: <Dashboard /> },
+  { path: '/dashboard/*', element: <Navigate to="/dashboard" replace /> },
   ...devRoutes,
 ];
 

@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import type { SlotState } from '@palabreo/shared';
 import { copy } from '../../src/copy';
-import { Board } from '../../src/features/overlay/Board';
-import { EndScreen } from '../../src/features/overlay/EndScreen';
-import { FoundToast, TOAST_EXIT_MS, TOAST_VISIBLE_MS } from '../../src/features/overlay/FoundToast';
-import { LocksBar } from '../../src/features/overlay/LocksBar';
-import type { OverlayLock, OverlayRound, Toast } from '../../src/features/overlay/state';
+import { Board } from '../../src/features/game/Board';
+import { EndScreen } from '../../src/features/game/EndScreen';
+import { FoundToast, TOAST_EXIT_MS, TOAST_VISIBLE_MS } from '../../src/features/game/FoundToast';
+import { LocksBar } from '../../src/features/game/LocksBar';
+import type { ViewLock, ViewRound, Toast } from '../../src/features/game/state';
 import { juli, pepe } from './messages';
 
 afterEach(() => {
@@ -22,7 +22,7 @@ const slot = (index: number, overrides: Partial<SlotState> = {}): SlotState => (
   ...overrides,
 });
 
-function round(overrides: Partial<OverlayRound> = {}): OverlayRound {
+function round(overrides: Partial<ViewRound> = {}): ViewRound {
   return {
     level: 2,
     region: 'rioplatense',
@@ -42,7 +42,6 @@ const board = (props: Partial<Parameters<typeof Board>[0]> = {}) =>
   render(
     <Board
       round={round()}
-      layout="full"
       now={0}
       clockOffset={0}
       paused={false}
@@ -115,7 +114,7 @@ describe('Board', () => {
 });
 
 describe('LocksBar', () => {
-  const lock = (n: number): OverlayLock => ({
+  const lock = (n: number): ViewLock => ({
     player: { userId: `u${n}`, username: `jugador${n}` },
     releasesAt: 10_000,
     remainingMs: null,
@@ -150,7 +149,7 @@ describe('FoundToast', () => {
   it('shows the head of the queue and hands it back when done', () => {
     vi.useFakeTimers();
     const onDone = vi.fn();
-    render(<FoundToast toasts={[toast(1), toast(2)]} layout="full" onDone={onDone} />);
+    render(<FoundToast toasts={[toast(1), toast(2)]} onDone={onDone} />);
     const shown = screen.getByRole('status');
     expect(shown.textContent).toBe(`${copy.toast.lead('pepe')} CANCIÓN${copy.toast.tail(18)}`);
     expect(screen.getAllByRole('status')).toHaveLength(1);
@@ -166,12 +165,12 @@ describe('FoundToast', () => {
   });
 
   it('marks a full word', () => {
-    render(<FoundToast toasts={[toast(1, { isFullWord: true })]} layout="full" onDone={vi.fn()} />);
+    render(<FoundToast toasts={[toast(1, { isFullWord: true })]} onDone={vi.fn()} />);
     expect(screen.getByRole('status').textContent).toContain(copy.toast.fullWord);
   });
 
   it('renders nothing with an empty queue', () => {
-    const { container } = render(<FoundToast toasts={[]} layout="full" onDone={vi.fn()} />);
+    const { container } = render(<FoundToast toasts={[]} onDone={vi.fn()} />);
     expect(container.childElementCount).toBe(0);
   });
 });
@@ -191,7 +190,7 @@ describe('EndScreen', () => {
   };
 
   it('celebrates a passed level with stars, words, top players and the countdown', () => {
-    render(<EndScreen layout="full" levelEnd={levelEnd} gameOver={null} now={0} clockOffset={0} />);
+    render(<EndScreen levelEnd={levelEnd} gameOver={null} now={0} clockOffset={0} />);
     expect(screen.getByRole('dialog', { name: copy.levelEnd.passed })).toBeTruthy();
     expect(screen.getByRole('img', { name: copy.levelEnd.stars(2) })).toBeTruthy();
     expect(document.querySelectorAll('[data-filled="true"]')).toHaveLength(2);
@@ -204,16 +203,13 @@ describe('EndScreen', () => {
   });
 
   it('says the next level is starting once the countdown is over', () => {
-    render(
-      <EndScreen layout="full" levelEnd={levelEnd} gameOver={null} now={9_000} clockOffset={0} />,
-    );
+    render(<EndScreen levelEnd={levelEnd} gameOver={null} now={9_000} clockOffset={0} />);
     expect(screen.getByText(copy.levelEnd.starting)).toBeTruthy();
   });
 
   it('closes the game with the level reached and the game ranking', () => {
     render(
       <EndScreen
-        layout="compact"
         levelEnd={{ ...levelEnd, result: 'failed', stars: 0, nextRoundAt: null }}
         gameOver={{
           reason: 'noBoards',

@@ -94,10 +94,3 @@
   border-radius: var(--radius-lg);
   background: var(--navy-800);
 }
-
-/* Stand-in for the stream behind the overlay panel. */
-.streamBackdrop {
-  padding: var(--space-6);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, var(--mustard-400), var(--coral-500));
-}

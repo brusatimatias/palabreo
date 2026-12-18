@@ -12,12 +12,17 @@ export const copy = {
   dashboard: {
     connecting: 'Conectando…',
     offline: 'Se cortó la conexión con el juego, reconectando…',
-    nav: {
-      label: 'Secciones',
-      game: 'Partida',
+    /** Titles of the side column's blocks (§7.13). */
+    sections: {
+      controls: 'Partida',
       settings: 'Configuración',
-      account: 'Cuenta',
+      help: 'Cómo mostrarlo en el stream',
     },
+    help: [
+      'En OBS, agregá una fuente "Captura de ventana" y elegí esta ventana del navegador.',
+      'No la minimices: el navegador deja de dibujar las ventanas minimizadas. Taparla con otra está bien.',
+      'Todo lo que ves acá sale en el stream: tu chat ve la configuración y puede pedirte cambios.',
+    ],
     login: {
       title: 'Entrá a tu dashboard',
       subtitle: 'Conectá tu cuenta y jugá con tu chat.',
@@ -128,9 +133,9 @@ export const copy = {
       logOutFailed: 'No pudimos cerrar la sesión. Probá de nuevo.',
     },
   },
-  overlay: {
+  game: {
+    label: 'Juego',
     waiting: 'Esperando que arranque la partida…',
-    offline: 'Sin conexión, reconectando…',
   },
   hud: {
     level: (level: number) => `Nivel ${level}`,

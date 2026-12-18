@@ -25,13 +25,12 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
 }
 
 .table th {
   position: sticky;
   top: 0;
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-1);
   background: var(--navy-800);
   color: var(--text-secondary);
   font-size: var(--text-14);
@@ -40,17 +39,21 @@
 }
 
 .table td {
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-1);
   border-top: 1px solid var(--navy-700);
 }
 
 .position {
-  width: 3ch;
+  width: 1%;
+  white-space: nowrap;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 .player {
+  /* Takes the free width and truncates there (auto table layout). */
+  inline-size: 100%;
+  max-inline-size: 0;
   overflow: hidden;
   color: var(--mustard-400);
   font-weight: var(--weight-bold);
@@ -59,7 +62,9 @@
 }
 
 .number {
-  width: 9ch;
+  /* As narrow as its content, so the names get the rest of a narrow side column. */
+  width: 1%;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 

@@ -1,38 +1,17 @@
-/* Level-end and game-over panel (docs/SPEC.md §7.5): navy-800, radius-lg. */
+/* Level-end and game-over panel (docs/SPEC.md §7.5): navy-800, radius-lg. Under the board,
+   so the revealed answers stay visible: a wide, short banner. */
 .screen {
-  position: absolute;
+  --star-size: clamp(var(--space-8), 5cqb, var(--space-12));
 
   /* Enters from above (§7.7). */
   animation: drop-in 400ms var(--ease-bounce) both;
   display: grid;
-  justify-items: center;
-  gap: var(--space-3);
-  inline-size: 720px;
-  padding: var(--space-6) var(--space-8);
-  text-align: center;
-}
-
-/* In the free space under the full panel, so the revealed answers stay visible: a wide,
-   short banner that still fits under a 40-answer board. */
-.full {
-  --star-size: var(--space-12);
-
-  inset-block-end: var(--space-4);
-  inset-inline: 0;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  column-gap: var(--space-12);
-  inline-size: 1440px;
-  margin-inline: auto;
+  justify-items: center;
+  gap: var(--space-2) var(--space-12);
   padding: var(--space-4) var(--space-8);
-}
-
-/* Centered in the space left of the 640 px column. */
-.compact {
-  inset-block: 0;
-  inset-inline: 0 calc(640px + var(--space-8));
-  block-size: fit-content;
-  margin: auto;
+  text-align: center;
 }
 
 .headline {
@@ -44,7 +23,7 @@
 .title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--text-48);
+  font-size: var(--game-title);
   font-weight: var(--weight-bold);
   line-height: 1.1;
 }

@@ -1,19 +1,26 @@
 import type { MeResponse } from '@palabreo/shared';
 import { useCallback, useEffect } from 'react';
-import { Outlet } from 'react-router';
 import { apiSend, isUnauthorized } from '../api';
 import { copy } from '../copy';
 import { Button } from '../design/Button';
-import type { DashboardContext } from '../features/dashboard/context';
+import { Logo } from '../design/Logo';
+import { AccountBar } from '../features/dashboard/AccountBar';
+import { ChatSimulator } from '../features/dashboard/ChatSimulator';
+import { type DashboardContext, DashboardContextValue } from '../features/dashboard/context';
+import { ControlsSection } from '../features/dashboard/ControlsSection';
 import { LoginScreen } from '../features/dashboard/LoginScreen';
-import { Sidebar } from '../features/dashboard/Sidebar';
+import { Ranking } from '../features/dashboard/Ranking';
+import { SettingsSection } from '../features/dashboard/SettingsSection';
+import { StreamHelp } from '../features/dashboard/StreamHelp';
+import { GameStage } from '../features/game/GameStage';
 import { useDashboardGame } from '../features/dashboard/useDashboardGame';
 import { useSession } from '../features/dashboard/useSession';
 import styles from './Dashboard.module.css';
 
 /**
- * `/dashboard` (§7.9): the login screen without a session; with one, the side bar and the
- * section of the URL, all sharing the session and the live game.
+ * `/dashboard`, the game page (§7.13): the login screen without a session; with one, the game
+ * in the main area and its controls, settings, results and help beside it. The streamer
+ * captures this window in OBS, so everything here is on stream: never secrets.
  */
 export function Dashboard() {
   const { session, refresh, clear } = useSession();
@@ -49,7 +56,7 @@ type DashboardShellProps = {
 };
 
 function DashboardShell({ me, refresh, clear }: DashboardShellProps) {
-  const { state, status, send, dismissRejection } = useDashboardGame();
+  const { state, status, send, dismissRejection, dismissToast } = useDashboardGame();
 
   // A socket that keeps failing may mean the session expired: `/api/me` tells, and a 401 brings
   // back the login screen.
@@ -77,19 +84,29 @@ function DashboardShell({ me, refresh, clear }: DashboardShellProps) {
     socketStatus: status,
     send,
     dismissRejection,
+    dismissToast,
   };
 
   return (
-    <div className={styles.shell}>
-      <Sidebar displayName={me.displayName} />
-      <main className={styles.content}>
-        {status === 'offline' && (
-          <p role="status" className={styles.offline}>
-            {copy.dashboard.offline}
-          </p>
-        )}
-        <Outlet context={context} />
-      </main>
-    </div>
+    <DashboardContextValue.Provider value={context}>
+      <div className={styles.page}>
+        <header className={styles.header}>
+          <h1 className={styles.brand}>
+            <Logo size={28} />
+          </h1>
+          <AccountBar />
+        </header>
+        <main className={styles.game}>
+          <GameStage game={state.game} socketStatus={status} onToastDone={dismissToast} />
+        </main>
+        <aside className={styles.side}>
+          <ControlsSection />
+          <Ranking ranking={state.ranking} />
+          <SettingsSection />
+          <StreamHelp />
+          {import.meta.env.DEV && <ChatSimulator />}
+        </aside>
+      </div>
+    </DashboardContextValue.Provider>
   );
 }

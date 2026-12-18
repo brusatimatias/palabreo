@@ -1,4 +1,4 @@
-// Overlay client state (§5.3–5.4): a pure reducer over the server's messages. The snapshot
+// Game view state (§5.3–5.4): a pure reducer over the server's messages. The snapshot
 // replaces everything; incremental events patch it. Deadlines stay in server time and are
 // converted with `clockOffset` when rendered (clock.ts).
 import type {
@@ -18,7 +18,7 @@ import { clockOffset, serverTime } from './clock';
 /** Toasts waiting or on screen at once; the oldest is dropped beyond this (§7.5). */
 export const TOAST_QUEUE_MAX = 3;
 
-export type OverlayLock = {
+export type ViewLock = {
   player: Player;
   /** Release time in server ms; null while paused. */
   releasesAt: number | null;
@@ -31,7 +31,7 @@ export type OverlayLock = {
 /** A seed letter with an id that survives shuffles, so its tile can slide to its new place. */
 export type LetterTile = { id: number; letter: string };
 
-export type OverlayRound = {
+export type ViewRound = {
   level: number;
   region: RegionProfileId;
   tiles: LetterTile[];
@@ -44,10 +44,10 @@ export type OverlayRound = {
   endsAt: number | null;
   /** Time left while paused; null otherwise. */
   remainingMs: number | null;
-  locks: OverlayLock[];
+  locks: ViewLock[];
 };
 
-export type OverlayLevelEnd = {
+export type ViewLevelEnd = {
   level: number;
   result: RoundResult;
   stars: number;
@@ -58,7 +58,7 @@ export type OverlayLevelEnd = {
   nextRoundAt: number | null;
 };
 
-export type OverlayGameOver = {
+export type ViewGameOver = {
   reason: GameOverReason;
   level: number;
   topPlayers: RankingEntry[];
@@ -66,8 +66,8 @@ export type OverlayGameOver = {
 
 export type Toast = FoundWord & { id: number };
 
-export type OverlayState = {
-  /** False until the first snapshot: the overlay shows its waiting state meanwhile. */
+export type GameViewState = {
+  /** False until the first snapshot: the game area shows its waiting state meanwhile. */
   synced: boolean;
   /** Changes with every new round shown (round start or snapshot): tiles enter again. */
   roundKey: number;
@@ -76,18 +76,18 @@ export type OverlayState = {
   phase: GamePhase;
   chat: ConnectionStatus;
   soundEnabled: boolean;
-  round: OverlayRound | null;
-  levelEnd: OverlayLevelEnd | null;
-  gameOver: OverlayGameOver | null;
+  round: ViewRound | null;
+  levelEnd: ViewLevelEnd | null;
+  gameOver: ViewGameOver | null;
   toasts: Toast[];
   nextToastId: number;
 };
 
-export type OverlayAction =
+export type GameViewAction =
   | { type: 'message'; message: ServerMessage; receivedAt: number }
   | { type: 'toast.dismissed'; id: number };
 
-export const initialOverlayState: OverlayState = {
+export const initialGameViewState: GameViewState = {
   synced: false,
   roundKey: 0,
   clockOffset: 0,
@@ -101,7 +101,7 @@ export const initialOverlayState: OverlayState = {
   nextToastId: 1,
 };
 
-export function overlayReducer(state: OverlayState, action: OverlayAction): OverlayState {
+export function gameViewReducer(state: GameViewState, action: GameViewAction): GameViewState {
   if (action.type === 'toast.dismissed') {
     return { ...state, toasts: state.toasts.filter((toast) => toast.id !== action.id) };
   }
@@ -115,16 +115,16 @@ export function overlayReducer(state: OverlayState, action: OverlayAction): Over
 }
 
 function applyMessage(
-  state: OverlayState,
+  state: GameViewState,
   message: ServerMessage,
   receivedAt: number,
-): OverlayState {
+): GameViewState {
   switch (message.type) {
     case 'state.snapshot': {
       // A snapshot of the round already on screen (settings change, reconnection) keeps its
       // tiles and animations; only a different round enters again.
       const same = message.round !== null && isSameRound(state.round, message.round);
-      const round: OverlayRound | null = message.round && {
+      const round: ViewRound | null = message.round && {
         level: message.round.level,
         region: message.round.region,
         tiles:
@@ -208,7 +208,7 @@ function applyMessage(
 
     case 'lock.added': {
       if (!state.round) return state;
-      const lock: OverlayLock = {
+      const lock: ViewLock = {
         player: message.player,
         releasesAt: message.releasesAt,
         remainingMs: null,
@@ -315,8 +315,8 @@ function lockLeft(
   return lock.releasesAt === null ? 0 : Math.max(0, lock.releasesAt - serverNow);
 }
 
-/** The level-end fields the overlay keeps (missed words already live in the slots). */
-function withoutMissed(levelEnd: OverlayLevelEnd & { missed?: unknown }): OverlayLevelEnd {
+/** The level-end fields the game view keeps (missed words already live in the slots). */
+function withoutMissed(levelEnd: ViewLevelEnd & { missed?: unknown }): ViewLevelEnd {
   return {
     level: levelEnd.level,
     result: levelEnd.result,
@@ -361,7 +361,7 @@ function enqueueToast(toasts: readonly Toast[], toast: Toast): Toast[] {
 }
 
 /** Whether a snapshot's round is the one already shown: same level and the same seed letters. */
-function isSameRound(current: OverlayRound | null, next: { level: number; letters: string[] }) {
+function isSameRound(current: ViewRound | null, next: { level: number; letters: string[] }) {
   if (!current || current.level !== next.level) return false;
   const sorted = (letters: readonly string[]) => [...letters].sort().join('');
   return sorted(current.tiles.map((tile) => tile.letter)) === sorted(next.letters);

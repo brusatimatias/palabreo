@@ -1,7 +1,5 @@
-import type { BoardLayout } from './layout';
 import { type CSSProperties, useLayoutEffect, useRef } from 'react';
 import { copy } from '../../copy';
-import { cx } from '../../design/cx';
 import { Tile } from '../../design/Tile';
 import { useReducedMotion } from '../../design/useReducedMotion';
 import type { LetterTile } from './state';
@@ -12,14 +10,14 @@ export const SHUFFLE_MS = 400;
 /** With reduced motion every animation becomes a 150 ms fade (§7.7). */
 export const REDUCED_FADE_MS = 150;
 
-export type LettersProps = { tiles: LetterTile[]; layout: BoardLayout };
+export type LettersProps = { tiles: LetterTile[] };
 
 /**
- * The round's seed letters as big tiles (§7.5): L in `full`, M in the 640 px column. They enter
- * one by one when the round starts (CSS) and slide to their new places on a shuffle (FLIP).
- * Remount it with a new key per round so the entrance plays again.
+ * The round's seed letters as big L tiles (§7.5), sized to the game area. They enter one by one
+ * when the round starts (CSS) and slide to their new places on a shuffle (FLIP). Remount it
+ * with a new key per round so the entrance plays again.
  */
-export function Letters({ tiles, layout }: LettersProps) {
+export function Letters({ tiles }: LettersProps) {
   const reducedMotion = useReducedMotion();
   const elements = useRef(new Map<number, HTMLElement>());
   const positions = useRef(new Map<number, number>());
@@ -28,7 +26,6 @@ export function Letters({ tiles, layout }: LettersProps) {
   useLayoutEffect(() => {
     const previous = positions.current;
     const next = new Map<number, number>();
-    // offsetLeft is in layout pixels, so the canvas scale doesn't skew the distances.
     for (const [id, element] of elements.current) next.set(id, element.offsetLeft);
     positions.current = next;
     if (previous.size === 0) return;
@@ -49,15 +46,10 @@ export function Letters({ tiles, layout }: LettersProps) {
         );
       }
     }
-    // A layout change moves every tile: re-measure so the next shuffle starts from there.
-  }, [order, reducedMotion, layout]);
+  }, [order, reducedMotion]);
 
   return (
-    <div
-      className={cx(styles.letters, styles[layout])}
-      role="group"
-      aria-label={copy.board.letters}
-    >
+    <div className={styles.letters} role="group" aria-label={copy.board.letters}>
       {tiles.map((tile, index) => (
         <span
           key={tile.id}
@@ -69,7 +61,7 @@ export function Letters({ tiles, layout }: LettersProps) {
             else elements.current.delete(tile.id);
           }}
         >
-          <Tile letter={tile.letter} size={layout === 'full' ? 'l' : 'm'} className={styles.tile} />
+          <Tile letter={tile.letter} size="l" className={styles.tile} />
         </span>
       ))}
     </div>

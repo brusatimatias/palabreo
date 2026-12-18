@@ -44,7 +44,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--mustard-400);
-  font-size: var(--text-20);
+
+  /* The game page sizes it to the board (§7.13). */
+  font-size: var(--slot-name, var(--text-20));
   font-weight: var(--weight-extrabold);
   white-space: nowrap;
 }

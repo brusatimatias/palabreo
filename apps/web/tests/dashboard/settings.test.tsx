@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copy } from '../../src/copy';
 import { SettingsSection } from '../../src/features/dashboard/SettingsSection';
 import { initialDashboardState } from '../../src/features/dashboard/state';
-import { initialOverlayState } from '../../src/features/overlay/state';
+import { initialGameViewState } from '../../src/features/game/state';
 import {
   bodyOf,
   dashboardContext,
@@ -86,7 +86,7 @@ describe('SettingsSection', () => {
     const context = dashboardContext({
       game: {
         ...initialDashboardState,
-        game: { ...initialOverlayState, synced: true, phase: 'paused' },
+        game: { ...initialGameViewState, synced: true, phase: 'paused' },
       },
     });
     renderSection(<SettingsSection />, context);

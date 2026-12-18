@@ -1,19 +1,9 @@
 /* HUD (docs/SPEC.md §7.5): level, region, timer and progress. */
 .hud {
   display: grid;
-  align-items: center;
-  gap: var(--space-4) var(--space-8);
-}
-
-.full {
   grid-template-columns: 1fr auto 1fr;
-}
-
-.compact {
-  grid-template-columns: 1fr auto;
-  grid-template-areas:
-    'badges timer'
-    'progress progress';
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
 }
 
 .badges {
@@ -22,21 +12,13 @@
   gap: var(--space-3);
 }
 
-.compact .badges {
-  grid-area: badges;
-}
-
 .timer {
   color: var(--cream-100);
   font-family: var(--font-display);
-  font-size: var(--text-48);
+  font-size: var(--game-timer);
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
-}
-
-.compact .timer {
-  grid-area: timer;
 }
 
 .low {
@@ -66,14 +48,9 @@
   gap: var(--space-4);
 }
 
-.compact .progress {
-  grid-area: progress;
-  justify-content: stretch;
-}
-
 .count {
   font-family: var(--font-display);
-  font-size: var(--text-32);
+  font-size: var(--game-count);
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -81,16 +58,11 @@
 
 .bar {
   position: relative;
-  flex: none;
-  inline-size: 320px;
+  flex: 0 1 320px;
+  min-inline-size: var(--space-16);
   block-size: var(--space-4);
   border-radius: var(--radius-full);
   background: var(--navy-700);
-}
-
-.compact .bar {
-  flex: 1;
-  inline-size: auto;
 }
 
 .fill {

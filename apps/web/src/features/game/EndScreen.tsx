@@ -1,11 +1,10 @@
 import type { RankingEntry } from '@palabreo/shared';
-import type { BoardLayout } from './layout';
 import { copy } from '../../copy';
 import { cx } from '../../design/cx';
 import { truncateName } from '../../design/letters';
 import { Panel } from '../../design/Panel';
 import { msUntil } from './clock';
-import type { OverlayGameOver, OverlayLevelEnd } from './state';
+import type { ViewGameOver, ViewLevelEnd } from './state';
 import { Stars } from './Stars';
 import styles from './EndScreen.module.css';
 
@@ -13,18 +12,17 @@ import styles from './EndScreen.module.css';
 const TOP_LISTED = 3;
 
 export type EndScreenProps = {
-  layout: BoardLayout;
-  levelEnd: OverlayLevelEnd | null;
-  gameOver: OverlayGameOver | null;
+  levelEnd: ViewLevelEnd | null;
+  gameOver: ViewGameOver | null;
   now: number;
   clockOffset: number;
 };
 
 /**
  * Level end ("¡Nivel superado!", with the countdown to the next level) and game over ("Fin de
- * la partida"), §7.5. It sits beside the board, which keeps showing the revealed answers.
+ * la partida"), §7.5. It sits under the board, which keeps showing the revealed answers.
  */
-export function EndScreen({ layout, levelEnd, gameOver, now, clockOffset }: EndScreenProps) {
+export function EndScreen({ levelEnd, gameOver, now, clockOffset }: EndScreenProps) {
   if (!levelEnd && !gameOver) return null;
   const over = gameOver !== null;
   const top: RankingEntry[] = (over ? gameOver.topPlayers : (levelEnd?.levelTop ?? [])).slice(
@@ -38,8 +36,7 @@ export function EndScreen({ layout, levelEnd, gameOver, now, clockOffset }: EndS
 
   return (
     <Panel
-      tone="solid"
-      className={cx(styles.screen, styles[layout])}
+      className={styles.screen}
       role="dialog"
       aria-labelledby="end-title"
       data-kind={over ? 'gameOver' : 'levelEnd'}

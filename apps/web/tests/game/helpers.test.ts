@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { clockOffset, msUntil, serverTime } from '../../src/features/overlay/clock';
-import { canvasScale, formatClock, slotColumns, slotRows } from '../../src/features/overlay/layout';
-import { lockProgress } from '../../src/features/overlay/progress';
+import { clockOffset, msUntil, serverTime } from '../../src/features/game/clock';
+import { formatClock, slotColumns, slotRows } from '../../src/features/game/layout';
+import { lockProgress } from '../../src/features/game/progress';
 import { juli } from './messages';
 
 describe('clock', () => {
@@ -15,21 +15,12 @@ describe('clock', () => {
 });
 
 describe('layout', () => {
-  it('fits the 1920×1080 canvas without cropping', () => {
-    expect(canvasScale(1920, 1080)).toBe(1);
-    expect(canvasScale(1280, 720)).toBeCloseTo(2 / 3);
-    // Wider than 16:9: the height decides.
-    expect(canvasScale(3840, 1080)).toBe(1);
-    expect(canvasScale(0, 0)).toBe(1);
-  });
-
-  it('spreads 15–40 answers over 2–4 columns in full, always 2 in compact', () => {
-    expect(slotColumns(12, 'full')).toBe(2);
-    expect(slotColumns(13, 'full')).toBe(3);
-    expect(slotColumns(24, 'full')).toBe(3);
-    expect(slotColumns(25, 'full')).toBe(4);
-    expect(slotColumns(40, 'full')).toBe(4);
-    expect(slotColumns(40, 'compact')).toBe(2);
+  it('spreads 15–40 answers over 2–4 columns', () => {
+    expect(slotColumns(12)).toBe(2);
+    expect(slotColumns(13)).toBe(3);
+    expect(slotColumns(24)).toBe(3);
+    expect(slotColumns(25)).toBe(4);
+    expect(slotColumns(40)).toBe(4);
     expect(slotRows(40, 4)).toBe(10);
     expect(slotRows(15, 2)).toBe(8);
   });

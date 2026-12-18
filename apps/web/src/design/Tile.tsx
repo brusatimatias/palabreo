@@ -8,7 +8,7 @@ export type TileSize = 'l' | 'm' | 's';
 export type TileProps = {
   /** One shown letter; it is uppercased here (seed letters never carry accents, §7.5). */
   letter: string;
-  /** L 96 px main overlay letters, M 56 px landing and screens, S 28 px inside answer slots. */
+  /** L up to 96 px round letters (fluid on the game page), M 56 px landing and screens, S 28 px inside answer slots. */
   size?: TileSize;
   /** Point value in the bottom-right corner; slots hide it, at 28 px it can't be read. */
   showPoints?: boolean;

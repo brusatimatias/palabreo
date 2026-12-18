@@ -2,11 +2,10 @@ import { getRegionProfile, type RegionProfileId } from '@palabreo/shared';
 import { copy } from '../../copy';
 import { Badge } from '../../design/Badge';
 import { cx } from '../../design/cx';
-import { type BoardLayout, formatClock, LOW_TIME_MS } from './layout';
+import { formatClock, LOW_TIME_MS } from './layout';
 import styles from './Hud.module.css';
 
 export type HudProps = {
-  layout: BoardLayout;
   level: number;
   region: RegionProfileId;
   /** Time left in the round, already converted to local time. */
@@ -21,7 +20,6 @@ export type HudProps = {
 
 /** Top bar (§7.5): level, region, timer and progress towards the goal. */
 export function Hud({
-  layout,
   level,
   region,
   timeLeftMs,
@@ -35,7 +33,7 @@ export function Hud({
   const share = (value: number) => (total > 0 ? Math.min(100, (value / total) * 100) : 0);
 
   return (
-    <header className={cx(styles.hud, styles[layout])}>
+    <header className={styles.hud}>
       <div className={styles.badges}>
         <Badge variant="level">{copy.hud.level(level)}</Badge>
         <Badge variant="region">{getRegionProfile(region).label}</Badge>

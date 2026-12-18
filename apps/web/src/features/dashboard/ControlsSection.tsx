@@ -1,17 +1,14 @@
 import type { Command } from '@palabreo/shared';
 import { copy } from '../../copy';
-import { ChatSimulator } from './ChatSimulator';
 import { useDashboard } from './context';
 import { GameControls } from './GameControls';
-import styles from './GameSection.module.css';
 import { GameStatus } from './GameStatus';
-import { Ranking } from './Ranking';
+import styles from './ControlsSection.module.css';
 import { Section } from './Section';
 
-/** "Partida" (§7.9): chat status, game controls and ranking. */
-export function GameSection() {
+/** "Partida" (§7.13): chat status, where the game is and its controls. */
+export function ControlsSection() {
   const { me, game, socketStatus, send, dismissRejection } = useDashboard();
-  const synced = game.game.synced;
 
   function handleCommand(command: Command) {
     dismissRejection();
@@ -19,8 +16,8 @@ export function GameSection() {
   }
 
   return (
-    <Section title={copy.dashboard.nav.game}>
-      {synced ? (
+    <Section title={copy.dashboard.sections.controls}>
+      {game.game.synced ? (
         <>
           <GameStatus game={game.game} platform={me.platform} />
           <GameControls
@@ -36,10 +33,6 @@ export function GameSection() {
           {copy.dashboard.connecting}
         </p>
       )}
-      <div className={styles.columns}>
-        <div className={styles.main}>{import.meta.env.DEV && <ChatSimulator />}</div>
-        <Ranking ranking={game.ranking} />
-      </div>
     </Section>
   );
 }

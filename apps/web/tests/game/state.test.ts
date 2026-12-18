@@ -1,27 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerMessage } from '@palabreo/shared';
 import {
-  initialOverlayState,
-  type OverlayState,
-  overlayReducer,
+  initialGameViewState,
+  type GameViewState,
+  gameViewReducer,
   shuffledTiles,
   TOAST_QUEUE_MAX,
-} from '../../src/features/overlay/state';
+} from '../../src/features/game/state';
 import { juli, pepe, roundStarted, snapshot, T0, wordFound } from './messages';
 
 /** Applies messages in order, each received at `receivedAt` (local time). */
-function run(messages: ServerMessage[], receivedAt = T0, from = initialOverlayState): OverlayState {
+function run(
+  messages: ServerMessage[],
+  receivedAt = T0,
+  from = initialGameViewState,
+): GameViewState {
   return messages.reduce(
-    (state, message) => overlayReducer(state, { type: 'message', message, receivedAt }),
+    (state, message) => gameViewReducer(state, { type: 'message', message, receivedAt }),
     from,
   );
 }
 
 const started = () => run([snapshot(), roundStarted()]);
 
-describe('overlayReducer: snapshot', () => {
+describe('gameViewReducer: snapshot', () => {
   it('starts unsynced and takes everything from the snapshot', () => {
-    expect(initialOverlayState.synced).toBe(false);
+    expect(initialGameViewState.synced).toBe(false);
     const state = run([
       snapshot({
         phase: 'idle',
@@ -102,7 +106,7 @@ describe('overlayReducer: snapshot', () => {
     );
     expect(state.roundKey).toBe(before.roundKey);
     expect(state.round?.liveFound).toEqual([1]);
-    const idOf = (round: OverlayState['round'], letter: string) =>
+    const idOf = (round: GameViewState['round'], letter: string) =>
       round?.tiles.find((tile) => tile.letter === letter)?.id;
     for (const letter of 'camino')
       expect(idOf(state.round, letter)).toBe(idOf(before.round, letter));
@@ -117,7 +121,7 @@ describe('overlayReducer: snapshot', () => {
   });
 });
 
-describe('overlayReducer: round', () => {
+describe('gameViewReducer: round', () => {
   it('starts a round with empty slots and a new round key', () => {
     const before = run([snapshot()]);
     const state = run([roundStarted()], T0, before);
@@ -143,7 +147,7 @@ describe('overlayReducer: round', () => {
     );
     expect(state.toasts).toHaveLength(TOAST_QUEUE_MAX);
     expect(state.toasts.map((toast) => toast.word)).toEqual(['uno', 'cuatro', 'cinco']);
-    const dismissed = overlayReducer(state, { type: 'toast.dismissed', id: state.toasts[0]!.id });
+    const dismissed = gameViewReducer(state, { type: 'toast.dismissed', id: state.toasts[0]!.id });
     expect(dismissed.toasts.map((toast) => toast.word)).toEqual(['cuatro', 'cinco']);
   });
 
@@ -177,7 +181,7 @@ describe('overlayReducer: round', () => {
       T0,
       before,
     );
-    const idOf = (round: OverlayState['round'], letter: string) =>
+    const idOf = (round: GameViewState['round'], letter: string) =>
       round?.tiles.find((tile) => tile.letter === letter)?.id;
     expect(state.round?.tiles.map((tile) => tile.letter).join('')).toBe('onimac');
     for (const letter of 'camino')
@@ -186,7 +190,7 @@ describe('overlayReducer: round', () => {
   });
 });
 
-describe('overlayReducer: pause', () => {
+describe('gameViewReducer: pause', () => {
   it('freezes the timer and every lock, then resumes with the new deadlines', () => {
     const locked = run(
       [{ type: 'lock.added', player: juli, releasesAt: T0 + 15_000, serverNow: T0 }],
@@ -222,7 +226,7 @@ describe('overlayReducer: pause', () => {
   });
 });
 
-describe('overlayReducer: end of round', () => {
+describe('gameViewReducer: end of round', () => {
   const roundEnded = (result: 'passed' | 'failed'): ServerMessage => ({
     type: 'round.ended',
     level: 1,
@@ -276,7 +280,7 @@ describe('overlayReducer: end of round', () => {
   });
 });
 
-describe('overlayReducer: other messages', () => {
+describe('gameViewReducer: other messages', () => {
   it('follows the chat status and the server clock in pongs', () => {
     let state = run([{ type: 'connection.status', status: 'connecting' }], T0, started());
     expect(state.chat).toBe('connecting');

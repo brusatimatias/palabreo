@@ -8,7 +8,7 @@ import {
   SILENCE_LIMIT_MS,
   type SocketStatus,
 } from '../../src/realtime/socket';
-import { snapshot } from '../overlay/messages';
+import { snapshot } from '../game/messages';
 
 /** A WebSocket stand-in the test drives by hand. */
 class FakeSocket {

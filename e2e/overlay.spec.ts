@@ -55,7 +55,7 @@ test.fixme('a round played through the dev chat shows up on the overlay', async 
   const send = await openDashboard(await context.newPage());
 
   await page.goto(overlayPath);
-  await expect(page.getByText(copy.overlay.waiting)).toBeVisible();
+  await expect(page.getByText(copy.game.waiting)).toBeVisible();
 
   await send({ type: 'game.start', from: 'new' });
 

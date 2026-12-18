@@ -8,12 +8,12 @@ export type SectionProps = {
   children?: ReactNode;
 };
 
-/** A dashboard section: its title and content. */
+/** A block of the game page's side column: its title and content (§7.13). */
 export function Section({ title, aside, children }: SectionProps) {
   return (
     <section className={styles.section} aria-label={title}>
       <header className={styles.header}>
-        <h1 className={styles.title}>{title}</h1>
+        <h2 className={styles.title}>{title}</h2>
         {aside}
       </header>
       {children}

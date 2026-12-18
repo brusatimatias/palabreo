@@ -1,13 +1,12 @@
-// Helpers for the dashboard component tests: a section rendered under the dashboard's outlet
-// context, and a scripted `fetch`.
+// Helpers for the game page component tests: a block rendered under the page's context, and a
+// scripted `fetch`.
 import type { MeResponse } from '@palabreo/shared';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
-import type { DashboardContext } from '../../src/features/dashboard/context';
+import { type DashboardContext, DashboardContextValue } from '../../src/features/dashboard/context';
 import { initialDashboardState } from '../../src/features/dashboard/state';
-import { initialOverlayState } from '../../src/features/overlay/state';
+import { initialGameViewState } from '../../src/features/game/state';
 
 export const me: MeResponse = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -22,24 +21,20 @@ export function dashboardContext(overrides: Partial<DashboardContext> = {}): Das
     me,
     logOut: vi.fn(() => Promise.resolve()),
     checkSession: vi.fn(),
-    game: { ...initialDashboardState, game: { ...initialOverlayState, synced: true } },
+    game: { ...initialDashboardState, game: { ...initialGameViewState, synced: true } },
     socketStatus: 'open',
     send: vi.fn(() => true),
     dismissRejection: vi.fn(),
+    dismissToast: vi.fn(),
     ...overrides,
   };
 }
 
-/** Renders a section as the dashboard shell would, with `context` as its outlet context. */
+/** Renders a block as the game page would, with `context` as the page's context. */
 export function renderSection(section: ReactElement, context = dashboardContext()) {
-  const router = createMemoryRouter([
-    {
-      path: '/',
-      element: <Outlet context={context} />,
-      children: [{ index: true, element: section }],
-    },
-  ]);
-  render(<RouterProvider router={router} />);
+  render(
+    <DashboardContextValue.Provider value={context}>{section}</DashboardContextValue.Provider>,
+  );
   return context;
 }
 

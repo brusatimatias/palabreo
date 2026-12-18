@@ -1,10 +1,10 @@
 import { copy } from '../../copy';
 import { LockChip } from '../../design/LockChip';
 import { LOCKS_VISIBLE_MAX, lockProgress } from './progress';
-import type { OverlayLock } from './state';
+import type { ViewLock } from './state';
 import styles from './LocksBar.module.css';
 
-export type LocksBarProps = { locks: OverlayLock[]; now: number; clockOffset: number };
+export type LocksBarProps = { locks: ViewLock[]; now: number; clockOffset: number };
 
 /** Locked players (§7.5): up to 6 chips, the rest as "+N". Keeps its height when empty. */
 export function LocksBar({ locks, now, clockOffset }: LocksBarProps) {

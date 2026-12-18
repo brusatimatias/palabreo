@@ -1,4 +1,3 @@
-import type { BoardLayout } from './layout';
 import { useEffect, useState } from 'react';
 import { copy } from '../../copy';
 import { cx } from '../../design/cx';
@@ -13,27 +12,18 @@ export const TOAST_EXIT_MS = 200;
 export type FoundToastProps = {
   /** The queue; only its head is on screen, the rest wait their turn (max 3, §7.5). */
   toasts: Toast[];
-  layout: BoardLayout;
   onDone: (id: number) => void;
 };
 
-/** "¡@pepe encontró CANCIÓN! +18", one at a time, low in the overlay (§7.5). */
-export function FoundToast({ toasts, layout, onDone }: FoundToastProps) {
+/** "¡@pepe encontró CANCIÓN! +18", one at a time, under the board (§7.5). */
+export function FoundToast({ toasts, onDone }: FoundToastProps) {
   const toast = toasts[0];
   if (!toast) return null;
   // Keyed by id: each toast gets its own timers and entry animation.
-  return <ToastCard key={toast.id} toast={toast} layout={layout} onDone={onDone} />;
+  return <ToastCard key={toast.id} toast={toast} onDone={onDone} />;
 }
 
-function ToastCard({
-  toast,
-  layout,
-  onDone,
-}: {
-  toast: Toast;
-  layout: BoardLayout;
-  onDone: (id: number) => void;
-}) {
+function ToastCard({ toast, onDone }: { toast: Toast; onDone: (id: number) => void }) {
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
@@ -48,12 +38,7 @@ function ToastCard({
   return (
     <div
       role="status"
-      className={cx(
-        styles.toast,
-        styles[layout],
-        toast.isFullWord && styles.fullWord,
-        leaving && styles.leaving,
-      )}
+      className={cx(styles.toast, toast.isFullWord && styles.fullWord, leaving && styles.leaving)}
       data-full-word={toast.isFullWord}
     >
       {toast.isFullWord && <span className={styles.badge}>{copy.toast.fullWord}</span>}

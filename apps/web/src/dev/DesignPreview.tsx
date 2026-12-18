@@ -50,7 +50,7 @@ function Row({ label, children }: { label?: string; children: ReactNode }) {
   );
 }
 
-/** A lock that empties over 15 s and starts again, ticking once a second like the overlay. */
+/** A lock that empties over 15 s and starts again, ticking once a second like the game. */
 function LiveLockChip() {
   const [secondsLeft, setSecondsLeft] = useState(LOCK_DEMO_SECONDS);
 
@@ -170,10 +170,7 @@ export function DesignPreview() {
 
       <Section title="Panel">
         <Row>
-          <Panel>solid (navy-800)</Panel>
-          <div className={styles.streamBackdrop}>
-            <Panel tone="overlay">overlay (navy-900 at 92 %, over the stream)</Panel>
-          </div>
+          <Panel>navy-800</Panel>
         </Row>
       </Section>
     </main>

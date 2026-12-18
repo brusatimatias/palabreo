@@ -26,6 +26,7 @@ export function useDashboardGame() {
   /** False when the socket isn't open: the controls are disabled then anyway. */
   const send = useCallback((command: Command) => socketRef.current?.send(command) ?? false, []);
   const dismissRejection = useCallback(() => dispatch({ type: 'rejection.dismissed' }), []);
+  const dismissToast = useCallback((id: number) => dispatch({ type: 'toast.dismissed', id }), []);
 
-  return { state, status, send, dismissRejection };
+  return { state, status, send, dismissRejection, dismissToast };
 }

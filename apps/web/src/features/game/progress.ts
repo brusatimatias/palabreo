@@ -1,8 +1,8 @@
 import { msUntil } from './clock';
-import type { OverlayLock } from './state';
+import type { ViewLock } from './state';
 
 /** Share of a lock still to run (1 → 0), for its ring; frozen while paused. */
-export function lockProgress(lock: OverlayLock, now: number, clockOffset: number): number {
+export function lockProgress(lock: ViewLock, now: number, clockOffset: number): number {
   if (lock.durationMs <= 0) return 0;
   const left =
     lock.releasesAt !== null ? msUntil(lock.releasesAt, now, clockOffset) : (lock.remainingMs ?? 0);
