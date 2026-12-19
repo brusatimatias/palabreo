@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ChatService } from './adapters/chat-service';
@@ -14,6 +15,7 @@ import { TwitchTokens } from './adapters/twitch/tokens';
 import { TwitchChatAdapter } from './adapters/twitch/twitch-adapter';
 import type { ChatAdapter } from './adapters/types';
 import { registerOriginCheck } from './auth/origin';
+import { createRoomCookies } from './auth/room-cookie';
 import { registerSession } from './auth/session';
 import { createTokenCipher } from './auth/token-cipher';
 import { createKickOAuth } from './auth/kick-oauth';
@@ -31,6 +33,7 @@ import { getSettings } from './db/repositories/settings';
 import { GameEngine, isGameRunning } from './engine';
 import { ChannelEvents } from './realtime/channel-events';
 import { RealtimeHub } from './realtime/hub';
+import { RoomRegistry } from './rooms/registry';
 import { authRoutes } from './routes/auth';
 import { kickAuthRoutes } from './routes/auth-kick';
 import { twitchAuthRoutes } from './routes/auth-twitch';
@@ -38,6 +41,7 @@ import { devChatRoutes } from './routes/dev-chat';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
 import { regionsRoutes } from './routes/regions';
+import { roomRoutes } from './routes/rooms';
 import { settingsRoutes } from './routes/settings';
 import { kickWebhookRoutes } from './routes/webhooks-kick';
 import { wsRoutes } from './routes/ws';
@@ -303,6 +307,21 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     });
 
     await app.register(settingsRoutes, { db, engine, channelEvents });
+
+    // Online rooms (§13): players in memory, each one's identity in their room cookie.
+    const roomRegistry = new RoomRegistry(randomUUID);
+    await app.register(roomRoutes, {
+      db,
+      registry: roomRegistry,
+      cookies: createRoomCookies({
+        secret: env.SESSION_SECRET,
+        secure: env.NODE_ENV === 'production',
+      }),
+      engine,
+      rateLimits: { create: rateLimits.roomCreate, join: rateLimits.roomJoin },
+      randomBytes,
+      now: Date.now,
+    });
   }
 
   // In production the same process serves the web build (the game page).

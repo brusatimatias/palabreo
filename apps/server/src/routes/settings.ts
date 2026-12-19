@@ -5,6 +5,7 @@ import {
   ROUND_LOCKED_SETTINGS,
   SETTINGS_LOCKED_ERROR,
   type Settings,
+  type SettingsPatch,
   settingsPatchSchema,
 } from '@palabreo/shared';
 import type { FastifyPluginCallback } from 'fastify';
@@ -20,6 +21,28 @@ export type SettingsRoutesOptions = {
   engine: Pick<GameEngine, 'getState' | 'updateSettings'>;
   channelEvents: ChannelEvents;
 };
+
+/**
+ * The fields of `patch` that can't change now because the channel's game is running: they'd
+ * apply mid-game, and the game keeps the values it started with (§7.9). Empty when it may apply.
+ */
+export function settingsLockedByGame(
+  engine: Pick<GameEngine, 'getState'>,
+  channelId: string,
+  patch: SettingsPatch,
+): string[] {
+  const state = engine.getState(channelId);
+  if (!state || !isGameRunning(state)) return [];
+  return ROUND_LOCKED_SETTINGS.filter((field) => patch[field] !== undefined);
+}
+
+/** The 409 body for `settingsLockedByGame`'s fields. */
+export function settingsLockedError(locked: string[]) {
+  return {
+    error: SETTINGS_LOCKED_ERROR,
+    message: `${locked.join(', ')} can't change while a game is running`,
+  };
+}
 
 /** Fields the snapshot carries: a change pushes a fresh one to every open tab (§5.3). */
 const SNAPSHOT_FIELDS = ['soundEnabled'] as const satisfies (keyof Settings)[];
@@ -43,14 +66,8 @@ export const settingsRoutes: FastifyPluginCallback<SettingsRoutesOptions> = (
     const streamerId = currentStreamerId(request);
     const patch = parsed.data;
 
-    const state = engine.getState(streamerId);
-    const locked = ROUND_LOCKED_SETTINGS.filter((field) => patch[field] !== undefined);
-    if (state && isGameRunning(state) && locked.length > 0) {
-      return reply.code(409).send({
-        error: SETTINGS_LOCKED_ERROR,
-        message: `${locked.join(', ')} can't change while a game is running`,
-      });
-    }
+    const locked = settingsLockedByGame(engine, streamerId, patch);
+    if (locked.length > 0) return reply.code(409).send(settingsLockedError(locked));
 
     const settings = await updateSettings(db, streamerId, patch);
     engine.updateSettings(streamerId, settings);

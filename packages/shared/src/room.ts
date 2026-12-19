@@ -1,6 +1,6 @@
 // Online rooms (§13): room codes, player names and the rooms REST payloads.
 import { z } from 'zod';
-import { settingsSchema } from './settings';
+import { settingsPatchSchema, settingsSchema } from './settings';
 
 /** Crockford's Base32: digits and uppercase letters without I, L, O and U (§13.2). */
 export const ROOM_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -109,6 +109,17 @@ export const roomResponseSchema = z.object({
 });
 
 export type RoomResponse = z.infer<typeof roomResponseSchema>;
+
+/**
+ * Body of `PATCH /api/rooms/:code/settings`: like the streamer's, without the sound, which in a
+ * room is each device's own preference (§13.6).
+ */
+export const roomSettingsPatchSchema = settingsPatchSchema.omit({ soundEnabled: true });
+
+export type RoomSettingsPatch = z.infer<typeof roomSettingsPatchSchema>;
+
+/** 404 of every `/api/rooms/:code` route: no such room, or it expired (§13.7). */
+export const ROOM_NOT_FOUND_ERROR = 'ROOM_NOT_FOUND';
 
 /** 409 of `POST /api/rooms/:code/players` (§13.3). */
 export const ROOM_FULL_ERROR = 'ROOM_FULL';
