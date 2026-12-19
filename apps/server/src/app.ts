@@ -43,6 +43,7 @@ import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
 import { regionsRoutes } from './routes/regions';
 import { roomRoutes } from './routes/rooms';
+import { roomWsRoutes } from './routes/ws-room';
 import { settingsRoutes } from './routes/settings';
 import { kickWebhookRoutes } from './routes/webhooks-kick';
 import { wsRoutes } from './routes/ws';
@@ -180,9 +181,22 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       emit: (channelId, events) => channelEvents.publishEvents(channelId, events),
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'game engine error'),
     });
+    // Online rooms (§13): players in memory, each one's identity in their room cookie.
+    const roomRegistry = new RoomRegistry(randomUUID);
+    const roomCookies = createRoomCookies({
+      secret: env.SESSION_SECRET,
+      secure: env.NODE_ENV === 'production',
+    });
     const hub = new RealtimeHub({
       channelEvents,
       getState: (channelId) => engine.getState(channelId),
+      roomPlayers: (roomId) =>
+        roomRegistry.players(roomId).map(({ id, name, isHost, online }) => ({
+          id,
+          name,
+          isHost,
+          online,
+        })),
       // Read on connect and on settings changes or game resets: never per chat message (§12).
       loadContext: async (channelId, state) => {
         const settings = await getSettings(db, channelId);
@@ -277,6 +291,10 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       hub,
       channelEvents,
       onError: (channelId, error) => app.log.warn({ err: error, channelId }, 'chat unsubscribe'),
+      // An idle room's players leave memory; the room stays in the database until it expires.
+      onTeardown: (channel) => {
+        if (channel.platform === 'room') roomRegistry.release(channel.channelId);
+      },
     });
     lifecycle = channelLifecycle;
     // Graceful shutdown (§12), before the database closes: no more teardowns, the pages hear
@@ -308,18 +326,26 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       publicBaseUrl: env.PUBLIC_BASE_URL,
       rateLimit: rateLimits.upgrade,
     });
+    await app.register(roomWsRoutes, {
+      db,
+      registry: roomRegistry,
+      cookies: roomCookies,
+      engine,
+      hub,
+      channelEvents,
+      lifecycle: channelLifecycle,
+      roomChat,
+      publicBaseUrl: env.PUBLIC_BASE_URL,
+      rateLimit: rateLimits.upgrade,
+      now: Date.now,
+    });
 
     await app.register(settingsRoutes, { db, engine, channelEvents });
 
-    // Online rooms (§13): players in memory, each one's identity in their room cookie.
-    const roomRegistry = new RoomRegistry(randomUUID);
     await app.register(roomRoutes, {
       db,
       registry: roomRegistry,
-      cookies: createRoomCookies({
-        secret: env.SESSION_SECRET,
-        secure: env.NODE_ENV === 'production',
-      }),
+      cookies: roomCookies,
       engine,
       rateLimits: { create: rateLimits.roomCreate, join: rateLimits.roomJoin },
       randomBytes,

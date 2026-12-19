@@ -25,6 +25,11 @@ export type ChannelLifecycleOptions = {
   hub: Pick<RealtimeHub, 'clientCount' | 'onChannelEmptied' | 'forgetChannel'>;
   channelEvents: ChannelEvents;
   onError: (channelId: string, error: unknown) => void;
+  /**
+   * Called at teardown, with the game known to be idle and no page connected: whatever else
+   * the channel holds in memory goes too (a room's players, §13.3).
+   */
+  onTeardown?: (channel: ConnectedChannel) => void;
   setTimer?: (callback: () => void, delayMs: number) => LifecycleTimer;
 };
 
@@ -158,6 +163,7 @@ export class ChannelLifecycle {
     cancel(tracked, 'retry');
     // Synchronously, while the game is known to be idle: chat no longer has anything to reach.
     this.options.engine.release(channelId);
+    this.options.onTeardown?.(tracked.channel);
     const closing = this.options.chat
       .disconnect(channelId, tracked.channel.platform)
       .catch((error: unknown) => this.options.onError(channelId, error));

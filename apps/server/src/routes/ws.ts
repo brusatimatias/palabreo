@@ -2,19 +2,19 @@
 // session cookie and same-origin check (§8). It gets a `state.snapshot` on connect, then
 // incremental events; it sends the dashboard commands (§5.5) and `ping`, answered with `pong`
 // carrying the server clock.
-import { type Command, dashboardClientMessageSchema } from '@palabreo/shared';
+import { dashboardClientMessageSchema } from '@palabreo/shared';
 import type { WebSocket } from '@fastify/websocket';
 import type { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
-import type { z } from 'zod';
 import { hasAllowedOrigin } from '../auth/origin';
 import { sessionStreamerId } from '../auth/session';
 import type { Database } from '../db/client';
 import { findStreamerById } from '../db/repositories/streamers';
-import { CommandRejectedError, type GameEngine } from '../engine';
+import type { GameEngine } from '../engine';
 import type { ChannelEvents } from '../realtime/channel-events';
 import type { ChannelLifecycle } from '../realtime/channel-lifecycle';
 import type { RealtimeHub } from '../realtime/hub';
 import type { RateLimitHook } from '../http/rate-limit';
+import { onMessages, runGameCommand } from './ws-messages';
 
 export type WsRoutesOptions = {
   db: Database;
@@ -27,34 +27,11 @@ export type WsRoutesOptions = {
   rateLimit: RateLimitHook;
 };
 
-/** Commands after which the game was replaced or cleared: clients need a fresh snapshot. */
-const RESETTING_COMMANDS = new Set<Command['type']>(['game.start', 'game.restart', 'game.stop']);
-
 export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, done) => {
   const { db, engine, hub, channelEvents, lifecycle, rateLimit } = options;
   const allowedOrigin = new URL(options.publicBaseUrl).origin;
   // The channel each authorized upgrade request belongs to; set before the upgrade.
   const channels = new WeakMap<FastifyRequest, string>();
-
-  /** Reads JSON messages, validates them and drops anything else silently. */
-  function onMessages<S extends z.ZodType>(
-    socket: WebSocket,
-    schema: S,
-    handle: (message: z.infer<S>) => void,
-  ): void {
-    socket.on('message', (data, isBinary) => {
-      // Text frames arrive as a Buffer (ws' default binaryType); anything else is not ours.
-      if (isBinary || !Buffer.isBuffer(data)) return;
-      let json: unknown;
-      try {
-        json = JSON.parse(data.toString('utf8'));
-      } catch {
-        return;
-      }
-      const parsed = schema.safeParse(json);
-      if (parsed.success) handle(parsed.data);
-    });
-  }
 
   function start(socket: WebSocket, request: FastifyRequest): string {
     const channelId = channels.get(request);
@@ -98,25 +75,12 @@ export const wsRoutes: FastifyPluginCallback<WsRoutesOptions> = (app, options, d
           hub.reply(socket, { type: 'pong', serverNow: Date.now() });
           return;
         }
-        engine
-          .handleCommand(channelId, message)
-          .then(() => {
-            if (RESETTING_COMMANDS.has(message.type)) {
-              channelEvents.notify(channelId, { type: 'game.reset' });
-            }
-          })
-          .catch((error: unknown) => {
-            // Only a closed set of reasons reaches the client; details stay in the logs.
-            const rejected = error instanceof CommandRejectedError;
-            const log = { err: error, channelId, command: message.type };
-            if (rejected) request.log.info(log, 'command rejected');
-            else request.log.error(log, 'command failed');
-            hub.reply(socket, {
-              type: 'command.rejected',
-              command: message.type,
-              reason: rejected ? error.reason : 'internal',
-            });
-          });
+        runGameCommand(
+          { engine, channelEvents, hub, log: request.log },
+          channelId,
+          socket,
+          message,
+        );
       });
     },
   );

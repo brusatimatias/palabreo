@@ -9,7 +9,6 @@ import {
   type RoomPlayer,
   type RoomResponse,
   generateRoomCode,
-  parseRoomCode,
   roomNameRequestSchema,
   roomSettingsPatchSchema,
 } from '@palabreo/shared';
@@ -17,18 +16,12 @@ import type { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastif
 import { z } from 'zod';
 import type { RoomCookies, RoomIdentity } from '../auth/room-cookie';
 import type { Database } from '../db/client';
-import {
-  type Room,
-  createRoom,
-  deleteExpiredRooms,
-  deleteRoom,
-  findRoomByCode,
-  touchRoom,
-} from '../db/repositories/rooms';
+import { type Room, createRoom, deleteExpiredRooms, touchRoom } from '../db/repositories/rooms';
 import { getSettings, updateSettings } from '../db/repositories/settings';
 import type { GameEngine } from '../engine';
 import type { RateLimitHook } from '../http/rate-limit';
-import { ROOM_SWEEP_LIMIT, isRoomExpired, isRoomInUse, roomsInUse } from '../rooms/expiry';
+import { ROOM_SWEEP_LIMIT, roomsInUse } from '../rooms/expiry';
+import { createRoomLookup } from '../rooms/lookup';
 import type { RegisteredPlayer, RoomRegistry } from '../rooms/registry';
 import { settingsLockedByGame, settingsLockedError } from './settings';
 
@@ -62,30 +55,7 @@ export const roomRoutes: FastifyPluginCallback<RoomRoutesOptions> = (app, option
     return reply.code(404).send({ error: ROOM_NOT_FOUND_ERROR });
   }
 
-  /** Forgets a deleted room's players and idle game. */
-  function forget(roomId: string): void {
-    registry.release(roomId);
-    engine.release(roomId);
-  }
-
-  /**
-   * The live room a `:code` names: null for a malformed code or an unknown room. An expired one
-   * is deleted on the spot and is null too (§13.7), unless it's in use: then it counts as active.
-   */
-  async function findLiveRoom(param: string): Promise<Room | null> {
-    const code = parseRoomCode(param);
-    if (!code) return null;
-    const room = await findRoomByCode(db, code);
-    if (!room || !isRoomExpired(room, now())) return room;
-    if (isRoomInUse(room.streamerId, registry, engine)) {
-      const lastActiveAt = new Date(now());
-      await touchRoom(db, room.streamerId, lastActiveAt);
-      return { ...room, lastActiveAt };
-    }
-    await deleteRoom(db, room.streamerId);
-    forget(room.streamerId);
-    return null;
-  }
+  const { findLive: findLiveRoom, forget } = createRoomLookup({ db, registry, engine, now });
 
   /**
    * Deletes the oldest expired rooms not in use (§13.7). A failure doesn't fail the request.
