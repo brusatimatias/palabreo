@@ -21,10 +21,10 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 12 | Game page (replaces the overlay) | `game-page` | ✅ |
 | 13 | Lifecycle and restarts | `lifecycle` | ✅ |
 | 14 | Landing | `landing` | ✅ |
-| 15 | Deploy and acceptance | `deploy` | ⬜ |
+| 15 | Deploy and acceptance | `deploy` | ✅ |
 | 16 | Architecture documentation | `architecture-docs` | ✅ |
 | 17 | Rooms: core and REST | `rooms-core` | ✅ |
-| 18 | Rooms: realtime | `rooms-realtime` | ⬜ |
+| 18 | Rooms: realtime | `rooms-realtime` | 🟨 |
 | 19 | Room page | `room-page` | ⬜ |
 | 20 | Both ways to play: landing, legal and docs | `mixed-landing` | ⬜ |
 
@@ -223,6 +223,8 @@ Spec: §13.3–§13.5, §5.1, §5.3–§5.5, §12.
 - Notes from step 17: `roomsInUse` (the expiry sweep's keep list) walks the registry only, so a room's game must never run without its players in the registry: don't release a room from the registry while its game runs. Tests left for this step because they need a running game or a connected page: the room `PATCH /settings` locked during a game (409), a kicked player's cookie rejected and cleared through the routes, and an expired room in use surviving both opening and the sweep.
 - `palabreo-reviewer` pass (protocol, realtime, adapter).
 - Tests: integration room socket → `RoomAdapter` → engine → every player's socket; host-only commands rejected for guests; kick; one socket per player; reconnect with the cookie after a restart (same name, ranking kept); lifecycle teardown of an idle room.
+- Progress (2026-12-19), by sub-step:
+  1. `RoomAdapter` (`adapters/room/room-adapter.ts`, registered in every environment): `connect`/`disconnect` only mark the room as listening; `guess(roomId, { id, name }, text)` emits a `ChatMessage` with the player id as user id (locks and ranking follow the player, not the name), dropped while the room isn't connected; the chat service's rate limits apply as to any chat. Protocol in `shared` (`protocol.ts`): `roomPlayerStateSchema` (`{ id, name, isHost, online }`), `room.players`, `room.closed` (`kicked`), the room snapshot (the game page's `state.snapshot` without `soundEnabled`, plus `players`; same `type`, its own union), `guess` (1–30 chars) and `room.kick` (`playerId`); `roomServerMessageSchema` and `roomClientMessageSchema` (the game commands, `guess`, `room.kick`, `ping`). The incremental events are one list shared by both unions.
 
 ## 19. Room page — `apps/web/src/features/room`, `src/router.tsx`, `src/copy.ts`
 Spec: §13.2, §13.5, §13.6, §7.5, §7.8.

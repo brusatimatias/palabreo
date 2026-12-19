@@ -1,8 +1,9 @@
-// WebSocket protocol (§5.3–5.5): server→client events, dashboard→server commands, ping/pong.
-// Every message is a flat object discriminated by `type`. Deadlines travel as epoch ms
+// WebSocket protocol (§5.3–5.5, §13): server→client events, game page and room→server commands,
+// ping/pong. Every message is a flat object discriminated by `type`. Deadlines travel as epoch ms
 // next to `serverNow`, so clients can compensate their clock offset.
 import { z } from 'zod';
 import { regionProfileIdSchema } from './regions';
+import { roomPlayerSchema } from './room';
 
 const epochMs = z.number().int().nonnegative();
 const count = z.number().int().nonnegative();
@@ -259,8 +260,8 @@ export const connectionStatusEventSchema = z.object({
   status: connectionStatusSchema,
 });
 
-export const serverEventSchema = z.discriminatedUnion('type', [
-  stateSnapshotEventSchema,
+/** Every event but the snapshot: the same on the game page and in a room. */
+const incrementalEventSchemas = [
   roundStartedEventSchema,
   lettersShuffledEventSchema,
   wordFoundEventSchema,
@@ -272,6 +273,11 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   gamePausedEventSchema,
   gameResumedEventSchema,
   connectionStatusEventSchema,
+] as const;
+
+export const serverEventSchema = z.discriminatedUnion('type', [
+  stateSnapshotEventSchema,
+  ...incrementalEventSchemas,
 ]);
 
 export type ServerEvent = z.infer<typeof serverEventSchema>;
@@ -352,3 +358,76 @@ export const dashboardClientMessageSchema = z.discriminatedUnion('type', [
 ]);
 
 export type DashboardClientMessage = z.infer<typeof dashboardClientMessageSchema>;
+
+// ---------------------------------------------------------------------------
+// Rooms (§13): the room socket adds the player list, the kick notice, guesses and kicks
+// ---------------------------------------------------------------------------
+
+/** A room's player as every player sees them: the list on the room page (§13.3). */
+export const roomPlayerStateSchema = roomPlayerSchema.extend({ online: z.boolean() });
+
+export type RoomPlayerState = z.infer<typeof roomPlayerStateSchema>;
+
+/**
+ * The room's snapshot: the game page's without the sound, which in a room is each device's own
+ * preference (§13.6), and with the player list (§5.3). `connection` is only ever `restarting`
+ * besides the default, since a room has no chat platform behind it.
+ */
+export const roomSnapshotEventSchema = stateSnapshotEventSchema
+  .omit({ soundEnabled: true })
+  .extend({ players: z.array(roomPlayerStateSchema) });
+
+export type RoomSnapshotEvent = z.infer<typeof roomSnapshotEventSchema>;
+
+/** The full player list, sent to every player on each join, connect, disconnect and kick. */
+export const roomPlayersEventSchema = z.object({
+  type: z.literal('room.players'),
+  players: z.array(roomPlayerStateSchema),
+});
+
+export const ROOM_CLOSED_REASONS = ['kicked'] as const;
+
+/** Only to the kicked player, right before the server closes their socket (§13.3). */
+export const roomClosedEventSchema = z.object({
+  type: z.literal('room.closed'),
+  reason: z.enum(ROOM_CLOSED_REASONS),
+});
+
+export const GUESS_MAX_LENGTH = 30;
+
+/** A player's word, from any player, host included; it has no answer (§13.5). */
+export const guessMessageSchema = z.strictObject({
+  type: z.literal('guess'),
+  text: z.string().min(1).max(GUESS_MAX_LENGTH),
+});
+
+/** Host only: kicks a guest (§13.3). */
+export const roomKickMessageSchema = z.strictObject({
+  type: z.literal('room.kick'),
+  playerId: z.uuid(),
+});
+
+/** Everything the server sends on the room socket. */
+export const roomServerMessageSchema = z.discriminatedUnion('type', [
+  roomSnapshotEventSchema,
+  ...incrementalEventSchemas,
+  roomPlayersEventSchema,
+  roomClosedEventSchema,
+  pongMessageSchema,
+  commandRejectedMessageSchema,
+]);
+
+export type RoomServerMessage = z.infer<typeof roomServerMessageSchema>;
+
+/**
+ * What `/ws/room/:code` accepts: guesses and ping from any player; the game commands and kicks,
+ * which the server applies only from the host's socket (§5.5).
+ */
+export const roomClientMessageSchema = z.discriminatedUnion('type', [
+  ...commandSchema.options,
+  guessMessageSchema,
+  roomKickMessageSchema,
+  pingMessageSchema,
+]);
+
+export type RoomClientMessage = z.infer<typeof roomClientMessageSchema>;

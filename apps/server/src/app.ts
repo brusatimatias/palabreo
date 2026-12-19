@@ -8,6 +8,7 @@ import { ChatService } from './adapters/chat-service';
 import { DevChatAdapter } from './adapters/dev/dev-adapter';
 import { createKickApi } from './adapters/kick/api';
 import { KickChatAdapter } from './adapters/kick/kick-adapter';
+import { RoomAdapter } from './adapters/room/room-adapter';
 import { KickTokens } from './adapters/kick/tokens';
 import { createKickSignatureVerifier } from './adapters/kick/webhook';
 import { createHelix } from './adapters/twitch/helix';
@@ -197,7 +198,9 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     hub.startHeartbeat();
 
     const devChat = new DevChatAdapter();
-    const adapters: ChatAdapter[] = devTools ? [devChat] : [];
+    // Rooms have no platform behind them, so their adapter runs everywhere, production included.
+    const roomChat = new RoomAdapter();
+    const adapters: ChatAdapter[] = devTools ? [devChat, roomChat] : [roomChat];
     if (twitchOAuth && cipher && env.TWITCH_CLIENT_ID) {
       const logChatError = (channelId: string, error: unknown) =>
         app.log.warn({ err: error, channelId }, 'twitch chat');
