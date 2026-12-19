@@ -25,7 +25,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 16 | Architecture documentation | `architecture-docs` | ✅ |
 | 17 | Rooms: core and REST | `rooms-core` | ✅ |
 | 18 | Rooms: realtime | `rooms-realtime` | ✅ |
-| 19 | Room page | `room-page` | ⬜ |
+| 19 | Room page | `room-page` | 🟨 |
 | 20 | Both ways to play: landing, legal and docs | `mixed-landing` | ⬜ |
 
 Order rationale: rules and data first, because everything depends on them. The engine is tested with fixture boards, so it doesn't wait for the real dictionary. With the dev adapter (step 6) the game is playable end to end without platforms, so Twitch and Kick come once the game works. Step 12 was added on 2026-12-17, after the overlay and dashboard (steps 8–9) were built: the OBS overlay is replaced by a single game page the streamer captures from the browser (SPEC §7.13).
@@ -239,6 +239,8 @@ Spec: §13.2, §13.5, §13.6, §7.5, §7.8.
 - A shared join-by-code field component, reused by the landing in step 20.
 - `palabreo-reviewer` pass (web).
 - Tests: create and join flows and their errors, the code field (normalization, pasted link, inline error), host vs guest views, input behavior, kicked state, sound preference; Playwright smoke test `e2e/room.spec.ts` with two browser contexts (host creates, guest joins with the code, host starts, guest's word shows up with their name on both pages), run in the existing E2E CI job.
+- Progress (2026-12-19), by sub-step:
+  1. Routes `/sala/nueva` (`routes/NewRoom.tsx`: create with your name; below, "¿Te pasaron un código?") and `/sala/:code` (`routes/Room.tsx`: a code typed any other way redirects to its canonical link; loading, entry, not found, failed, inside). `features/room/`: the REST client (`api.ts`), error messages next to the field (`errors.ts`: taken name, full room, invalid name, rate limited), `PlayerNameForm` (checked with `playerNameSchema` before it travels), the shared `RoomCodeField` (uppercase and the dash while typing through `typedRoomCode`, a pasted link left alone, `parseRoomCode` on submit, inline error, `onCode` so the landing can navigate to the app's origin), `RoomScreen` (the centered card, mobile first), `RoomEntry` (the three-line how-to and the name), `RoomNotFound`, and a minimal `RoomView` the next sub-step grows. Copy under `copy.room`. Unlocking audio on "Entrar"/"Crear sala" goes with the sounds, in the next sub-step.
 
 ## 20. Both ways to play: landing, legal and docs
 Spec: §1, §7.10, §7.12, §12.

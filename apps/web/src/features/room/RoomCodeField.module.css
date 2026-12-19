@@ -1,0 +1,54 @@
+.form {
+  display: grid;
+  gap: var(--space-2);
+  text-align: start;
+}
+
+.label {
+  color: var(--text-secondary);
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+}
+
+.row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Fredoka with tabular digits: the code reads like the tiles, easy to dictate (§13.2). */
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--navy-600);
+  border-radius: var(--radius-md);
+  background: var(--navy-900);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: var(--text-20);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--coral-500);
+}
+
+/* Coral text on navy only bold (§7.2). */
+.error {
+  margin: 0;
+  color: var(--coral-400);
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+}
