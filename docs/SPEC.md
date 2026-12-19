@@ -1,29 +1,38 @@
 # Especificación general — Palabreo
 
-Juego cooperativo de anagramas en tiempo real para el chat de Twitch y Kick, completamente en español.
+Juego cooperativo de anagramas en tiempo real, completamente en español, que se juega de dos maneras: con el chat de un stream de Twitch o Kick, o online con amigos en una sala privada.
 
 ## 1. Visión del producto
 
-Palabreo es un juego para streamers de habla hispana. El streamer abre la página del juego, la muestra en su stream capturando la ventana del navegador en OBS, y su audiencia juega escribiendo palabras en el chat de **Twitch** o **Kick**. En pantalla aparece un conjunto de letras desordenadas y el chat tiene que encontrar todas las palabras válidas que se forman con ellas antes de que se termine el tiempo.
+Palabreo es un juego cooperativo de palabras para hispanohablantes. En pantalla aparece un conjunto de letras desordenadas y todos juntos tienen que encontrar las palabras válidas que se forman con ellas antes de que se termine el tiempo. Hay **dos maneras de jugar**, con el mismo peso en el producto, la landing y la documentación (decidido el 2026-12-19):
 
-**Todo el producto está en español**: palabras, interfaz, textos del juego, mensajes y documentación para el usuario. El diccionario abarca el español de España y de toda Latinoamérica, y el streamer elige con qué variante regional jugar.
+- **En un stream**: el streamer abre la página del juego, la muestra en su stream capturando la ventana del navegador en OBS, y su audiencia juega escribiendo palabras en el chat de **Twitch** o **Kick** (§7.13).
+- **Con amigos**: alguien crea una sala, comparte el link de invitación o el código, y cada uno entra con un nombre y juega escribiendo palabras desde su navegador, en la compu o en el celular (§13).
+
+Las reglas, los tableros, el diccionario y el motor son los mismos en las dos: solo cambia de dónde llegan las palabras y quién maneja la partida.
+
+**Todo el producto está en español**: palabras, interfaz, textos del juego, mensajes y documentación para el usuario. El diccionario abarca el español de España y de toda Latinoamérica, y quien maneja la partida elige con qué variante regional jugar.
 
 ### Público
 - **Streamer**: se loguea con su cuenta de Twitch o de Kick (OAuth), abre la página del juego, la captura en OBS, configura la partida y la arranca. El juego lee el chat de **su propio canal**, el de la cuenta con la que se logueó; no se puede elegir otro canal escribiendo su nombre.
 - **Espectador**: no se registra. Juega escribiendo en el chat del canal; cualquiera que acierte pasa a ser jugador, identificado por su id de usuario en la plataforma y mostrado con su nombre visible.
-- Si una misma persona se loguea con Twitch y con Kick, son dos streamers distintos, cada uno con su configuración y sus partidas. No hay vinculación de cuentas.
+- **Anfitrión de una sala**: no se registra ni necesita cuenta de ninguna plataforma. Crea la sala poniendo su nombre, comparte el link, configura la partida, la arranca y también juega (§13).
+- **Invitado de una sala**: no se registra. Entra con el link o escribiendo el código de la sala, elige un nombre y juega escribiendo palabras en la sala (§13).
+- Si una misma persona se loguea con Twitch y con Kick, son dos streamers distintos, cada uno con su configuración y sus partidas. No hay vinculación de cuentas. Las salas tampoco se vinculan con ninguna cuenta.
 
 ### Alcance del MVP
-- Plataformas: Twitch y Kick.
+- Dos maneras de jugar: en un stream (Twitch y Kick) y con amigos en salas online (§13).
 - Partidas cooperativas por rondas con timer, meta de palabras por nivel y progresión de niveles.
 - Sistema de candados por jugador.
 - Diccionario multirregional con selección de región.
 - Página del juego para el streamer: el juego, los controles, la configuración y los resultados en una sola vista, que se muestra en el stream con una captura de ventana de OBS (§7.13).
-- Landing pública.
+- Página de la sala: el juego, un campo para escribir palabras, los jugadores y, para el anfitrión, los controles y la configuración (§13).
+- Landing pública que presenta las dos maneras de jugar.
 
 ### Fuera del MVP (no implementar ahora)
 - Letras ocultas (?) y letras trampa.
-- Modo Party (jugar desde el celular con QR).
+- Unirse a una sala escaneando un QR, salas públicas o con buscador, chat de texto dentro de la sala, cuentas de jugador e historial entre salas.
+- Feedback individual a cada intento en las salas ("ya la encontraron", "no existe"): como en el chat, el tablero es la respuesta (decidido el 2026-12-19).
 - YouTube y otras plataformas.
 - Rankings globales o históricos entre canales.
 - Monetización, suscripciones, traducción a otros idiomas.
@@ -33,14 +42,14 @@ Palabreo es un juego para streamers de habla hispana. El streamer abre la págin
 
 ## 2. Reglas del juego
 
-Todos los valores marcados como *configurable* se editan desde la página del juego (§7.9) y se guardan en `settings` (§6.1). Los valores indicados son los defaults.
+Las reglas son las mismas en un stream y en una sala (§13). Todos los valores marcados como *configurable* se editan desde la página del juego (§7.9) o, en una sala, desde los controles del anfitrión (§13.6), y se guardan en `settings` (§6.1). Los valores indicados son los defaults.
 
 ### Tablero
 - Cada tablero tiene una **palabra semilla** de 6 a 9 letras. Las letras se muestran desordenadas.
 - Las **respuestas** son todas las palabras válidas, de 3 letras o más, que se forman con esas letras (cada letra se usa como máximo la cantidad de veces que aparece en la semilla), **filtradas por la región del diccionario elegida** (§6.3).
 - Un tablero es apto para una región si, después del filtro, tiene **entre 15 y 40 respuestas**.
 - Las respuestas se muestran como casilleros vacíos, ordenados por longitud (ascendente) y luego alfabéticamente. El largo de cada palabra es visible desde el inicio.
-- No se repite un tablero que el mismo canal haya jugado en los últimos 30 días, salvo que no queden tableros disponibles.
+- No se repite un tablero que el mismo canal (o la misma sala) haya jugado en los últimos 30 días, salvo que no queden tableros disponibles.
 
 ### Ronda
 - Duración: **120 s** (*configurable*: 60 a 300 s).
@@ -48,13 +57,14 @@ Todos los valores marcados como *configurable* se editan desde la página del ju
 - La ronda termina cuando se acaba el tiempo o cuando se encontraron todas las palabras.
 - Al terminar se muestra la **pantalla de fin de nivel** durante 8 s, con las palabras no encontradas reveladas. Si el nivel se superó, arranca automáticamente el siguiente.
 - **Estrellas**: 1 ★ si se llegó a la meta, 2 ★ con el 80 % de las respuestas (redondeado hacia arriba, como la meta), 3 ★ con el 100 %.
-- Si no se llega a la meta: "Fin de la partida". El streamer puede reiniciar desde el nivel 1.
+- Si no se llega a la meta: "Fin de la partida". El streamer (o el anfitrión de la sala) puede reiniciar desde el nivel 1.
 - Dificultad por nivel: niveles 1–3 con semillas de 6 letras, 4–6 con 7, 7–9 con 8, y del 10 en adelante con 9.
 - Si no hay ningún tablero apto para el largo del nivel y la región (incluso permitiendo repetidos), se prueba con el largo anterior (9 → 8 → 7 → 6). Si no hay ninguno en ningún largo, la partida termina y el dashboard muestra el aviso.
 - **Saltar nivel**: termina la ronda sin pantalla de fin de nivel y arranca enseguida el nivel siguiente con otro tablero. El nivel saltado no da estrellas, los puntos ya ganados se mantienen y no cuenta como fin de partida.
 - **Terminar**: cierra la partida y guarda sus estadísticas; no queda como "Continuar desde el nivel X", que solo se ofrece para una partida cortada por un reinicio del servidor (§12).
 
-### Intentos del chat
+### Intentos
+Un intento es un mensaje del chat del canal o lo que un jugador manda desde el campo de la sala (§13.5); los dos siguen exactamente las mismas reglas.
 - Se toma el **primer token** del mensaje. Se ignoran los mensajes que empiezan con `!` y los que tienen menos de 3 letras o más letras que la semilla.
 - El token se normaliza con la función compartida (§6.5): minúsculas, sin tildes ni diéresis, **la ñ se conserva como letra distinta de la n**, solo letras a–z más ñ.
 - Un intento es **acierto** si la palabra está entre las respuestas de la ronda, no fue encontrada antes y el jugador no tiene candado.
@@ -98,7 +108,7 @@ Todos los valores marcados como *configurable* se editan desde la página del ju
 | Tests | Vitest (unit e integración) y Playwright (smoke test de la página del juego) |
 | Lint/format | ESLint + Prettier |
 | Logs | pino (JSON estructurado) |
-| Sesiones | Cookie firmada y cifrada (`@fastify/secure-session`), sin tabla de sesiones |
+| Sesiones | Cookie firmada y cifrada (`@fastify/secure-session`), sin tabla de sesiones; las salas usan una cookie del mismo tipo por jugador (§13.4) |
 | Deploy | Render (Web Service para la app + Static Site para la landing) + Neon Postgres, todo en planes gratuitos (§12) |
 
 > Antes de implementar cada integración, el agente debe **consultar la documentación oficial vigente** de Twitch (dev.twitch.tv) y Kick (docs.kick.com), porque los scopes, endpoints y formatos de evento pueden haber cambiado.
@@ -113,17 +123,18 @@ palabreo/
 ├── apps/
 │   ├── server/              # Fastify: API REST, WebSocket, webhooks, motor
 │   │   └── src/
-│   │       ├── adapters/    # twitch/, kick/, dev/  → ChatMessage normalizado
+│   │       ├── adapters/    # twitch/, kick/, dev/, room/  → ChatMessage normalizado
 │   │       ├── engine/      # GameEngine, GameState, reglas puras, timers
-│   │       ├── auth/        # OAuth Twitch y Kick, sesiones
+│   │       ├── auth/        # OAuth Twitch y Kick, sesiones, cookies de sala
 │   │       ├── realtime/    # hub de WebSocket por canal
+│   │       ├── rooms/       # salas: creación, jugadores en memoria, vencimiento
 │   │       ├── routes/      # REST y webhooks
 │   │       └── db/          # esquema Drizzle, repositorios
-│   └── web/                 # React: landing y página del juego
+│   └── web/                 # React: landing, página del juego y página de la sala
 │       └── src/
-│           ├── routes/      # /, /dashboard
+│           ├── routes/      # /, /dashboard, /sala/nueva, /sala/:code
 │           ├── design/      # tokens.css, componentes base (Tile, Button…)
-│           └── features/    # game (tablero, hud, candados, toast, fin de nivel, sonidos), dashboard
+│           └── features/    # game (tablero, hud, candados, toast, fin de nivel, sonidos), dashboard, room
 ├── packages/
 │   ├── shared/              # tipos, esquemas Zod, normalize(), puntajes, regiones
 │   └── dictionary/          # pipeline offline del diccionario y los tableros
@@ -132,7 +143,7 @@ palabreo/
 ```
 
 ### Despliegue
-- **La app es un único proceso** en producción: Fastify sirve la API, el WebSocket, los webhooks de Kick y el build estático de la página del juego, bajo el mismo dominio.
+- **La app es un único proceso** en producción: Fastify sirve la API, el WebSocket, los webhooks de Kick y el build estático de la página del juego y de las salas, bajo el mismo dominio.
 - **La landing es un sitio estático aparte** (build `build:landing` de `apps/web`), para que esté siempre disponible aunque el servidor de la app esté dormido (§12).
 - `packages/dictionary` **no se despliega**: se ejecuta en local para generar los datos y cargarlos en la base con un comando.
 - La estructura permite, más adelante, mover el frontend a un CDN o separar el motor en otro servicio sin reorganizar el repo.
@@ -143,27 +154,30 @@ palabreo/
 
 ```
  Twitch EventSub WS ─┐
- Kick Webhooks ──────┼─► Adaptadores ─► ChatMessage ─► GameEngine (memoria) ─► Hub WS ─► Página del juego ─► captura de ventana (OBS)
- Simulador (dev) ────┘                                     │
+ Kick Webhooks ──────┤
+ Simulador (dev) ────┼─► Adaptadores ─► ChatMessage ─► GameEngine (memoria) ─► Hub WS ─┬─► Página del juego ─► captura de ventana (OBS)
+ Sala (WS jugadores) ┘                                     │                           └─► Página de la sala (anfitrión e invitados)
                                                            ▼
-                                              PostgreSQL (palabras, tableros, streamers, configuración, estadísticas)
+                                              PostgreSQL (palabras, tableros, streamers, salas, configuración, estadísticas)
 ```
+
+Una sala es un canal más para el motor: tiene su propio `channelId` (§6.1) y sus intentos llegan como `ChatMessage` desde el adaptador `room`. El motor, las reglas, el hub y el ciclo de vida de los canales no distinguen entre un canal de stream y una sala (§13.1).
 
 ### 5.1 Adaptadores de chat
 Interfaz común:
 
 ```ts
 interface ChatAdapter {
-  platform: 'twitch' | 'kick' | 'dev';
+  platform: 'twitch' | 'kick' | 'dev' | 'room';
   connect(channel: ConnectedChannel): Promise<void>;
   disconnect(channelId: string): Promise<void>;
   onMessage(handler: (msg: ChatMessage) => void): void;
 }
 
 type ChatMessage = {
-  platform: 'twitch' | 'kick' | 'dev';
-  channelId: string;    // id del streamer en nuestra base
-  userId: string;       // id del usuario en la plataforma
+  platform: 'twitch' | 'kick' | 'dev' | 'room';
+  channelId: string;    // id del streamer (o de la sala) en nuestra base
+  userId: string;       // id del usuario en la plataforma (en una sala, el id del jugador)
   username: string;     // nombre visible
   text: string;
   receivedAt: number;   // epoch ms
@@ -173,6 +187,7 @@ type ChatMessage = {
 - **Twitch**: una conexión EventSub WebSocket **por canal conectado**, con el token del streamer (scope `user:read:chat`) y una suscripción a `channel.chat.message`. Twitch no permite mezclar en una misma sesión suscripciones creadas con tokens de usuarios distintos, por eso no puede ser una conexión por instancia (decidido el 2026-12-17). Maneja keepalive, reconexión y `session_reconnect`. Con *shared chat*, los mensajes que vienen de otro canal (`source_broadcaster_user_id` distinto del canal) se ignoran: solo juega el chat propio (decidido el 2026-12-17).
 - **Kick**: endpoint `POST /webhooks/kick`. Verifica la firma de cada request con la clave pública de Kick y rechaza las inválidas. Al conectar un canal se suscribe al evento vía API y al desconectarlo se desuscribe. Deduplica por id de mensaje. Kick da de baja sin avisar las suscripciones de una app cuyo webhook falla durante más de un día: mientras haya canales conectados, el servidor revisa cada 10 min que sus suscripciones sigan existiendo (con el token de app, `client_credentials`), y si falta una, el canal pasa a `error` y se vuelve a suscribir (§12).
 - **Dev**: simulador de chat que recibe mensajes desde un panel de la página del juego. Solo existe con `NODE_ENV=development`, junto con un login de desarrollo que crea un streamer de prueba (plataforma `dev`), para usarla sin OAuth.
+- **Room**: el adaptador de las salas (§13). `connect` y `disconnect` no hacen nada, porque no hay plataforma externa a la que suscribirse; `onMessage` emite los intentos que los jugadores mandan por el WebSocket de la sala, como `ChatMessage` con `platform: 'room'`, el id del jugador como `userId` y su nombre como `username`. Existe también en producción.
 
 ### 5.2 Motor del juego
 - `GameEngine` mantiene un `Map<channelId, GameState>` en memoria.
@@ -184,9 +199,12 @@ type ChatMessage = {
 - Si el servidor se reinicia, la ronda en curso se pierde, pero la partida se puede continuar desde el último nivel guardado (ver "Tolerancia a reinicios" en §12). Mientras tanto, la página del juego muestra "Esperando que arranque la partida…".
 
 ### 5.3 Tiempo real
-- Un único endpoint: `wss://…/ws/dashboard`, el de la página del juego, autenticado con la cookie de sesión y el chequeo de origen (§8). Admite hasta 5 conexiones por canal (varias pestañas); la siguiente se cierra con `1013`. El overlay de OBS con su token de solo lectura existió hasta el paso 12 y se eliminó (§7.13).
+- Dos endpoints, con el mismo protocolo de eventos:
+  - `wss://…/ws/dashboard`, el de la página del juego, autenticado con la cookie de sesión y el chequeo de origen (§8). Admite hasta 5 conexiones por canal (varias pestañas); la siguiente se cierra con `1013`. El overlay de OBS con su token de solo lectura existió hasta el paso 12 y se eliminó (§7.13).
+  - `wss://…/ws/room/:code`, el de la página de la sala, autenticado con la cookie del jugador en esa sala y el mismo chequeo de origen (§13.4). Una conexión por jugador: si el mismo jugador abre otra, la anterior se cierra. Como cada jugador tiene una sola conexión, el tope es el cupo de la sala (§13.3).
 - Al conectarse, el cliente recibe un `state.snapshot` completo y después eventos incrementales. El timer viaja como `endsAt` (epoch ms) junto con `serverNow`; el cliente lo anima localmente compensando el desfase de reloj.
-- El snapshot incluye `soundEnabled`. Si cambia el sonido, el servidor reenvía un `state.snapshot` completo a todas las pestañas abiertas en lugar de un evento específico.
+- El snapshot incluye `soundEnabled`. Si cambia el sonido, el servidor reenvía un `state.snapshot` completo a todas las pestañas abiertas en lugar de un evento específico. En las salas el sonido es una preferencia de cada dispositivo y no viaja en el snapshot (§13.6).
+- En una sala, el snapshot incluye además la lista de jugadores (§5.4).
 
 ### 5.4 Eventos servidor → cliente (esquemas Zod en `shared`)
 
@@ -201,12 +219,18 @@ type ChatMessage = {
 | `round.ended` | resultado, estrellas, encontradas/total, palabras no encontradas |
 | `game.over` | nivel alcanzado, top jugadores |
 | `game.paused` / `game.resumed` | `endsAt` recalculado |
-| `connection.status` | estado de la conexión con la plataforma de chat |
+| `connection.status` | estado de la conexión con la plataforma de chat (en una sala, solo `restarting`, §12) |
+| `room.players` | solo en salas: lista completa de jugadores `{ id, name, isHost, online }[]`, enviada cada vez que alguien entra, se conecta, se desconecta o es expulsado (§13.3) |
+| `room.closed` | solo en salas, solo al jugador expulsado, justo antes de cerrar su conexión: `reason: 'kicked'` (§13.3) |
 
-### 5.5 Comandos página del juego → servidor
-`game.start`, `game.pause`, `game.resume`, `game.skipLevel`, `game.restart`, `game.stop`, `letters.shuffle`. Solo los acepta el dueño autenticado del canal.
+### 5.5 Comandos página del juego / sala → servidor
+`game.start`, `game.pause`, `game.resume`, `game.skipLevel`, `game.restart`, `game.stop`, `letters.shuffle`. Solo los acepta el dueño autenticado del canal o, en una sala, el anfitrión.
 
 `game.start` indica desde dónde arrancar: `from: 'new'` (nivel 1) o `from: 'saved'` ("Continuar desde el nivel X", desde el último snapshot guardado, §12).
+
+En las salas hay además:
+- `guess` (`{ text }`, hasta 30 caracteres): lo manda cualquier jugador de la sala, anfitrión incluido, y entra al motor como un intento (§2). No tiene respuesta.
+- `room.kick` (`{ playerId }`): solo el anfitrión; expulsa a un invitado (§13.3).
 
 ### 5.6 API REST
 - `GET /auth/twitch`, `GET /auth/twitch/callback`
@@ -215,6 +239,10 @@ type ChatMessage = {
 - `GET /api/me`
 - `GET /api/settings`, `PATCH /api/settings`
 - `GET /api/regions` (lista de regiones y perfiles disponibles para el selector)
+- `POST /api/rooms` (crea una sala con el nombre del anfitrión y devuelve su código, §13.2)
+- `GET /api/rooms/:code` (si la sala existe y quién es el jugador según su cookie, o `null` si todavía no entró; para el anfitrión incluye la configuración)
+- `POST /api/rooms/:code/players` (entra a la sala con un nombre, §13.3)
+- `PATCH /api/rooms/:code/settings` (solo el anfitrión)
 - `POST /webhooks/kick`
 - `GET /health`
 
@@ -223,7 +251,8 @@ type ChatMessage = {
 ## 6. Datos y diccionario
 
 ### 6.1 Modelo de datos (Drizzle/Postgres)
-- **streamers**: `id`, `platform` (`twitch` | `kick` | `dev`), `platform_user_id`, `login`, `display_name`, `avatar_url`, `access_token` (cifrado), `refresh_token` (cifrado), `token_expires_at`, `created_at`. Único por (`platform`, `platform_user_id`).
+- **streamers**: `id`, `platform` (`twitch` | `kick` | `dev` | `room`), `platform_user_id`, `login`, `display_name`, `avatar_url`, `access_token` (cifrado), `refresh_token` (cifrado), `token_expires_at`, `created_at`. Único por (`platform`, `platform_user_id`). Es la tabla de los **canales** donde se juega: cada sala tiene su fila con `platform = 'room'`, el código de la sala como `platform_user_id` y `login`, el nombre del anfitrión como `display_name` y sin tokens, para que `settings`, `game_sessions` y `played_boards` funcionen igual para las salas (§13.1).
+- **rooms**: `streamer_id` (PK, referencia a `streamers` con borrado en cascada), `code` (único), `created_at`, `last_active_at`. Al borrar la fila de `streamers` de una sala se borra todo lo suyo (§13.7).
 - **settings**: `streamer_id`, `round_seconds` (120), `goal_percent` (60), `lock_seconds` (15), `dictionary_region` (`general`), `sound_enabled` (true). Las columnas `streamers.overlay_token` y `settings.overlay_layout` se eliminaron en el paso 12 con la migración `0003_drop_overlay` (§7.13).
 - **words**: `id`, `normalized` (única), `display` (forma con tildes para mostrar), `regions` (integer, bitmask), `frequency` (número).
 - **boards**: `id`, `seed` (normalizada), `display_letters` (las letras de la semilla normalizada, ordenadas; el motor las mezcla al empezar cada ronda), `length`, `answers` (jsonb: `[{ normalized, display, regions }]`). La dificultad de un tablero es el largo de su semilla (§2), así que no hay columna aparte.
@@ -232,7 +261,7 @@ type ChatMessage = {
 
 Los tokens OAuth se guardan cifrados con AES-256-GCM, usando una clave de entorno.
 
-No hay tabla de sesiones: la sesión del streamer viaja en una cookie firmada y cifrada con su `id` (§8).
+No hay tabla de sesiones: la sesión del streamer viaja en una cookie firmada y cifrada con su `id` (§8). Tampoco hay tabla de jugadores de sala: viven en memoria y en la cookie de cada uno (§13.4).
 
 ### 6.2 Regiones
 Fuente: diccionarios Hunspell del proyecto **RLA-ES** (github.com/sbosio/rla-es), una variante por país. Licencia: LGPL-3.0+ / GPL-3.0+ / MPL-1.1, a elección. Palabreo usa la versión v2.9 bajo **LGPL-3.0 o posterior**. La atribución y la licencia deben quedar en `packages/dictionary/README.md`, en un archivo `NOTICE` del repo y en la landing.
@@ -385,7 +414,7 @@ Reglas:
 - Máximo 6 visibles, el resto como "+N".
 
 **Cartel de acierto (`FoundToast`)**
-- "¡@usuario encontró **CANCIÓN**! +18", centrado debajo del tablero.
+- "¡@usuario encontró **CANCIÓN**! +18", centrado debajo del tablero. La `@` es cosa del chat: en las salas los nombres se muestran sin `@`, en el cartel, los slots, los candados y el ranking (decidido el 2026-12-19).
 - Fondo `--mustard-500`, texto `--text-on-light`, sombra dura `--mustard-600`.
 - Palabra completa: borde de 3 px `--cream-100` (el coral nunca marca un acierto, §7.1; decidido el 2026-12-17) y el texto "¡PALABRA COMPLETA! ×2".
 - Si llegan varios aciertos seguidos, se encolan (máximo 3 en cola; los más viejos se descartan).
@@ -401,7 +430,7 @@ Reglas:
 - Todos con sombra dura y estados hover, active, focus-visible (anillo de 2 px `--mustard-400`) y disabled (opacidad 40 %, sin sombra).
 
 ### 7.6 Zona del juego
-La parte principal de la página del juego (§7.13), la que el público mira en el stream. Hasta el paso 12 fue un overlay de OBS aparte (`/overlay/:token`, lienzo fijo de 1920×1080 escalado); se reemplazó por esta zona fluida (decidido el 2026-12-17).
+La parte principal de la página del juego (§7.13), la que el público mira en el stream, y también de la página de la sala (§13.6), que la reusa tal cual salvo lo que se indica ahí para el celular. Hasta el paso 12 fue un overlay de OBS aparte (`/overlay/:token`, lienzo fijo de 1920×1080 escalado); se reemplazó por esta zona fluida (decidido el 2026-12-17).
 
 - Ocupa todo el espacio que le deja la página, sobre `--navy-900`. El tablero es un panel `--navy-800`; debajo queda una franja reservada para el cartel de acierto (así el tablero no salta cuando aparece uno), que se agranda para la pantalla de fin de nivel.
 - **Tamaños fluidos**: la zona es un contenedor CSS y los tamaños grandes se calculan con sus unidades (`cqi`/`cqb`) dentro de topes (tokens `--game-*` en `tokens.css`): las fichas L hasta 96 px, el timer hasta 48 px. Los slots son su propio contenedor: la ficha S es la más grande (hasta 28 px) con la que entran todas las filas y, en cada columna, la palabra más larga del tablero más un nombre. Se lee bien capturada en 1920×1080 y en 1280×720.
@@ -446,7 +475,7 @@ La parte principal de la página del juego (§7.13), la que el público mira en 
 Con `prefers-reduced-motion`, todas las animaciones se reemplazan por fades de 150 ms.
 
 ### 7.8 Sonido (desactivable)
-Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos finales (un tic por segundo) y fin de nivel (distinto si se superó o no). Volumen bajo por defecto; se silencian con `sound_enabled = false`. Suenan en la propia página del juego (§7.13).
+Efectos cortos para: acierto, palabra completa, meta alcanzada, 10 segundos finales (un tic por segundo) y fin de nivel (distinto si se superó o no). Volumen bajo por defecto; se silencian con `sound_enabled = false`. Suenan en la propia página del juego (§7.13). En las salas suenan en el dispositivo de cada jugador y cada uno los activa o silencia para sí (§13.6).
 - Se sintetizan en el navegador con Web Audio (notas cortas generadas por nuestro código), así que no hay grabaciones de terceros ni licencias que documentar (decidido el 2026-12-17, paso 12).
 - Salen de los eventos en vivo del servidor, nunca del snapshot: una reconexión no repite sonidos. La excepción es la cuenta regresiva, que sigue el reloj de la ronda: después de reconectar o de reanudar dentro de los últimos 10 segundos, los tics continúan desde el segundo en que va (sin recuperar los perdidos).
 - Los navegadores no dejan reproducir audio hasta que el usuario toca la página; el primer clic o tecla lo habilita (en la práctica, "Iniciar"). Lo que se pida antes se descarta.
@@ -470,21 +499,25 @@ Lo que acompaña a la zona del juego (§7.6) en la página del juego (§7.13). H
 - **Simulador de chat** (solo en desarrollo): input para mandar mensajes como un usuario ficticio, con un selector de nombre.
 
 ### 7.10 Landing
-- **Hero**: logo de Palabreo, título "Jugá con tu chat a encontrar palabras", un subtítulo corto y dos CTA ("Entrar con Twitch", "Entrar con Kick"). Fondo navy con fichas crema flotando sutilmente.
-- **Cómo se juega**: 4 bloques (Letras, Palabras escondidas, Candados, Niveles), cada uno ilustrado con un componente real del juego en miniatura.
+Presenta las **dos maneras de jugar con el mismo peso** (§1): ninguna aparece como secundaria ni como un agregado de la otra (decidido el 2026-12-19). Conserva el estilo de explicación actual, con un componente real del juego en cada bloque; lo que cambia es el enfoque, que deja de ser solo para streamers.
+
+- **Hero**: logo de Palabreo, un título que nombre las dos maneras (p. ej. "Jugá a encontrar palabras con tu chat o con tus amigos"), un subtítulo corto (p. ej. "Un juego cooperativo de anagramas para tu stream de Twitch o Kick, o para jugar online con quien quieras") y los CTA en dos grupos del mismo tamaño, uno al lado del otro (uno arriba del otro en celular): **"En tu stream"** con "Entrar con Twitch" y "Entrar con Kick", y **"Con amigos"** con "Crear una sala" y, debajo, "¿Te pasaron un código?" con el campo para unirse (§13.2). Fondo navy con fichas crema flotando sutilmente.
+- **Cómo se juega**: 4 bloques (Letras, Palabras escondidas, Candados, Niveles), cada uno ilustrado con un componente real del juego en miniatura. Los textos hablan de "los jugadores" o "todos", no de "tu chat": las reglas valen igual en el chat y en una sala (p. ej. "Quien acierta descansa unos segundos, o hasta que acierten otros dos. Así juegan todos, no solo el más rápido").
 - **Tu español, tus palabras**: bloque que explica la selección de región.
-- **Para streamers**: 2 pasos (conectá tu cuenta → capturá la ventana en OBS y arrancá).
+- **Cómo arrancar**: reemplaza a "Para streamers". Dos columnas del mismo tamaño (una arriba de la otra en celular):
+  - **En tu stream**: 2 pasos (conectá tu cuenta → capturá la ventana en OBS y arrancá) y los botones de Twitch y Kick.
+  - **Con amigos**: 3 pasos (creá la sala con tu nombre → pasales el link o el código → cada uno pone su nombre y arrancás la partida), sin cuentas ni nada que instalar, el botón "Crear una sala" y el campo para unirse con un código.
 - **Footer**: contacto, privacidad, términos y créditos del diccionario (RLA-ES y FrequencyWords, con sus licencias).
   - Contacto: el email del autor, con un link `mailto:`. También dice que Palabreo no está afiliado a Twitch ni a Kick.
-  - **Privacidad** (`/privacidad/`) y **Términos** (`/terminos/`): páginas propias y breves, fieles a lo que la app guarda y hace (decidido el 2026-12-18). Están en el build de la landing y también en la app, porque la app muestra la landing en `/`.
-- Los botones de login son links comunes a `https://<app>/auth/<plataforma>/login`; al tocarlos aparece el aviso de "despertando el servidor" (§12) mientras el navegador espera a la app.
+  - **Privacidad** (`/privacidad/`) y **Términos** (`/terminos/`): páginas propias y breves, fieles a lo que la app guarda y hace (decidido el 2026-12-18). Están en el build de la landing y también en la app, porque la app muestra la landing en `/`. Cubren las dos maneras de jugar: para las salas, qué se guarda (el código, el nombre del anfitrión y las estadísticas y el ranking de sus partidas, con los nombres de los jugadores), que se borra solo cuando la sala vence (§13.7), y que no se pide cuenta, email ni ningún otro dato.
+- Los botones de login son links comunes a `https://<app>/auth/<plataforma>/login` y "Crear una sala" es un link a `https://<app>/sala/nueva`. El campo del código no consulta a la app (la landing es estática): valida el formato en el navegador y navega a `https://<app>/sala/<CÓDIGO>` (§13.2). Al tocar cualquiera de estos aparece el aviso de "despertando el servidor" (§12) mientras el navegador espera a la app.
 - Responsive mobile first: sin scroll horizontal desde 320 px y zonas táctiles de al menos 44 px en los links sueltos.
 
 ### 7.11 Logo
 Wordmark "PALABREO" en Fredoka 700, con cada letra sobre una ficha crema; la "O" final ligeramente rotada, como si se estuviera acomodando. Versiones: completa, ícono (una ficha con la "P") y monocromática crema.
 
 ### 7.12 Tono de los textos
-Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡Bien ahí, @juli!", "Faltan 3 para la meta", "Se terminó el tiempo", "Tu chat la rompió: ¡nivel superado!". Toda la UI en español (excepto nombres propios como Twitch, Kick y OBS). Los textos viven centralizados en `apps/web/src/copy.ts` para poder editarlos sin tocar los componentes.
+Español rioplatense, cercano y con humor liviano, siempre claro. Ejemplos: "¡Bien ahí, @juli!", "Faltan 3 para la meta", "Se terminó el tiempo", "Tu chat la rompió: ¡nivel superado!", "¡La rompieron: nivel superado!" (en una sala), "Te invitaron a jugar a Palabreo". Los textos compartidos por las dos maneras de jugar (reglas, landing, legales) no dan por hecho que hay un stream. Toda la UI en español (excepto nombres propios como Twitch, Kick y OBS). Los textos viven centralizados en `apps/web/src/copy.ts` para poder editarlos sin tocar los componentes.
 
 ### 7.13 Página del juego (decidido el 2026-12-17; implementada en el paso 12)
 Reemplazó al overlay de OBS y al dashboard por secciones, siguiendo el modelo de la referencia (wos.gg). El detalle está en §7.6 (zona del juego) y §7.9 (encabezado y columna lateral).
@@ -504,6 +537,7 @@ Reemplazó al overlay de OBS y al dashboard por secciones, siguiendo el modelo d
 - **Sonido**: suena en la propia página y sale por la salida de audio del navegador; llega al stream solo si el streamer captura ese audio. Se puede desactivar con `sound_enabled` (§7.8).
 - **Se descartó**, porque no había nada en producción: la ruta `/overlay/:token`, `/ws/overlay`, `POST /api/overlay-token/rotate`, los códigos de cierre `4001`/`4004`, el ajuste `overlay_layout`, la sección Overlay, la vista previa en iframe y la excepción de `frame-ancestors` para `/overlay/*` (pasa a `'none'` en todo el sitio). Las columnas `streamers.overlay_token` y `settings.overlay_layout` se eliminaron con una migración de Drizzle (`0003_drop_overlay`), sin vaciar la base de desarrollo.
 - **Tests**: el smoke test E2E (§10) abre la página del juego con el login de desarrollo y juega una ronda con el adaptador `dev`.
+- La página de la sala (§13.6) es una vista aparte con sus propias reglas: no se captura para un stream, sí muestra el link de invitación y tiene un campo para escribir palabras.
 
 ---
 
@@ -512,9 +546,10 @@ Reemplazó al overlay de OBS y al dashboard por secciones, siguiendo el modelo d
 - Validación con Zod de todo input externo (webhooks, eventos de Twitch, comandos y configuración de la página del juego).
 - Tokens OAuth cifrados en la base, con refresco automático antes de que venzan. Los tokens de Twitch en uso se validan al conectar y cada hora, como exige Twitch. Si el refresco falla, la conexión pasa a `connection.status: authError` y la página del juego avisa que hay que reconectar la cuenta, con un botón que vuelve a iniciar el login de la plataforma (decidido el 2026-12-17).
 - Sesión en una cookie firmada y cifrada (`SESSION_SECRET`) con el id del streamer, sin tabla de sesiones, para no consultar la base en cada request: `httpOnly`, `secure`, `sameSite=lax`, y protección CSRF en las rutas que modifican estado: el header `Origin` tiene que coincidir con `PUBLIC_BASE_URL` (también al abrir el WebSocket de la página del juego).
-- Rate limit por usuario de chat (se ignoran más de 5 mensajes por segundo de un mismo usuario) y por canal (se ignoran más de 30 mensajes por segundo de un mismo canal), en silencio.
-- Rate limit por IP en `/auth/*` (login, callback y logout: 20 por minuto entre todas) y en los intentos de abrir un WebSocket `/ws/*` (60 por minuto), que responde `429`. Cubre los abusos anónimos antes de que haya sesión. `/health` y `/webhooks/*` quedan afuera. La IP del cliente sale de `X-Forwarded-For` confiando solo en los `TRUST_PROXY_HOPS` proxies más cercanos al servidor, porque Render agrega su entrada a la que manda el cliente y las primeras se pueden falsificar (decidido el 2026-12-17).
-- **La página del juego sale en el stream** (§7.13): nunca muestra tokens, cookies, URLs privadas ni nada que dé acceso a la cuenta. El único acceso al estado del juego es la sesión del streamer; no hay links públicos ni de solo lectura (el overlay token se eliminó en el paso 12).
+- Rate limit por usuario de chat (se ignoran más de 5 mensajes por segundo de un mismo usuario) y por canal (se ignoran más de 30 mensajes por segundo de un mismo canal), en silencio. En las salas vale lo mismo: el jugador es el usuario y la sala es el canal.
+- Rate limit por IP en `/auth/*` (login, callback y logout: 20 por minuto entre todas), en los intentos de abrir un WebSocket `/ws/*` (60 por minuto), en la creación de salas (`POST /api/rooms`: 10 por hora) y en la entrada a salas (`POST /api/rooms/:code/players`: 30 por minuto), que responde `429`. Cubre los abusos anónimos antes de que haya sesión. `/health` y `/webhooks/*` quedan afuera. La IP del cliente sale de `X-Forwarded-For` confiando solo en los `TRUST_PROXY_HOPS` proxies más cercanos al servidor, porque Render agrega su entrada a la que manda el cliente y las primeras se pueden falsificar (decidido el 2026-12-17).
+- **La página del juego sale en el stream** (§7.13): nunca muestra tokens, cookies, URLs privadas ni nada que dé acceso a la cuenta. El único acceso al estado del juego de un canal de stream es la sesión del streamer; no hay links públicos ni de solo lectura (el overlay token se eliminó en el paso 12).
+- **Salas** (§13.4): el link de invitación es el único acceso a una sala y solo sirve para entrar a jugar en ella: no da acceso a ninguna cuenta ni a otras salas. El código es aleatorio y difícil de adivinar. Cada jugador se identifica con una cookie firmada y cifrada propia de esa sala; los comandos del anfitrión y su configuración solo se aceptan con la cookie del anfitrión. Los nombres se validan con Zod y la entrada y el WebSocket de la sala tienen el mismo chequeo de `Origin` que el resto.
 - Ninguna página se puede mostrar dentro de un frame: `frame-ancestors 'none'` y `X-Frame-Options: DENY` en todo el sitio, y `frame-src 'none'`.
 - Logs estructurados sin tokens ni datos sensibles.
 
@@ -524,8 +559,8 @@ Reemplazó al overlay de OBS y al dashboard por secciones, siguiendo el modelo d
 ## 10. Testing
 - **Unit** (Vitest): normalización, puntajes, bitmask y perfiles de región, cálculo de subanagramas, filtrado de respuestas por región, y todas las reglas del motor: acierto, repetido, candado, liberación por tiempo y por aciertos ajenos, meta, fin de ronda, estrellas, progresión de dificultad y pausa/reanudación.
 - **Diccionario**: tests sobre un mini-diccionario fixture con 3 regiones para verificar la unión, los bitmasks, los whitelists y la selección de `display`.
-- **Integración**: adaptador `dev` → motor → hub WS → un cliente de prueba que recibe los eventos esperados. Verificación de firma de Kick con fixtures válidos e inválidos.
-- **E2E smoke** (Playwright): entrar a la página del juego con el login de desarrollo, simular una ronda con el adaptador `dev` y comprobar que se renderizan las fichas, los slots, el toast, los candados y la pantalla de fin de nivel.
+- **Integración**: adaptador `dev` → motor → hub WS → un cliente de prueba que recibe los eventos esperados. Verificación de firma de Kick con fixtures válidos e inválidos. Salas: normalización y validación del código (unit, en `shared`: minúsculas, guion, espacios, O/I/L, link pegado, formatos inválidos), crear, entrar (nombre repetido, inválido, sala llena, vencida o inexistente), un `guess` que llega al motor por el adaptador `room`, comandos y configuración rechazados para un invitado, expulsión, una conexión por jugador, vencimiento y borrado de salas.
+- **E2E smoke** (Playwright): entrar a la página del juego con el login de desarrollo, simular una ronda con el adaptador `dev` y comprobar que se renderizan las fichas, los slots, el toast, los candados y la pantalla de fin de nivel. Otro smoke test para las salas: un anfitrión crea una sala y un segundo contexto del navegador entra con el link; el anfitrión arranca la partida, el invitado escribe una palabra y los dos ven el acierto con su nombre.
 - CI (GitHub Actions): lint, formato, typecheck, tests, smoke test E2E y build en cada pull request y en cada push a `main` y `develop`.
 
 ## 11. Criterios de aceptación del MVP
@@ -539,10 +574,12 @@ Reemplazó al overlay de OBS y al dashboard por secciones, siguiendo el modelo d
 8. Los créditos y las licencias de RLA-ES y FrequencyWords figuran en el repo y en la landing.
 9. Todos los tests pasan en CI.
 
+Los criterios del modo con amigos están en §13.9.
+
 ## 12. Infraestructura y despliegue (costo cero)
 
 ### Principio
-Todo corre en planes gratuitos y **solo consume recursos mientras alguien está usando Palabreo**. Cuando no hay streamers conectados ni partidas activas, el servidor y la base se apagan solos. No se usan cron jobs ni pings externos para mantenerlos despiertos.
+Todo corre en planes gratuitos y **solo consume recursos mientras alguien está usando Palabreo**. Cuando no hay streamers conectados, salas con gente ni partidas activas, el servidor y la base se apagan solos. No se usan cron jobs ni pings externos para mantenerlos despiertos.
 
 ### Servicios
 | Componente | Plataforma (plan gratuito) | Comportamiento |
@@ -552,34 +589,35 @@ Todo corre en planes gratuitos y **solo consume recursos mientras alguien está 
 | Base de datos | Neon Postgres (Free) | se suspende tras 5 min sin consultas; despierta en milisegundos |
 
 - Dominios: `palabreo.onrender.com` (landing) y `palabreo-app.onrender.com` (app) mientras no haya dominio propio. Con dominio propio: `palabreo.gg` y `app.palabreo.gg`.
-- La página del juego se sirve desde el **mismo origen** que la API (no hace falta CORS ni cookies entre dominios). La landing solo enlaza a `https://<app>/auth/twitch` y `https://<app>/auth/kick`.
-- Una sola instancia del servidor (el estado de las partidas está en memoria).
+- La página del juego y la de la sala se sirven desde el **mismo origen** que la API (no hace falta CORS ni cookies entre dominios). La landing solo enlaza a `https://<app>/auth/twitch`, `https://<app>/auth/kick`, `https://<app>/sala/nueva` y `https://<app>/sala/<CÓDIGO>` (unirse con un código).
+- Una sola instancia del servidor (el estado de las partidas y los jugadores de las salas están en memoria).
 
 ### Ciclo de vida del servidor
-1. **Despertar**: cualquier request al dominio de la app (login, página del juego) despierta el servidor.
-2. **Mantener despierto mientras se usa**: la página del juego envía un mensaje `ping` por WebSocket cada 60 s; el servidor responde `pong`. Esto cuenta como tráfico entrante.
+1. **Despertar**: cualquier request al dominio de la app (login, página del juego, crear o abrir una sala) despierta el servidor.
+2. **Mantener despierto mientras se usa**: la página del juego y la de la sala envían un mensaje `ping` por WebSocket cada 60 s; el servidor responde `pong`. Esto cuenta como tráfico entrante.
 3. **Suscripción al chat bajo demanda**:
    - El servidor se suscribe al chat del canal (EventSub de Twitch / webhooks de Kick) cuando el streamer abre la página del juego o inicia una partida.
    - Se desuscribe cuando se cumplen las dos condiciones: no hay partida en curso y no hay ninguna página del juego conectada para ese canal durante 5 min. La cuenta arranca cuando se cierra la última página o termina la partida, y se cancela si alguna de las dos vuelve. Al desuscribirse, el servidor también descarta la partida en memoria del canal (si no está en curso) y su estado de conexión; la próxima página los reconstruye desde la base.
+   - Las salas siguen el mismo ciclo con el adaptador `room`, que no se suscribe a nada: una página de sala conectada cuenta como una página del juego abierta, y a los 5 min sin páginas ni partida en curso el servidor descarta de memoria la partida y los jugadores de la sala. La sala sigue existiendo en la base hasta que vence (§13.7).
    - Si la conexión con el chat falla (`connection.status: error`), el servidor reintenta solo mientras el canal siga activo: a los 5, 15 y 30 s y después cada 60 s. Con `authError` no reintenta: solo lo arregla un login nuevo (§8). Iniciar una partida también reintenta en el momento (decidido el 2026-12-18).
    - Al arrancar, el servidor elimina las suscripciones huérfanas de Kick que hayan quedado de una ejecución anterior: las lista y las borra con el token de app de Kick (`client_credentials`), en segundo plano; los canales que se conectan mientras tanto esperan a que termine, para no reusar una suscripción que se está borrando. Solo corre en producción, porque borra todas las suscripciones de la app de Kick y un servidor local con las mismas credenciales dejaría mudo al de producción. Durante un deploy, si la instancia vieja sigue viva, sus canales de Kick quedan sin chat hasta su siguiente revisión (como máximo 10 min) y se vuelven a suscribir solos.
 4. **Dormir**: sin clientes conectados ni suscripciones activas, el servidor no recibe tráfico y Render lo apaga a los 15 min. Neon se suspende solo.
 
 ### Experiencia mientras el servidor despierta
-- La landing muestra, al tocar "Entrar con Twitch/Kick", un aviso: "Estamos despertando el servidor, puede tardar hasta un minuto 😴".
+- La landing muestra, al tocar "Entrar con Twitch/Kick", "Crear una sala" o "Unirme" con un código, un aviso: "Estamos despertando el servidor, puede tardar hasta un minuto 😴". Un invitado que abre un link de sala con el servidor dormido espera esa misma carga en el navegador, sin aviso propio, porque el link apunta directo a la app.
 - La página del juego muestra "Conectando…" hasta recibir el `state.snapshot`; si pierde la conexión, reintenta con backoff exponencial (1 s → 30 s máximo) y se recupera sola. OBS captura la ventana, así que no hay un orden de apertura que respetar.
 
 ### Tolerancia a reinicios
 - Render puede reiniciar el servicio gratuito en cualquier momento.
 - Al terminar cada nivel se guarda en `game_sessions` un snapshot de la partida: nivel actual, ranking, región y configuración.
-- Si el servidor se reinicia con una partida en curso, la página del juego ofrece "Continuar desde el nivel X" o "Empezar de nuevo". La ronda interrumpida se pierde.
+- Si el servidor se reinicia con una partida en curso, la página del juego ofrece "Continuar desde el nivel X" o "Empezar de nuevo". La ronda interrumpida se pierde. En las salas pasa lo mismo, y el anfitrión es quien elige: como la sala está en la base y cada jugador lleva su identidad en la cookie, todos vuelven a la misma sala, con su nombre y su lugar en el ranking, en cuanto su página se reconecta (§13.4).
 - Ante `SIGTERM`: avisar a los clientes (`connection.status: restarting`), guardar los snapshots pendientes y cerrar en menos de 10 s. En orden: se dejan de programar desuscripciones y reintentos, las páginas reciben `restarting` y se cierran sus sockets, se frenan los timers del motor y el chat, y se esperan los comandos y escrituras en curso (snapshots de nivel, cierres de partida) antes de cerrar la base. Las suscripciones de Kick no se borran al apagar: las borra el arranque siguiente.
 
 ### Base de datos (Neon)
 - Proyecto de Neon con **Postgres 16**, igual que en desarrollo.
 - Dos URLs, ambas con SSL: `DATABASE_URL` es el endpoint **con pooling** (PgBouncer en modo transacción) y la usa la app; `DATABASE_URL_UNPOOLED` es el endpoint **directo** y la usan las migraciones y el pipeline del diccionario, porque necesitan una sesión real (locks y transacciones largas).
 - El servidor tolera la primera consulta lenta después de la suspensión (timeout de conexión de 10 s y un reintento).
-- Las consultas a la base se concentran en momentos puntuales (login, configuración, inicio y fin de ronda); nunca en cada mensaje del chat.
+- Las consultas a la base se concentran en momentos puntuales (login, configuración, inicio y fin de ronda, creación de una sala y entrada de un jugador); nunca en cada mensaje del chat ni en cada palabra que se manda en una sala.
 - Las tablas `words` y `boards` deben entrar holgadas en el límite de 1 GB del plan. El pipeline del diccionario informa el tamaño final.
 
 ### Límites del plan gratuito a vigilar
@@ -613,3 +651,82 @@ Los comandos `dictionary:load-words` y `dictionary:build-boards` se ejecutan en 
 
 ### Costo
 0 USD/mes. El único gasto opcional es un dominio propio.
+
+---
+
+## 13. Modo con amigos: salas online (decidido el 2026-12-19)
+
+### 13.1 Idea y principio
+- Alguien crea una **sala** poniendo su nombre, sin cuenta de ninguna plataforma, y pasa a ser su **anfitrión**. Comparte el link de invitación por donde quiera (WhatsApp, Discord…) o dicta el código de la sala. Cada invitado abre el link o escribe el código, elige un nombre y entra. El anfitrión configura y arranca la partida, y todos, anfitrión incluido, juegan escribiendo palabras desde su navegador.
+- Es la misma partida cooperativa de §2, con las mismas reglas, tableros, candados, puntaje, niveles y ranking. No hay feedback individual a cada intento: como en el chat, el tablero es la respuesta (§1).
+- **Se suma sin cambiar lo que ya existe**: una sala es un canal más. Tiene su fila en `streamers` con `platform = 'room'` (§6.1), así que `settings`, `game_sessions`, `played_boards`, el `GameEngine`, el hub y el ciclo de vida de los canales (§12) funcionan igual. Los intentos llegan por el adaptador `room` (§5.1) como cualquier `ChatMessage`. Lo nuevo es la creación y la entrada a la sala, los jugadores, su WebSocket y la página de la sala.
+
+### 13.2 Crear una sala o unirse
+- Desde la landing ("Crear una sala", §7.10) o entrando directo a `/sala/nueva`: una pantalla con el logo, "Creá tu sala", el campo de nombre (§13.3) y el botón "Crear sala". Debajo, separado, "¿Te pasaron un código?" con el campo para unirse.
+- `POST /api/rooms` con el nombre: crea en una transacción la fila de `streamers` (`platform = 'room'`, el código como `platform_user_id` y `login`, el nombre del anfitrión como `display_name`, sin tokens), la de `rooms` y la de `settings` con los valores por defecto; deja la cookie del anfitrión (§13.4) y devuelve el código. La página pasa a `/sala/:code`.
+- **Código**: 8 caracteres del alfabeto Base32 de Crockford (dígitos y mayúsculas sin I, L, O ni U), unos 40 bits al azar: no se puede adivinar ni recorrer, menos con el rate limit (§8). No distingue mayúsculas de minúsculas. Para que sea fácil de dictar y copiar a mano, se **muestra** en mayúsculas y en dos grupos de 4 (`K7Q2-M9XD`); en el link va sin guion. Si sale uno repetido, se genera otro.
+- **Dos maneras de unirse** (decidido el 2026-12-19):
+  - **Con el link de invitación**: `https://<app>/sala/<CÓDIGO>`, que lleva directo a la pantalla de entrada (§13.6).
+  - **Con el código**: un campo "Código de la sala" con el botón "Unirme", en la landing (§7.10) y en `/sala/nueva`. El campo acepta mayúsculas o minúsculas, con o sin guion o espacios, corrige las confusiones del alfabeto de Crockford (O → 0, I y L → 1) y también acepta pegar el link completo, del que saca el código. La normalización y la validación del formato son una función compartida en `shared`. Si el formato no es válido, avisa junto al campo ("Ese código no parece de una sala: son 8 letras y números") sin salir de la página; si es válido, navega a `/sala/<CÓDIGO>`, donde se ve si la sala existe (§13.6). El campo usa `autocapitalize="characters"`, sin corrector, y muestra el guion a medida que se escribe.
+- El link y el código dan exactamente el mismo acceso: los dos terminan en la misma pantalla de entrada, con el mismo nombre, cupo y validaciones.
+
+### 13.3 Entrar, jugadores y expulsión
+- **Nombre** (el del anfitrión y el de cada invitado), validado con Zod en `shared`: se recortan los espacios de los extremos y se juntan los repetidos; de 2 a 16 caracteres; letras (con tildes, ñ y ü), dígitos, espacios, `_`, `-` y `.`, con al menos una letra o dígito. No puede repetirse dentro de la sala, comparado sin mayúsculas ni tildes. No hay filtro de contenido (como en §6.3); el anfitrión puede expulsar.
+- `POST /api/rooms/:code/players` con el nombre: si la sala existe, no venció, tiene lugar y el nombre está libre, crea el jugador con un id al azar, deja su cookie y actualiza `last_active_at`. Errores: `404` (la sala no existe o venció), `409 ROOM_FULL`, `409 NAME_TAKEN`, `400` (nombre inválido), en mayúsculas como el resto de los códigos de error de la API.
+- **Cupo**: 20 jugadores por sala, anfitrión incluido (decidido el 2026-12-19). Un jugador ocupa su lugar mientras la sala esté en memoria, aunque esté desconectado, para poder volver con su nombre.
+- **Jugadores en memoria**: por sala, `{ id, name, isHost, online }`. No se guardan en la base (§12: nada de escrituras por jugador más allá de `last_active_at`). Los nombres sí quedan en la base dentro del ranking del snapshot de `game_sessions`, como pasa con los nombres del chat, y se borran con la sala (§13.7).
+- Todos reciben la lista completa con `room.players` (§5.4) cada vez que cambia, y en el snapshot al conectarse.
+- **Expulsar**: el anfitrión manda `room.kick` con el id de un invitado (al anfitrión no se lo puede expulsar). El servidor le manda `room.closed` (`reason: 'kicked'`), cierra su conexión, lo saca de la lista y deja de aceptar su cookie mientras la sala esté en memoria. Puede volver a entrar con otro nombre: entre amigos alcanza, y si alguien insiste se crea otra sala.
+- **Si el anfitrión se va**, la partida en curso sigue hasta terminar, y la sala queda esperando hasta que vuelva (su cookie le devuelve el control). No hay traspaso de anfitrión; si pierde su cookie (otro navegador, cookies borradas), tiene que crear otra sala.
+
+### 13.4 Identidad: la cookie de cada jugador
+- Cada jugador lleva su identidad en una cookie **por sala**, firmada y cifrada con `SESSION_SECRET` como la sesión del streamer (§8): `httpOnly`, `secure`, `sameSite=lax`, válida por 24 h y renovada cada vez que se abre la sala. Contiene el id de la sala (el de su fila en `streamers`), el id del jugador, su nombre y si es el anfitrión.
+- Con ella, `GET /api/rooms/:code` dice quién es el jugador, y el WebSocket `/ws/room/:code` lo identifica al conectarse (más el chequeo de `Origin` contra `PUBLIC_BASE_URL`, como el resto). Sin cookie válida para esa sala, la página muestra la pantalla de entrada y el WebSocket se rechaza.
+- **Recargar o volver** con la cookie lleva directo a la sala, con el mismo nombre. Como la cookie se basta sola, **sobrevive a un reinicio del servidor**: al reconectarse, el jugador vuelve a la lista con su nombre aunque la memoria se haya vaciado, y el anfitrión recupera sus controles. Si mientras tanto entró alguien con el mismo nombre, se respeta igual el de la cookie. La lista de expulsados se pierde con el reinicio.
+- La sesión de streamer y las cookies de sala son independientes: alguien logueado con Twitch puede crear o unirse a una sala, y lo que pase en la sala no toca su canal.
+
+### 13.5 Jugar
+- Cada jugador escribe en un campo de la página de la sala y manda con Enter o con el botón "Mandar": viaja como `guess` por el WebSocket y entra al motor por el adaptador `room`, con las reglas de §2 (primer token, normalización, candados, rate limit de §8). No hay respuesta individual: si acertó, aparece en el tablero con su nombre, como a todos.
+- El campo se vacía al mandar y conserva el foco para seguir escribiendo. Sin corrector ni mayúscula automática (`autocomplete`, `autocorrect` y `autocapitalize` apagados, `spellcheck="false"`), con `enterkeyhint="send"` y hasta 30 caracteres. Fuera de una ronda en curso queda deshabilitado, con un texto que dice por qué ("Esperando que arranque la partida", "Pausa").
+- Mientras un jugador tiene candado, puede seguir escribiendo; sus intentos se ignoran como en el chat. Su chip en la barra de candados (§7.5) es la señal.
+
+### 13.6 Página de la sala (`/sala/:code`)
+Una sola vista para todos; el anfitrión ve además los controles. Reusa la zona del juego (§7.6) y los componentes de §7.5 sin cambios, salvo lo que se indica para el celular. No está pensada para capturarse en un stream: muestra el link de invitación, que da acceso a la sala.
+
+- **Pantalla de entrada** (sin cookie válida): logo, "Te invitaron a jugar a Palabreo", un "cómo se juega" de tres líneas (las letras, escribir palabras de 3 letras o más, los candados), el campo de nombre y "Entrar". Los invitados no pasaron por la landing, así que esta pantalla tiene que alcanzar para entender el juego. Con la sala llena o el nombre repetido, el aviso va junto al campo. Si la sala no existe o venció: "Esta sala no existe o ya venció", con el botón "Crear una sala".
+- **Encabezado**: logo, código de la sala (`K7Q2-M9XD`, §13.2), botón "Copiar link" (con confirmación "¡Copiado!"; en el celular usa el menú de compartir del sistema si está disponible) y el botón de sonido.
+- **Esperando partida** (la "sala de espera"): en la zona del juego, el panel de espera con la lista de jugadores, el código bien grande (para dictarlo, "Entrá en palabreo y poné este código"), el link para copiar y, para el anfitrión, "Cuando estén todos, tocá Iniciar" con el botón Iniciar ahí mismo; para los invitados, "Esperando que el anfitrión arranque la partida…". Después de un fin de partida, lo mismo con "otra partida".
+- **En juego**: la zona del juego de §7.6 y, debajo, la barra con el campo para escribir (§13.5).
+- **Columna lateral** (debajo del juego en ventanas de menos de 900 px, como en §7.9):
+  - **Jugadores**: nombre, punto de conectado, "Anfitrión" en el del anfitrión y, solo para el anfitrión, un botón para expulsar a cada invitado (con confirmación).
+  - **Ranking de la partida**.
+  - **Solo el anfitrión**: los controles de partida (Iniciar / Pausar / Reanudar / Mezclar / Saltar nivel / Terminar, "Continuar desde el nivel X" después de un reinicio) y la configuración de §7.9 (duración, meta, candado, región, con las mismas reglas de guardado y bloqueo durante la ronda), sin el sonido y sin el estado de conexión con el chat, que en una sala no existe. Se guarda con `PATCH /api/rooms/:code/settings`.
+- **Sonido**: los mismos efectos de §7.8, en el dispositivo de cada jugador. Cada uno los activa o silencia con el botón del encabezado; la preferencia se guarda en el navegador (`localStorage`), no en `settings`, y arranca activada. El toque en "Entrar" o "Crear sala" habilita el audio.
+- **Celular** (mobile first, desde 320 px de ancho, en vertical):
+  - La zona del juego ocupa el alto visible menos la barra del campo, que queda fija abajo y visible con el teclado abierto (se ajusta al `visualViewport`).
+  - Excepción a "nunca hay scroll" de §7.6, solo en las salas: si con todas las respuestas la ficha S quedaría por debajo de 16 px, la lista de slots scrollea dentro de su panel; el HUD, las letras, los candados y el campo quedan fijos. La regla de §7.6 existe por la captura de OBS, que en una sala no hay.
+  - Zonas táctiles de al menos 44 px.
+- **Estados**: los de §7.6 (conectando, en juego, pausa, fin de nivel y de partida, sin conexión, reiniciando) más la sala de espera y "Te sacaron de la sala" (después de `room.closed`), sin reconexión automática.
+- Nombres sin `@` (§7.5) y textos en `copy.ts` con el tono de §7.12.
+
+### 13.7 Vencimiento y borrado
+- Una sala **vence 24 h después de su última actividad** (`last_active_at`), que se actualiza en los momentos que ya escriben en la base: creación, entrada de un jugador, inicio de partida y fin de nivel. Una sala vencida responde `404` en todo, como si no existiera.
+- **Borrado sin timers ni cron jobs** (§12): cada `POST /api/rooms` borra hasta 100 salas vencidas, y abrir una sala vencida la borra en el momento. Se borra la fila de `streamers` y la cascada se lleva `rooms`, `settings`, `game_sessions` y `played_boards` de la sala. Nunca se borra una sala con una partida o páginas conectadas en memoria.
+- No hace falta una tarea de limpieza aparte: si nadie crea salas, las vencidas no molestan (no se pueden abrir) y ocupan muy poco.
+
+### 13.8 Lo que no cambia
+- El motor y sus reglas, el puntaje, el diccionario, los tableros, OAuth, los webhooks y la página del juego del streamer (§7.13), que no suma nada de las salas.
+- El protocolo de eventos de §5.4: las salas solo agregan `room.players` y `room.closed`, y los comandos `guess` y `room.kick`.
+- No hay variables de entorno nuevas: el cupo, el largo del código y el vencimiento son constantes del código.
+
+### 13.9 Criterios de aceptación
+1. Sin cuenta, alguien crea una sala desde la landing con su nombre y obtiene un link para copiar o compartir y un código para dictar.
+2. Otra persona abre el link, o escribe el código en la landing (en minúsculas, sin guion o pegando el link entero), en otro dispositivo, entiende de qué se trata desde la pantalla de entrada, elige su nombre y aparece en la lista de jugadores de todos en menos de 1 s.
+3. El anfitrión configura y arranca la partida; todos ven la misma ronda y los aciertos de cualquiera aparecen con su nombre en todas las pantallas en menos de 1 s, con las reglas de §2.
+4. Solo el anfitrión ve y usa los controles y la configuración; el servidor rechaza los comandos y los cambios de configuración de un invitado.
+5. Nombre repetido o inválido, sala llena, vencida o inexistente: cada caso tiene su mensaje claro.
+6. El anfitrión expulsa a un invitado: desaparece de la lista de todos y su página muestra que lo sacaron.
+7. Se juega cómodo en un celular en vertical: el campo queda visible con el teclado abierto y el tablero se lee.
+8. Al recargar, cada jugador vuelve a la sala con su nombre sin escribirlo de nuevo; después de un reinicio del servidor, todos vuelven y el anfitrión puede continuar desde el último nivel guardado.
+9. La landing presenta las dos maneras de jugar con el mismo peso, y privacidad y términos cubren las salas.
+10. Los tests de §10 de las salas pasan en CI, incluido el smoke test con dos navegadores.

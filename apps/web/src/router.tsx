@@ -3,6 +3,8 @@ import { Dashboard } from './routes/Dashboard';
 import { LegalPage } from './features/landing/LegalPage';
 import { PRIVACY_PATH, TERMS_PATH } from './features/landing/paths';
 import { Landing } from './routes/Landing';
+import { NewRoom } from './routes/NewRoom';
+import { Room } from './routes/Room';
 
 // Development-only pages. `import.meta.env.DEV` is a build-time constant, so the
 // production build drops this branch and never emits the preview chunk.
@@ -23,6 +25,9 @@ export const routes: RouteObject[] = [
   // The game page: one view, no sub-routes (§7.13); old section URLs land on it.
   { path: '/dashboard', element: <Dashboard /> },
   { path: '/dashboard/*', element: <Navigate to="/dashboard" replace /> },
+  // Online rooms (§13): create or join by code, and each room's page.
+  { path: '/sala/nueva', element: <NewRoom /> },
+  { path: '/sala/:code', element: <Room /> },
   ...devRoutes,
 ];
 

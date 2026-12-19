@@ -1,0 +1,22 @@
+.room {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.room > a {
+  text-align: center;
+}
+
+.join {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.prompt {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-16);
+  text-align: start;
+}

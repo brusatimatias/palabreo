@@ -13,7 +13,7 @@ import { useDashboard } from './context';
 import { Section } from './Section';
 import { SettingSlider } from './SettingSlider';
 import styles from './SettingsSection.module.css';
-import { useSettings } from './useSettings';
+import { type SettingsSource, streamerSettings, useSettings } from './useSettings';
 
 const text = copy.dashboard.settings;
 
@@ -21,15 +21,37 @@ const text = copy.dashboard.settings;
 const PROFILES = REGION_PROFILES.filter((profile) => profile.kind === 'profile');
 const COUNTRIES = REGION_PROFILES.filter((profile) => profile.kind === 'country');
 
-/**
- * "Configuración" (§7.9, §7.13): every change is saved by itself. Region and round length are locked
- * while a game runs; they apply from the next one.
- */
+/** "Configuración" of the streamer's game page (§7.9, §7.13), sound included. */
 export function SettingsSection() {
   const { game, checkSession } = useDashboard();
-  const { settings, loadFailed, status, change, retry } = useSettings(checkSession);
+  return (
+    <SettingsPanel
+      running={game.game.synced && isRunningPhase(game.game.phase)}
+      onUnauthorized={checkSession}
+      source={streamerSettings}
+      withSound
+    />
+  );
+}
+
+export type SettingsPanelProps = {
+  /** A game under way: region and round length are locked (§7.9). */
+  running: boolean;
+  onUnauthorized: () => void;
+  /** Where the settings live; it must keep its identity across renders. */
+  source: SettingsSource;
+  /** The sound setting: the streamer's page only; in a room it's each device's (§13.6). */
+  withSound: boolean;
+};
+
+/**
+ * "Configuración" (§7.9, §7.13): every change is saved by itself. Region and round length are
+ * locked while a game runs; they apply from the next one. The streamer's page and a room's host
+ * share it.
+ */
+export function SettingsPanel({ running, onUnauthorized, source, withSound }: SettingsPanelProps) {
+  const { settings, loadFailed, status, change, retry } = useSettings(onUnauthorized, source);
   const id = useId();
-  const running = game.game.synced && isRunningPhase(game.game.phase);
 
   if (!settings) {
     return (
@@ -137,17 +159,19 @@ export function SettingsSection() {
         </p>
       </Panel>
 
-      <Panel className={styles.group}>
-        <h2 className={styles.heading}>{text.soundTitle}</h2>
-        <label className={styles.toggle}>
-          <input
-            type="checkbox"
-            checked={settings.soundEnabled}
-            onChange={(event) => change({ soundEnabled: event.target.checked })}
-          />
-          <span className={styles.choiceLabel}>{text.sound}</span>
-        </label>
-      </Panel>
+      {withSound && (
+        <Panel className={styles.group}>
+          <h2 className={styles.heading}>{text.soundTitle}</h2>
+          <label className={styles.toggle}>
+            <input
+              type="checkbox"
+              checked={settings.soundEnabled}
+              onChange={(event) => change({ soundEnabled: event.target.checked })}
+            />
+            <span className={styles.choiceLabel}>{text.sound}</span>
+          </label>
+        </Panel>
+      )}
     </Section>
   );
 }

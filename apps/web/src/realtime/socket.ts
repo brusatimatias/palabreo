@@ -1,6 +1,6 @@
-// Game WebSocket client of the game page (§5.3): connects, validates every message with Zod,
-// pings, and reconnects with exponential backoff (1 s → 30 s, with jitter so many clients don't
-// return at once).
+// Game WebSocket client of the game page and the room page (§5.3): connects, validates every
+// message with Zod, pings, and reconnects with exponential backoff (1 s → 30 s, with jitter so
+// many clients don't return at once).
 import {
   type DashboardClientMessage,
   PING_INTERVAL_MS,
@@ -37,6 +37,16 @@ export function dashboardSocketUrl(location: PageLocation): string {
   return socketUrl('/ws/dashboard', location);
 }
 
+/** A room's socket URL on the page's own origin (authorized by the player's room cookie). */
+export function roomSocketUrl(code: string, location: PageLocation): string {
+  return socketUrl(`/ws/room/${code}`, location);
+}
+
+/** How a socket validates what it receives: one of the shared message schemas. */
+type MessageSchema<M> = {
+  safeParse(data: unknown): { success: true; data: M } | { success: false };
+};
+
 type SocketLike = Pick<WebSocket, 'send' | 'close' | 'readyState'> & {
   onopen: ((event: Event) => void) | null;
   onmessage: ((event: MessageEvent) => void) | null;
@@ -44,16 +54,24 @@ type SocketLike = Pick<WebSocket, 'send' | 'close' | 'readyState'> & {
   onerror: ((event: Event) => void) | null;
 };
 
-export type GameSocketOptions = {
+export type GameSocketOptions<In = ServerMessage> = {
   url: string;
-  onMessage: (message: ServerMessage, receivedAt: number) => void;
+  /** What the server sends on this socket; the game page's messages by default. */
+  schema?: MessageSchema<In>;
+  onMessage: (message: In, receivedAt: number) => void;
   onStatus: (status: SocketStatus) => void;
+  /**
+   * Close codes after which reconnecting makes no sense (a room player kicked out, or the same
+   * player's newer tab): the socket stops and reports the code instead.
+   */
+  finalCloseCodes?: readonly number[];
+  onFinalClose?: (code: number) => void;
   createSocket?: (url: string) => SocketLike;
   now?: () => number;
   random?: () => number;
 };
 
-export class GameSocket {
+export class GameSocket<In = ServerMessage, Out extends { type: string } = DashboardClientMessage> {
   private socket: SocketLike | null = null;
   private attempt = 0;
   private stopped = false;
@@ -65,8 +83,11 @@ export class GameSocket {
   private readonly createSocket: (url: string) => SocketLike;
   private readonly now: () => number;
   private readonly random: () => number;
+  private readonly schema: MessageSchema<In>;
 
-  constructor(private readonly options: GameSocketOptions) {
+  constructor(private readonly options: GameSocketOptions<In>) {
+    // Without a schema the socket carries the game page's messages (In's default).
+    this.schema = options.schema ?? (serverMessageSchema as unknown as MessageSchema<In>);
     this.createSocket = options.createSocket ?? ((url) => new WebSocket(url));
     this.now = options.now ?? Date.now;
     this.random = options.random ?? Math.random;
@@ -84,8 +105,8 @@ export class GameSocket {
     this.detach()?.close(1000, 'client closed');
   }
 
-  /** Sends a dashboard command; false when the socket isn't open (the command is dropped). */
-  send(message: DashboardClientMessage): boolean {
+  /** Sends a message; false when the socket isn't open (the message is dropped). */
+  send(message: Out): boolean {
     if (this.socket?.readyState !== WebSocket.OPEN) return false;
     this.socket.send(JSON.stringify(message));
     return true;
@@ -105,7 +126,7 @@ export class GameSocket {
       } catch {
         return;
       }
-      const parsed = serverMessageSchema.safeParse(json);
+      const parsed = this.schema.safeParse(json);
       if (!parsed.success) return;
       this.lastMessageAt = this.now();
       if (this.awaitingFirstMessage) {
@@ -124,10 +145,15 @@ export class GameSocket {
       this.pingTimer = setInterval(() => this.keepAlive(), PING_INTERVAL_MS);
     };
 
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       this.detach();
       this.clearTimers();
       if (this.stopped) return;
+      if (this.options.finalCloseCodes?.includes(event.code)) {
+        this.stopped = true;
+        this.options.onFinalClose?.(event.code);
+        return;
+      }
       this.scheduleReconnect();
     };
 

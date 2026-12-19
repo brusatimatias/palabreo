@@ -8,6 +8,7 @@ export * from './normalize';
 export * from './protocol';
 export * from './ranking';
 export * from './regions';
+export * from './room';
 export * from './rules';
 export * from './scoring';
 export * from './settings';

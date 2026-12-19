@@ -1,0 +1,60 @@
+/* Mobile first (§13.6): the card fills a 320 px phone and stops growing at 460 px. */
+.screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6) var(--space-3);
+}
+
+.card {
+  width: min(100%, 460px);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+
+@media (min-width: 480px) {
+  .card {
+    padding: var(--space-8);
+  }
+}
+
+.logo {
+  display: inline-flex;
+  border-radius: var(--radius-md);
+}
+
+.logo:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 4px;
+}
+
+/* Shared by the screens inside the card. */
+.title {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-32);
+  line-height: 1.1;
+}
+
+.lead {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.divider {
+  width: 100%;
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--navy-600);
+}
+
+.subtitle {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-20);
+}

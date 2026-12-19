@@ -21,3 +21,10 @@
   font-size: var(--text-20);
   font-weight: var(--weight-bold);
 }
+
+/* Rooms only (`data-layout='scroll'`, §13.6), a phone on its side: a slimmer chips reserve. */
+@container (max-height: 419px) {
+  [data-layout='scroll'] .bar {
+    min-block-size: var(--space-8);
+  }
+}

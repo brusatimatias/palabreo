@@ -1,6 +1,6 @@
 // REST payloads shared by the server and the dashboard (§5.6).
 import { z } from 'zod';
-import { platformSchema } from './chat';
+import { streamerPlatformSchema } from './chat';
 import { regionProfileIdSchema } from './regions';
 
 /** Error body of every non-2xx JSON response. */
@@ -14,7 +14,7 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
 /** `GET /api/me`: the logged-in streamer. */
 export const meResponseSchema = z.object({
   id: z.uuid(),
-  platform: platformSchema,
+  platform: streamerPlatformSchema,
   login: z.string().min(1),
   displayName: z.string().min(1),
   avatarUrl: z.url().nullable(),

@@ -1,6 +1,6 @@
 ---
 name: ui-conventions
-description: Visual, animation and React conventions for palabreo's web app (game page, landing) — design tokens, the "night game table" look, Tile/AnswerSlot/HUD/lock chips/FoundToast/level-end components, the fluid game area, motion and reduced-motion, sounds and copy. Use this whenever creating or modifying anything under apps/web/src (components, CSS Modules, routes, animations, copy), even for small visual tweaks.
+description: Visual, animation and React conventions for palabreo's web app (game page, room page, landing) — design tokens, the "night game table" look, Tile/AnswerSlot/HUD/lock chips/FoundToast/level-end components, the fluid game area, motion and reduced-motion, sounds and copy. Use this whenever creating or modifying anything under apps/web/src (components, CSS Modules, routes, animations, copy), even for small visual tweaks.
 effort: low
 ---
 
@@ -33,6 +33,13 @@ effort: low
 - States: connecting, waiting, playing, paused (navy veil 60 % + "Pausa"), level end / game over, offline (small coral notice in a corner that doesn't cover the game).
 - The game renders server state only. The timer animates locally from `endsAt` corrected by the `serverNow` offset; the client never decides when a round ends.
 
+## Room page (§13.6)
+
+- `/sala/:code` reuses `GameStage` and the §7.5 components as they are, plus a header (code, "Copiar link", per-device sound), the waiting room, the guess field and a side column (players, ranking, host controls and settings). It isn't captured by OBS, so it may show the invite link; still never a cookie.
+- Mobile first from 320 px portrait: header and game take the visible height (`useVisibleHeight`, `visualViewport`) so the guess field stays above the keyboard; 44 px touch targets. Check 360×740, 390×844, a landscape phone, 1280×720 and 1920×1080.
+- Room-only layout goes through `SlotsLayoutContext` (`data-layout='scroll'` on the game area): the slots may scroll on a phone, the HUD and paddings compact. Never change the streamer's page with an unscoped rule.
+- Names show without `@` in rooms: components read `usePlayerName()` (`design/playerName.ts`) instead of adding the `@` themselves.
+
 ## Motion (§7.7)
 
 - CSS keyframes/transitions by default; Framer Motion only to orchestrate sequences CSS can't express well.
@@ -43,9 +50,9 @@ effort: low
 
 ## Copy and sound
 
-- All UI text lives in `src/copy.ts` (rioplatense Spanish, voseo, light humor, always clear: "¡Bien ahí, @juli!"). Components never hardcode strings; functions in `copy.ts` build texts with values.
+- All UI text lives in `src/copy.ts` (rioplatense Spanish, voseo, light humor, always clear: "¡Bien ahí, @juli!"). Components never hardcode strings; functions in `copy.ts` build texts with values. Text shared by both ways to play (rules, landing, legal) doesn't assume a stream: "los jugadores", not "tu chat" (§7.12).
 - Product names (Twitch, Kick, OBS) stay as they are; everything else in Spanish.
-- Sounds only for the events in §7.8, low default volume, muted when `soundEnabled` is false. They are synthesized with Web Audio in `features/game/sounds.ts` (no audio files); play them from live server messages, never from snapshots.
+- Sounds only for the events in §7.8, low default volume, muted when `soundEnabled` is false (in a room, each device's own preference in `localStorage`). They are synthesized with Web Audio in `features/game/sounds.ts` (no audio files); play them from live server messages, never from snapshots.
 
 ## React
 

@@ -3,6 +3,7 @@
 import { DEFAULT_SETTINGS, type RankingEntry } from '@palabreo/shared';
 import { expect, it } from 'vitest';
 import { createEngineStore } from '../../src/db/engine-store';
+import { createRoom, findRoomByCode } from '../../src/db/repositories/rooms';
 import { boards } from '../../src/db/schema';
 import { describeWithDb, insertStreamer } from '../helpers/db';
 
@@ -32,6 +33,24 @@ describeWithDb('engine store', (db) => {
       startedAt,
     );
     expect(await store.findResumableGame(streamerId)).toBeNull();
+  });
+
+  it("records a room's activity when its game starts and when a level ends (§13.7)", async () => {
+    const store = createEngineStore(db());
+    const room = await createRoom(db(), { code: 'K7Q2M9XD', hostName: 'Juli' }, startedAt);
+    if (!room) throw new Error('code taken');
+    const lastActive = async () => (await findRoomByCode(db(), 'K7Q2M9XD'))?.lastActiveAt;
+
+    const gameStart = new Date('2026-12-17T13:00:00Z');
+    const sessionId = await store.createGameSession(room.streamerId, 'general', gameStart);
+    expect(await lastActive()).toEqual(gameStart);
+
+    await store.saveLevelSnapshot(
+      sessionId,
+      { level: 2, region: 'general', settings: DEFAULT_SETTINGS, ranking },
+      { maxLevel: 1, totalWords: 3, playersCount: 1 },
+    );
+    expect((await lastActive())!.getTime()).toBeGreaterThan(gameStart.getTime());
   });
 
   it('gives board candidates with their stored answers and records plays', async () => {

@@ -9,6 +9,7 @@ import {
   findResumableGame,
   saveLevelSnapshot,
 } from './repositories/game-sessions';
+import { touchRoom, touchRoomOfGameSession } from './repositories/rooms';
 import { getSettings } from './repositories/settings';
 
 export function createEngineStore(db: Database): EngineStore {
@@ -18,10 +19,17 @@ export function createEngineStore(db: Database): EngineStore {
       findBoardCandidates(db, { streamerId: channelId, length, now, limit }),
     markBoardPlayed: (channelId, boardId, playedAt) =>
       markBoardPlayed(db, { streamerId: channelId, boardId, playedAt }),
-    createGameSession: (channelId, region, startedAt) =>
-      createGameSession(db, { streamerId: channelId, region, startedAt }),
-    saveLevelSnapshot: (sessionId, saved, stats) =>
-      saveLevelSnapshot(db, sessionId, { ...stats, snapshot: { version: 1, ...saved } }),
+    // A game starting and a level ending are activity for a room (§13.7); for a streamer's
+    // channel the touch updates nothing.
+    createGameSession: async (channelId, region, startedAt) => {
+      const sessionId = await createGameSession(db, { streamerId: channelId, region, startedAt });
+      await touchRoom(db, channelId, startedAt);
+      return sessionId;
+    },
+    saveLevelSnapshot: async (sessionId, saved, stats) => {
+      await saveLevelSnapshot(db, sessionId, { ...stats, snapshot: { version: 1, ...saved } });
+      await touchRoomOfGameSession(db, sessionId, new Date());
+    },
     endGameSession: (sessionId, stats, endedAt) =>
       endGameSession(db, sessionId, { ...stats, endedAt }),
     findResumableGame: async (channelId) => {

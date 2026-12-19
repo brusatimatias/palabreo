@@ -1,6 +1,6 @@
 import type { ServerMessage } from '@palabreo/shared';
 import { useCallback, useEffect, useRef } from 'react';
-import { type SoundName, SoundPlayer, soundsFor } from './sounds';
+import { type SoundName, sharedSoundPlayer, soundsFor } from './sounds';
 
 /**
  * The game page's sounds (§7.8, §7.13): `onMessage` plays the ones a live server message calls
@@ -9,7 +9,6 @@ import { type SoundName, SoundPlayer, soundsFor } from './sounds';
  * `soundEnabled` is off.
  */
 export function useGameSounds(soundEnabled: boolean) {
-  const player = useRef<SoundPlayer | null>(null);
   const enabled = useRef(soundEnabled);
   useEffect(() => {
     enabled.current = soundEnabled;
@@ -17,16 +16,12 @@ export function useGameSounds(soundEnabled: boolean) {
 
   const play = useCallback((name: SoundName) => {
     if (!enabled.current) return;
-    player.current ??= new SoundPlayer();
-    player.current.play(name);
+    sharedSoundPlayer().play(name);
   }, []);
 
   // Browsers only start audio after a gesture on the page: the first click or key unlocks it.
   useEffect(() => {
-    const unlock = () => {
-      player.current ??= new SoundPlayer();
-      player.current.unlock();
-    };
+    const unlock = () => sharedSoundPlayer().unlock();
     document.addEventListener('pointerdown', unlock);
     document.addEventListener('keydown', unlock);
     return () => {

@@ -32,3 +32,23 @@ describe.each<LegalPageKind>(['privacy', 'terms'])('LegalPage %s', (kind) => {
     expect(screen.getByRole('contentinfo')).toBeTruthy();
   });
 });
+
+describe('legal pages cover rooms (§7.10, §13.7)', () => {
+  const titles = (kind: LegalPageKind) => copy.legal[kind].sections.map((section) => section.title);
+
+  it('says what a room stores, and that it goes when the room expires', () => {
+    render(<LegalPage kind="privacy" />);
+    expect(titles('privacy')).toContain('Si jugás en una sala');
+    const room = copy.legal.privacy.sections.find(
+      (section) => section.title === 'Si jugás en una sala',
+    )!;
+    const text = room.paragraphs.join(' ');
+    expect(text).toMatch(/código/);
+    expect(text).toMatch(/24 horas/);
+    expect(text).toMatch(/email/);
+  });
+
+  it('gives the host the terms of their room', () => {
+    expect(titles('terms')).toContain('Tu sala');
+  });
+});

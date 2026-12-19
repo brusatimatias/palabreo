@@ -4,6 +4,7 @@ import { copy } from '../../copy';
 import { AnswerSlot } from '../../design/AnswerSlot';
 import { slotColumns, slotRows } from './layout';
 import styles from './Slots.module.css';
+import { useSlotsLayout } from './slotsLayout';
 
 export type SlotsProps = {
   slots: SlotState[];
@@ -11,8 +12,12 @@ export type SlotsProps = {
   liveFound: readonly number[];
 };
 
-/** Every answer of the board, sorted by length, in 2–4 columns that never scroll (§7.13). */
+/**
+ * Every answer of the board, sorted by length, in 2–4 columns that never scroll (§7.13); in a
+ * room on a narrow screen, a list that scrolls rather than shrink the tiles under 16 px (§13.6).
+ */
 export function Slots({ slots, liveFound }: SlotsProps) {
+  const layout = useSlotsLayout();
   const sorted = [...slots].sort((a, b) => a.index - b.index);
   const columns = slotColumns(sorted.length);
   const rows = slotRows(sorted.length, columns);
@@ -25,6 +30,7 @@ export function Slots({ slots, liveFound }: SlotsProps) {
       aria-label={copy.board.answers}
       style={{ '--rows': rows, '--columns': columns, '--longest': longest } as CSSProperties}
       data-columns={columns}
+      data-layout={layout}
     >
       {sorted.map((slot) => (
         <div key={slot.index} role="listitem" className={styles.item}>

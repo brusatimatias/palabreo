@@ -1,0 +1,242 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="1080" viewBox="0 0 1620 1080" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="arrow-black" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#111"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1e8e3e"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0891b2"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1a73e8"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/>
+    </marker>
+    <marker id="arrow-db" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#336791"/>
+    </marker>
+    <marker id="arrow-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+
+  <rect width="1620" height="1080" fill="#ffffff"/>
+
+  <!-- Viewers -->
+  <rect x="40" y="40" width="240" height="130" rx="16" fill="#fff" stroke="#0891b2" stroke-width="4"/>
+  <text x="160" y="80" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">Viewers</text>
+  <text x="160" y="112" text-anchor="middle" font-size="15" fill="#444">play by typing words</text>
+  <text x="160" y="136" text-anchor="middle" font-size="15" fill="#444">in the stream's chat</text>
+
+  <!-- Viewers -> Twitch / Kick -->
+  <line x1="160" y1="172" x2="160" y2="296" stroke="#0891b2" stroke-width="2.5" marker-end="url(#arrow-teal)"/>
+  <text x="172" y="240" font-size="14" fill="#0891b2">chat message</text>
+  <path d="M40,105 H22 V705 H36" fill="none" stroke="#0891b2" stroke-width="2.5" marker-end="url(#arrow-teal)"/>
+
+  <!-- Streamer's browser: the game page -->
+  <rect x="560" y="30" width="480" height="190" rx="16" fill="#fff" stroke="#dc2626" stroke-width="4"/>
+  <text x="800" y="68" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">Streamer's browser — game page</text>
+  <text x="800" y="102" text-anchor="middle" font-size="20" fill="#0891b2">React 19 · /dashboard, one view</text>
+  <text x="800" y="132" text-anchor="middle" font-size="15" fill="#444">board, HUD, toasts and end screens · controls and settings</text>
+  <text x="800" y="158" text-anchor="middle" font-size="15" fill="#444">renders the server's endsAt / serverNow, no own timer</text>
+  <text x="800" y="184" text-anchor="middle" font-size="15" fill="#444">sounds synthesized with Web Audio, from live events only</text>
+
+  <!-- Browser -> OBS -->
+  <line x1="1042" y1="110" x2="1296" y2="110" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#arrow-red)"/>
+  <text x="1170" y="98" text-anchor="middle" font-size="15" font-weight="bold" fill="#dc2626">window capture</text>
+  <text x="1170" y="132" text-anchor="middle" font-size="13" fill="#dc2626">never tokens or private URLs</text>
+
+  <!-- OBS -->
+  <rect x="1300" y="40" width="280" height="130" rx="16" fill="#fff" stroke="#111" stroke-width="4"/>
+  <text x="1440" y="80" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">OBS → the stream</text>
+  <text x="1440" y="112" text-anchor="middle" font-size="15" fill="#444">captures the whole page:</text>
+  <text x="1440" y="136" text-anchor="middle" font-size="15" fill="#444">everything on it is on stream</text>
+
+  <!-- Browser <-> server -->
+  <line x1="700" y1="222" x2="700" y2="306" stroke="#111" stroke-width="2.5" marker-end="url(#arrow-black)"/>
+  <text x="686" y="256" text-anchor="end" font-size="15" font-weight="bold" fill="#111">HTTPS · /auth · /api</text>
+  <text x="686" y="278" text-anchor="end" font-size="13" fill="#444">encrypted session cookie</text>
+  <line x1="900" y1="222" x2="900" y2="306" stroke="#111" stroke-width="2.5" marker-end="url(#arrow-black)"/>
+  <text x="886" y="256" text-anchor="end" font-size="15" font-weight="bold" fill="#111">WebSocket</text>
+  <text x="886" y="278" text-anchor="end" font-size="13" fill="#444">commands · ping</text>
+  <line x1="960" y1="306" x2="960" y2="224" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#arrow-red)"/>
+  <text x="974" y="256" font-size="15" font-weight="bold" fill="#dc2626">state.snapshot, then events</text>
+  <text x="974" y="278" font-size="13" fill="#dc2626">pong carries serverNow</text>
+
+  <!-- Twitch -->
+  <rect x="40" y="300" width="240" height="240" rx="16" fill="#fff" stroke="#7c3aed" stroke-width="4"/>
+  <text x="160" y="340" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">Twitch</text>
+  <text x="160" y="374" text-anchor="middle" font-size="18" fill="#7c3aed">OAuth · Helix</text>
+  <text x="160" y="400" text-anchor="middle" font-size="18" fill="#7c3aed">EventSub WebSocket</text>
+  <text x="160" y="436" text-anchor="middle" font-size="14" fill="#444">channel.chat.message v1</text>
+  <text x="160" y="460" text-anchor="middle" font-size="14" fill="#444">session_welcome → subscribe</text>
+  <text x="160" y="484" text-anchor="middle" font-size="14" fill="#444">keepalive · reconnect · revocation</text>
+
+  <!-- Kick -->
+  <rect x="40" y="570" width="240" height="270" rx="16" fill="#fff" stroke="#1e8e3e" stroke-width="4"/>
+  <text x="160" y="610" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">Kick</text>
+  <text x="160" y="644" text-anchor="middle" font-size="18" fill="#1e8e3e">OAuth 2.1 + PKCE</text>
+  <text x="160" y="670" text-anchor="middle" font-size="18" fill="#1e8e3e">public API · webhooks</text>
+  <text x="160" y="706" text-anchor="middle" font-size="14" fill="#444">chat.message.sent v1</text>
+  <text x="160" y="730" text-anchor="middle" font-size="14" fill="#444">signs every event with one key</text>
+  <text x="160" y="754" text-anchor="middle" font-size="14" fill="#444">for all apps (RSA, SHA-256)</text>
+  <text x="160" y="778" text-anchor="middle" font-size="14" fill="#444">public key fetched at runtime</text>
+  <text x="160" y="802" text-anchor="middle" font-size="14" fill="#444">may deliver more than once</text>
+
+  <!-- Server <-> Twitch -->
+  <line x1="418" y1="400" x2="284" y2="400" stroke="#7c3aed" stroke-width="2.5" marker-end="url(#arrow-purple)"/>
+  <text x="350" y="390" text-anchor="middle" font-size="13" fill="#7c3aed">subscribe · refresh</text>
+  <line x1="282" y1="455" x2="416" y2="455" stroke="#7c3aed" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#arrow-purple)"/>
+  <text x="350" y="445" text-anchor="middle" font-size="13" fill="#7c3aed">chat messages</text>
+  <line x1="418" y1="528" x2="284" y2="528" stroke="#7c3aed" stroke-width="2.5" marker-end="url(#arrow-purple)"/>
+  <text x="350" y="518" text-anchor="middle" font-size="13" fill="#7c3aed">code → tokens</text>
+
+  <!-- Server <-> Kick -->
+  <line x1="418" y1="610" x2="284" y2="610" stroke="#1e8e3e" stroke-width="2.5" marker-end="url(#arrow-green)"/>
+  <text x="350" y="600" text-anchor="middle" font-size="13" fill="#1e8e3e">code → tokens</text>
+  <line x1="282" y1="700" x2="416" y2="700" stroke="#1e8e3e" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#arrow-green)"/>
+  <text x="350" y="690" text-anchor="middle" font-size="13" fill="#1e8e3e">signed webhook</text>
+  <line x1="418" y1="775" x2="284" y2="775" stroke="#1e8e3e" stroke-width="2.5" marker-end="url(#arrow-green)"/>
+  <text x="350" y="765" text-anchor="middle" font-size="13" fill="#1e8e3e">subscribe · refresh</text>
+
+  <!-- Fastify server -->
+  <rect x="420" y="310" width="760" height="510" rx="16" fill="#fff" stroke="#111" stroke-width="4"/>
+  <text x="800" y="342" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">Fastify 5 on Render — one Node process</text>
+  <text x="800" y="364" text-anchor="middle" font-size="14" fill="#444">API · WebSockets · webhooks · the web build · same-origin CSP · ordered graceful shutdown</text>
+
+  <!-- Chat adapters -->
+  <rect x="445" y="378" width="330" height="128" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="610" y="402" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">Chat adapters → ChatMessage</text>
+  <text x="610" y="426" text-anchor="middle" font-size="14" fill="#444">Twitch: one EventSub WebSocket per channel</text>
+  <text x="610" y="448" text-anchor="middle" font-size="14" fill="#444">Kick: subscribes, checks them every 10 min</text>
+  <text x="610" y="470" text-anchor="middle" font-size="14" fill="#444">room: a player's words from the room socket</text>
+  <text x="610" y="492" text-anchor="middle" font-size="14" fill="#444">dev: chat simulator (development only)</text>
+
+  <!-- Auth -->
+  <rect x="445" y="520" width="330" height="128" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="610" y="544" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">/auth/* · /api/rooms</text>
+  <text x="610" y="568" text-anchor="middle" font-size="14" fill="#444">login with Twitch or Kick · state + PKCE</text>
+  <text x="610" y="590" text-anchor="middle" font-size="14" fill="#444">tokens encrypted · cookie = streamer id</text>
+  <text x="610" y="612" text-anchor="middle" font-size="14" fill="#444">rooms: create, join · a cookie per room</text>
+  <text x="610" y="634" text-anchor="middle" font-size="14" fill="#444">IP rate limits: auth + /ws, rooms</text>
+
+  <!-- Kick webhooks -->
+  <rect x="445" y="662" width="330" height="136" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="610" y="686" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">/webhooks/kick</text>
+  <text x="610" y="710" text-anchor="middle" font-size="14" fill="#444">verifies the signature over the raw body</text>
+  <text x="610" y="732" text-anchor="middle" font-size="14" fill="#444">then dedupes by message id</text>
+  <text x="610" y="754" text-anchor="middle" font-size="14" fill="#444">only connected broadcasters get through:</text>
+  <text x="610" y="776" text-anchor="middle" font-size="14" fill="#444">the signature proves Kick, not the app</text>
+
+  <!-- Webhooks -> adapters -->
+  <path d="M445,730 H432 V470 H441" fill="none" stroke="#555" stroke-width="1.8" marker-end="url(#arrow-gray)"/>
+
+  <!-- WebSocket hub -->
+  <rect x="825" y="378" width="330" height="128" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="990" y="402" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">/ws/dashboard · /ws/room · hub</text>
+  <text x="990" y="426" text-anchor="middle" font-size="14" fill="#444">its cookie + same-origin check</text>
+  <text x="990" y="448" text-anchor="middle" font-size="14" fill="#444">Zod-parsed messages from shared</text>
+  <text x="990" y="470" text-anchor="middle" font-size="14" fill="#444">room: one socket per player, host commands</text>
+  <text x="990" y="492" text-anchor="middle" font-size="14" fill="#444">game page: up to 5 tabs · 30 s heartbeat</text>
+
+  <!-- Game engine -->
+  <rect x="825" y="520" width="330" height="128" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="990" y="544" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">GameEngine</text>
+  <text x="990" y="568" text-anchor="middle" font-size="14" fill="#444">pure rules: applyGuess, tick (no I/O)</text>
+  <text x="990" y="590" text-anchor="middle" font-size="14" fill="#444">one game per channel in memory</text>
+  <text x="990" y="612" text-anchor="middle" font-size="14" fill="#444">one timer per game: the source of truth</text>
+  <text x="990" y="634" text-anchor="middle" font-size="14" fill="#444">saves at game start, level end, game end</text>
+
+  <!-- Channel lifecycle -->
+  <rect x="825" y="662" width="330" height="136" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="990" y="686" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">channel-lifecycle</text>
+  <text x="990" y="710" text-anchor="middle" font-size="14" fill="#444">the only one that connects a chat:</text>
+  <text x="990" y="732" text-anchor="middle" font-size="14" fill="#444">when a page opens or a game starts</text>
+  <text x="990" y="754" text-anchor="middle" font-size="14" fill="#444">5 min idle → drop the game, room players</text>
+  <text x="990" y="776" text-anchor="middle" font-size="14" fill="#444">retries a failed chat: 5, 15, 30, 60 s</text>
+
+  <!-- Adapters -> engine -->
+  <path d="M775,440 H800 V584 H821" fill="none" stroke="#555" stroke-width="1.8" marker-end="url(#arrow-gray)"/>
+  <!-- Engine -> hub -->
+  <line x1="1080" y1="520" x2="1080" y2="510" stroke="#555" stroke-width="1.8" marker-end="url(#arrow-gray)"/>
+  <!-- Lifecycle -> adapters -->
+  <path d="M825,775 H812 V490 H779" fill="none" stroke="#555" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow-gray)"/>
+
+  <!-- Render -->
+  <rect x="1300" y="310" width="280" height="190" rx="16" fill="#fff" stroke="#111" stroke-width="4"/>
+  <text x="1440" y="350" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">Render</text>
+  <text x="1440" y="380" text-anchor="middle" font-size="18" fill="#0891b2">Free web service</text>
+  <text x="1440" y="414" text-anchor="middle" font-size="14" fill="#444">main auto-deploys once CI passes</text>
+  <text x="1440" y="438" text-anchor="middle" font-size="14" fill="#444">build: install · build · db:migrate</text>
+  <text x="1440" y="462" text-anchor="middle" font-size="14" fill="#444">sleeps when idle: restarts happen</text>
+
+  <line x1="1296" y1="410" x2="1184" y2="410" stroke="#111" stroke-width="2.5" marker-end="url(#arrow-black)"/>
+  <text x="1240" y="400" text-anchor="middle" font-size="13" fill="#111">GET /health</text>
+  <text x="1240" y="430" text-anchor="middle" font-size="12" fill="#444">never queries</text>
+  <text x="1240" y="446" text-anchor="middle" font-size="12" fill="#444">the database</text>
+
+  <!-- Landing -->
+  <rect x="1300" y="530" width="280" height="150" rx="16" fill="#fff" stroke="#1a73e8" stroke-width="4"/>
+  <text x="1440" y="570" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">Landing</text>
+  <text x="1440" y="600" text-anchor="middle" font-size="18" fill="#1a73e8">Render static site</text>
+  <text x="1440" y="632" text-anchor="middle" font-size="14" fill="#444">separate Vite build</text>
+  <text x="1440" y="656" text-anchor="middle" font-size="14" fill="#444">/privacidad · /terminos</text>
+
+  <line x1="1296" y1="590" x2="1184" y2="590" stroke="#1a73e8" stroke-width="2.5" marker-end="url(#arrow-blue)"/>
+  <text x="1240" y="580" text-anchor="middle" font-size="13" fill="#1a73e8">login and</text>
+  <text x="1240" y="610" text-anchor="middle" font-size="13" fill="#1a73e8">room links</text>
+
+  <!-- Dictionary pipeline -->
+  <rect x="1300" y="710" width="280" height="200" rx="16" fill="#fff" stroke="#ea580c" stroke-width="4"/>
+  <text x="1440" y="748" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">Dictionary pipeline</text>
+  <text x="1440" y="778" text-anchor="middle" font-size="18" fill="#ea580c">offline, run locally</text>
+  <text x="1440" y="810" text-anchor="middle" font-size="14" fill="#444">RLA-ES (Hunspell, per country)</text>
+  <text x="1440" y="834" text-anchor="middle" font-size="14" fill="#444">+ FrequencyWords, SHA-256 pinned</text>
+  <text x="1440" y="858" text-anchor="middle" font-size="14" fill="#444">load-words → build-boards</text>
+  <text x="1440" y="882" text-anchor="middle" font-size="14" fill="#444">never runs on deploy</text>
+
+  <path d="M1440,912 V975 H866" fill="none" stroke="#ea580c" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#arrow-orange)"/>
+  <text x="1160" y="965" text-anchor="middle" font-size="14" font-weight="bold" fill="#ea580c">words · boards</text>
+  <text x="1160" y="995" text-anchor="middle" font-size="13" fill="#ea580c">direct (unpooled) endpoint</text>
+
+  <!-- Server -> PostgreSQL -->
+  <line x1="800" y1="822" x2="800" y2="906" stroke="#336791" stroke-width="2.5" marker-end="url(#arrow-db)"/>
+  <text x="815" y="852" font-size="15" font-weight="bold" fill="#336791">Drizzle · postgres.js · pooled</text>
+  <text x="815" y="874" font-size="13" fill="#336791">login, settings, rooms, game start / level end / end:</text>
+  <text x="815" y="892" font-size="13" fill="#336791">never per chat message or guess</text>
+
+  <!-- PostgreSQL -->
+  <path d="M745,925 L745,1020 A55,14 0 0 0 855,1020 L855,925" fill="#336791"/>
+  <ellipse cx="800" cy="925" rx="55" ry="14" fill="#4a85b8"/>
+  <text x="800" y="1060" text-anchor="middle" font-size="18" fill="#111">Neon PostgreSQL</text>
+
+  <text x="725" y="920" text-anchor="end" font-size="14" fill="#444">streamers (tokens encrypted) · settings</text>
+  <text x="725" y="944" text-anchor="end" font-size="14" fill="#444">words · boards (built offline, read-only for the app)</text>
+  <text x="725" y="968" text-anchor="end" font-size="14" fill="#444">game_sessions (level snapshot, to resume a game)</text>
+  <text x="725" y="992" text-anchor="end" font-size="14" fill="#444">played_boards (no repeats per channel)</text>
+  <text x="725" y="1016" text-anchor="end" font-size="14" fill="#444">rooms (code, last activity: gone 24 h after)</text>
+
+  <!-- Friends: the room page -->
+  <rect x="40" y="860" width="270" height="190" rx="16" fill="#fff" stroke="#0891b2" stroke-width="4"/>
+  <text x="175" y="896" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">Friends' browsers</text>
+  <text x="175" y="924" text-anchor="middle" font-size="17" fill="#0891b2">room page · /sala/:code</text>
+  <text x="175" y="954" text-anchor="middle" font-size="14" fill="#444">no account: a name and</text>
+  <text x="175" y="976" text-anchor="middle" font-size="14" fill="#444">an encrypted cookie per room</text>
+  <text x="175" y="1000" text-anchor="middle" font-size="14" fill="#444">type words · the host runs it</text>
+  <text x="175" y="1024" text-anchor="middle" font-size="14" fill="#444">phones first</text>
+
+  <!-- Room page <-> server -->
+  <path d="M312,880 H520 V826" fill="none" stroke="#111" stroke-width="2.5" marker-end="url(#arrow-black)"/>
+  <text x="330" y="900" font-size="13" font-weight="bold" fill="#111">/api/rooms · /ws/room: guess, commands</text>
+  <path d="M450,824 V856 H316" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#arrow-red)"/>
+  <text x="326" y="848" font-size="13" font-weight="bold" fill="#dc2626">snapshot · events</text>
+</svg>

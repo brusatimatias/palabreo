@@ -15,5 +15,3 @@ packages/dictionary/data
 
 # Claude Code local state
 .claude/settings.local.json
-.claude/.verify-state
-.claude/.verify-attempts

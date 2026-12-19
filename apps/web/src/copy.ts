@@ -3,19 +3,26 @@
 export const copy = {
   brand: 'Palabreo',
   landing: {
-    title: 'Jugá con tu chat a encontrar palabras',
-    subtitle: 'Un juego cooperativo de anagramas para tu stream de Twitch o Kick.',
+    title: 'Jugá a encontrar palabras con tu chat o con tus amigos',
+    subtitle:
+      'Un juego cooperativo de anagramas para tu stream de Twitch o Kick, o para jugar online con quien quieras.',
     loginTwitch: 'Entrar con Twitch',
     loginKick: 'Entrar con Kick',
+    /** The two ways to play, side by side with the same weight (§1, §7.10). */
+    ways: {
+      stream: 'En tu stream',
+      friends: 'Con amigos',
+      createRoom: 'Crear una sala',
+    },
     wakingServer: 'Estamos despertando el servidor, puede tardar hasta un minuto 😴',
     /** "Cómo se juega": one block per idea, each with a real piece of the game (§7.10). */
     howTo: {
       title: 'Cómo se juega',
-      lead: 'Vos ponés el juego en tu stream; tu chat juega escribiendo palabras.',
+      lead: 'Las mismas reglas en tu stream o en una sala: todos escriben palabras y juegan juntos.',
       steps: {
         letters: {
           title: 'Letras',
-          text: 'Aparecen unas letras mezcladas. Tu chat escribe palabras de 3 letras o más que se puedan armar con ellas.',
+          text: 'Aparecen unas letras mezcladas. Los jugadores escriben palabras de 3 letras o más que se puedan armar con ellas.',
         },
         hidden: {
           title: 'Palabras escondidas',
@@ -23,7 +30,7 @@ export const copy = {
         },
         locks: {
           title: 'Candados',
-          text: 'Quien acierta descansa unos segundos, o hasta que acierten otros dos. Así juega todo el chat, no solo el más rápido.',
+          text: 'Quien acierta descansa unos segundos, o hasta que acierten otros dos. Así juegan todos, no solo el más rápido.',
         },
         levels: {
           title: 'Niveles',
@@ -41,19 +48,39 @@ export const copy = {
       profiles: ['General', 'Rioplatense', 'España', 'México', 'Todo el español'],
       countries: '+ 21 países',
     },
-    streamers: {
-      title: 'Para streamers',
-      steps: [
-        {
-          title: 'Conectá tu cuenta',
-          text: 'Entrá con Twitch o Kick. No hay nada que instalar ni bots que sumar a tu chat.',
-        },
-        {
-          title: 'Capturá la ventana y arrancá',
-          text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tu chat juega escribiendo en el chat.',
-        },
-      ],
-      cta: '¿Arrancamos?',
+    /** "Cómo arrancar" (§7.10): the two ways, in two columns of the same size. */
+    start: {
+      title: 'Cómo arrancar',
+      stream: {
+        title: 'En tu stream',
+        steps: [
+          {
+            title: 'Conectá tu cuenta',
+            text: 'Entrá con Twitch o Kick. No hay nada que instalar ni bots que sumar a tu chat.',
+          },
+          {
+            title: 'Capturá la ventana y arrancá',
+            text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tu chat juega escribiendo en el chat.',
+          },
+        ],
+      },
+      friends: {
+        title: 'Con amigos',
+        steps: [
+          {
+            title: 'Creá la sala',
+            text: 'Poné tu nombre y listo: sin cuentas ni nada que instalar.',
+          },
+          {
+            title: 'Pasales el link o el código',
+            text: 'Mandá el link por donde quieras o dictá el código de 8 letras y números.',
+          },
+          {
+            title: 'Cada uno pone su nombre y arrancás',
+            text: 'Desde la compu o el celular. Cuando estén todos, tocá Iniciar y a escribir palabras.',
+          },
+        ],
+      },
     },
     footer: {
       nav: 'Enlaces',
@@ -90,12 +117,12 @@ export const copy = {
    * paragraph becomes a link to the contact email.
    */
   legal: {
-    updated: 'Última actualización: 18 de diciembre de 2026',
+    updated: 'Última actualización: 19 de diciembre de 2026',
     back: 'Volver al inicio',
     privacy: {
       title: 'Privacidad',
       intro:
-        'Palabreo es un juego gratuito para streams. Acá te contamos qué datos usa, para qué y cómo pedir que los borremos. Es corta porque guardamos poco.',
+        'Palabreo es un juego gratuito para jugar en tu stream o con amigos en una sala. Acá te contamos qué datos usa, para qué y cómo pedir que los borremos. Es corta porque guardamos poco.',
       sections: [
         {
           title: 'Si sos streamer',
@@ -114,9 +141,19 @@ export const copy = {
           ],
         },
         {
+          title: 'Si jugás en una sala',
+          paragraphs: [
+            'Para jugar con amigos no hace falta cuenta: no te pedimos email ni ningún otro dato, solo un nombre para la sala.',
+            'De cada sala guardamos su código, el nombre de quien la creó y las estadísticas y el ranking de sus partidas, con los nombres de los jugadores y sus puntos. Las palabras que escribís no se guardan.',
+            'Todo eso se borra solo cuando la sala vence, 24 horas después de la última vez que se usó.',
+          ],
+        },
+        {
           title: 'Cookies y registros',
           paragraphs: [
-            'Usamos una sola cookie: la de tu sesión, que se crea cuando tocás "Entrar con Twitch" o "Entrar con Kick" y dura 30 días. No usamos cookies de publicidad ni de analítica, ni herramientas de seguimiento.',
+            'Si sos streamer, usamos una cookie de sesión, que se crea cuando tocás "Entrar con Twitch" o "Entrar con Kick" y dura 30 días.',
+            'Si jugás en una sala, usamos una cookie por sala, cifrada, que recuerda quién sos en ella (tu nombre y si sos quien la creó) para que puedas volver con el mismo nombre. Dura 24 horas.',
+            'No usamos cookies de publicidad ni de analítica, ni herramientas de seguimiento.',
             'El servidor anota registros técnicos de cada pedido (por ejemplo, la dirección IP) para funcionar y protegerse de abusos. Nunca anota tus tokens ni tus cookies.',
           ],
         },
@@ -130,6 +167,7 @@ export const copy = {
           title: 'Borrar tus datos',
           paragraphs: [
             'Escribinos a {email} y borramos tu cuenta con todo lo asociado. Si jugaste desde el chat y querés que saquemos tu nombre de los rankings, también.',
+            'Las salas no hace falta pedirlas: se borran solas cuando vencen. Si querés que borremos una antes, escribinos con su código.',
             'Podés quitarle el acceso a Palabreo cuando quieras desde las conexiones de tu cuenta de Twitch o Kick.',
           ],
         },
@@ -156,6 +194,12 @@ export const copy = {
           ],
         },
         {
+          title: 'Tu sala',
+          paragraphs: [
+            'Si creás una sala, vos elegís a quién invitar con el link o el código, y podés sacar a quien moleste. Cada jugador elige su nombre: no los revisamos, así que usá el sentido común.',
+          ],
+        },
+        {
           title: 'Las palabras',
           paragraphs: [
             'Las palabras salen de diccionarios abiertos del español (RLA-ES) y de listas de frecuencia de uso (FrequencyWords). Puede aparecer alguna que no te guste: es un diccionario, no una opinión.',
@@ -170,7 +214,7 @@ export const copy = {
         {
           title: 'Responsabilidad',
           paragraphs: [
-            'En la medida en que la ley lo permita, no nos hacemos responsables por daños que surjan del uso del juego, incluidos los cortes durante un stream.',
+            'En la medida en que la ley lo permita, no nos hacemos responsables por daños que surjan del uso del juego, incluidos los cortes durante un stream o una partida en una sala.',
           ],
         },
         {
@@ -328,14 +372,18 @@ export const copy = {
   },
   locks: {
     name: (player: string) => `@${player}`,
-    locked: (player: string) => `@${player} tiene candado`,
+    /** `name` comes already shown: `@juli` on the game page, `juli` in a room (§7.5). */
+    locked: (name: string) => `${name} tiene candado`,
     more: (count: number) => `+${count}`,
     moreLabel: (count: number) => `${count} jugadores más con candado`,
     bar: 'Jugadores con candado',
   },
   toast: {
-    /** "¡@pepe encontró CANCIÓN! +18": the word goes in bold between lead and tail. */
-    lead: (player: string) => `¡@${player} encontró`,
+    /**
+     * "¡@pepe encontró CANCIÓN! +18": the word goes in bold between lead and tail. `name` comes
+     * already shown (`@pepe`, or `pepe` in a room, §7.5).
+     */
+    lead: (name: string) => `¡${name} encontró`,
     tail: (points: number) => `! +${points}`,
     fullWord: '¡PALABRA COMPLETA! ×2',
   },
@@ -349,6 +397,109 @@ export const copy = {
     points: (points: number) => `${points} pts`,
     next: (seconds: number) => `Siguiente nivel en ${seconds}…`,
     starting: 'Arrancando el siguiente nivel…',
+  },
+  /** Online rooms (§13): creating, joining and the room page. */
+  room: {
+    /** `/sala/nueva` (§13.2). */
+    create: {
+      title: 'Creá tu sala',
+      lead: 'Poné tu nombre, creá la sala y pasales el link o el código a tus amigos.',
+      submit: 'Crear sala',
+      busy: 'Creando la sala…',
+    },
+    name: {
+      label: 'Tu nombre',
+      placeholder: 'Cómo te van a ver los demás',
+      invalid: 'Ese nombre no va: usá de 2 a 16 letras, números, espacios, _, - o .',
+      taken: 'Ese nombre ya está en la sala. Probá con otro.',
+    },
+    /** The join-by-code field (§13.2), here and on the landing. */
+    join: {
+      title: '¿Te pasaron un código?',
+      label: 'Código de la sala',
+      placeholder: 'K7Q2-M9XD',
+      submit: 'Unirme',
+      invalid: 'Ese código no parece de una sala: son 8 letras y números',
+    },
+    /** `/sala/:code` without a valid cookie (§13.6). */
+    entry: {
+      title: 'Te invitaron a jugar a Palabreo',
+      howTo: [
+        'Aparecen unas letras mezcladas.',
+        'Escribí palabras de 3 letras o más que se armen con ellas: la primera persona que acierta se la lleva.',
+        'Quien acierta descansa unos segundos con candado, así juegan todos.',
+      ],
+      submit: 'Entrar',
+      busy: 'Entrando…',
+      full: 'La sala está llena: ya hay 20 jugadores adentro.',
+    },
+    notFound: {
+      title: 'Esta sala no existe o ya venció',
+      text: 'Las salas vencen a las 24 horas sin jugar. Podés crear una nueva en un toque.',
+      create: 'Crear una sala',
+    },
+    loading: 'Buscando la sala…',
+    rateLimited: 'Demasiados intentos seguidos. Esperá un ratito y probá de nuevo.',
+    failed: 'Algo salió mal. Probá de nuevo en un rato.',
+    /** The room code as shown everywhere: `K7Q2-M9XD` (§13.2). */
+    codeLabel: (code: string) => `Sala ${code}`,
+    /** The room page's header (§13.6). */
+    header: {
+      code: 'Código de la sala',
+      copyLink: 'Copiar link',
+      copied: '¡Copiado!',
+      copyFailed: 'No se pudo copiar',
+      share: 'Compartir',
+      shareTitle: 'Jugá a Palabreo conmigo',
+      shareText: (code: string) => `Entrá a mi sala de Palabreo con el código ${code}:`,
+      sound: 'Sonido',
+      soundOn: 'Sonido activado',
+      soundOff: 'Sonido apagado',
+    },
+    /** The waiting room, in the game area before a game (§13.6). */
+    lobby: {
+      title: 'Sala de espera',
+      again: 'Esperando otra partida',
+      dictate: 'Entrá en palabreo y poné este código',
+      hostHint: 'Cuando estén todos, tocá Iniciar',
+      guestHint: 'Esperando que el anfitrión arranque la partida…',
+      start: 'Iniciar',
+      startAgain: 'Otra partida',
+      resume: (level: number) => `Continuar desde el nivel ${level}`,
+    },
+    /** The field to send words (§13.5). */
+    guess: {
+      label: 'Tu palabra',
+      placeholder: 'Escribí una palabra',
+      send: 'Mandar',
+      waiting: 'Esperando que arranque la partida',
+      paused: 'Pausa',
+      ended: 'Esperando el siguiente nivel',
+      offline: 'Sin conexión',
+    },
+    players: {
+      title: 'Jugadores',
+      host: 'Anfitrión',
+      online: 'Conectado',
+      offline: 'Desconectado',
+      you: '(vos)',
+      kick: 'Sacar',
+      kickLabel: (name: string) => `Sacar a ${name} de la sala`,
+      kickAsk: (name: string) => `¿Sacar a ${name}?`,
+      kickYes: 'Sí, sacar',
+      kickNo: 'No',
+    },
+    /** The room page left for good (§13.3, §13.6). */
+    closed: {
+      kickedTitle: 'Te sacaron de la sala',
+      kickedText:
+        'El anfitrión te sacó de esta sala. Si fue sin querer, pedile el código y entrá con otro nombre.',
+      replacedTitle: 'Abriste la sala en otro lado',
+      replacedText:
+        'Esta sala quedó abierta en otra pestaña o dispositivo, y se juega desde uno a la vez.',
+      playHere: 'Jugar acá',
+      home: 'Ir al inicio',
+    },
   },
   gameOver: {
     title: 'Fin de la partida',

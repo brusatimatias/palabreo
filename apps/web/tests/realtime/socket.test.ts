@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PING_INTERVAL_MS } from '@palabreo/shared';
+import {
+  PING_INTERVAL_MS,
+  ROOM_KICKED_CLOSE,
+  ROOM_REPLACED_CLOSE,
+  type RoomClientMessage,
+  type RoomServerMessage,
+  roomServerMessageSchema,
+} from '@palabreo/shared';
 import {
   dashboardSocketUrl,
+  roomSocketUrl,
   GameSocket,
   RECONNECT_MAX_MS,
   reconnectDelay,
@@ -197,5 +205,76 @@ describe('GameSocket', () => {
     expect(current().sent).toEqual([JSON.stringify({ type: 'game.pause' })]);
     current().drop(1006);
     expect(socket.send({ type: 'game.resume' })).toBe(false);
+  });
+});
+
+describe('GameSocket on a room (§13.6)', () => {
+  let sockets: FakeSocket[];
+  const current = () => sockets.at(-1)!;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sockets = [];
+  });
+  afterEach(() => vi.useRealTimers());
+
+  function roomSocket(onFinalClose = vi.fn()) {
+    const received: string[] = [];
+    const statuses: SocketStatus[] = [];
+    const socket = new GameSocket<RoomServerMessage, RoomClientMessage>({
+      url: roomSocketUrl('K7Q2M9XD', { protocol: 'https:', host: 'palabreo.app' }),
+      schema: roomServerMessageSchema,
+      onMessage: (message) => received.push(message.type),
+      onStatus: (status) => statuses.push(status),
+      finalCloseCodes: [ROOM_KICKED_CLOSE, ROOM_REPLACED_CLOSE],
+      onFinalClose,
+      createSocket: (url) => {
+        expect(url).toBe('wss://palabreo.app/ws/room/K7Q2M9XD');
+        const fake = new FakeSocket();
+        sockets.push(fake);
+        return fake;
+      },
+      random: () => 0.5,
+    });
+    socket.start();
+    return { socket, received, statuses, onFinalClose };
+  }
+
+  const roomSnapshot = () => ({ ...snapshot(), soundEnabled: undefined, players: [] });
+
+  it('validates with its own schema: the room snapshot and room.players', () => {
+    const { socket, received } = roomSocket();
+    current().open();
+    current().receive(snapshot());
+    current().receive(roomSnapshot());
+    current().receive({ type: 'room.players', players: [] });
+    expect(received).toEqual(['state.snapshot', 'room.players']);
+    expect(socket.send({ type: 'guess', text: 'sol' })).toBe(true);
+    expect(current().sent).toEqual([JSON.stringify({ type: 'guess', text: 'sol' })]);
+    socket.stop();
+  });
+
+  it.each([ROOM_KICKED_CLOSE, ROOM_REPLACED_CLOSE])(
+    'stops for good on close code %i instead of reconnecting',
+    (code) => {
+      const { onFinalClose, statuses } = roomSocket();
+      current().open();
+      current().receive(roomSnapshot());
+      current().drop(code);
+      expect(onFinalClose).toHaveBeenCalledWith(code);
+      expect(statuses.at(-1)).toBe('open');
+      vi.advanceTimersByTime(60_000);
+      expect(sockets).toHaveLength(1);
+    },
+  );
+
+  it('still reconnects after any other close', () => {
+    const { socket, onFinalClose } = roomSocket();
+    current().open();
+    current().drop(1006);
+    vi.advanceTimersByTime(1_000);
+    expect(sockets).toHaveLength(2);
+    expect(onFinalClose).not.toHaveBeenCalled();
+    socket.stop();
   });
 });

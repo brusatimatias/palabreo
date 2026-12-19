@@ -1,0 +1,80 @@
+/* The waiting room fills the game area and scrolls inside it if a phone is too short. */
+.lobby {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-6);
+  block-size: 100%;
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-32);
+  font-weight: var(--weight-bold);
+}
+
+.code {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.dictate {
+  color: var(--text-secondary);
+}
+
+/* Big enough to read aloud from across the room (§13.6). */
+.codeValue {
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-32), 9vw, var(--text-64));
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: var(--mustard-400);
+}
+
+.players {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  max-inline-size: 640px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--navy-700);
+  font-weight: var(--weight-bold);
+}
+
+/* Offline: secondary text (AA on navy-700) and an outline instead of the fill. */
+.player[data-online='false'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--navy-600);
+  color: var(--text-secondary);
+}
+
+.host {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-secondary);
+}
