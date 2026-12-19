@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { copy } from '../../copy';
 import { cx } from '../../design/cx';
 import { truncateName } from '../../design/letters';
+import { usePlayerName } from '../../design/playerName';
 import type { Toast } from './state';
 import styles from './FoundToast.module.css';
 
@@ -24,6 +25,7 @@ export function FoundToast({ toasts, onDone }: FoundToastProps) {
 }
 
 function ToastCard({ toast, onDone }: { toast: Toast; onDone: (id: number) => void }) {
+  const showName = usePlayerName();
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
@@ -43,7 +45,7 @@ function ToastCard({ toast, onDone }: { toast: Toast; onDone: (id: number) => vo
     >
       {toast.isFullWord && <span className={styles.badge}>{copy.toast.fullWord}</span>}
       <span className={styles.text}>
-        {copy.toast.lead(truncateName(toast.player.username))}{' '}
+        {copy.toast.lead(showName(truncateName(toast.player.username)))}{' '}
         <strong className={styles.word}>{toast.word.toLocaleUpperCase('es')}</strong>
         {copy.toast.tail(toast.points)}
       </span>

@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SOUNDS } from '../../src/features/game/sounds';
+import { resetSharedSoundPlayer, SOUNDS } from '../../src/features/game/sounds';
 import { initialGameViewState, type GameViewState } from '../../src/features/game/state';
 import { useCountdownTick } from '../../src/features/game/useCountdownTick';
 import { useGameSounds } from '../../src/features/game/useGameSounds';
@@ -9,6 +9,7 @@ import { FakeAudioContext } from './fake-audio';
 import { snapshot, T0, wordFound } from './messages';
 
 beforeEach(() => {
+  resetSharedSoundPlayer();
   FakeAudioContext.instances = [];
   vi.stubGlobal('AudioContext', FakeAudioContext);
   vi.useFakeTimers();

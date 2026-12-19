@@ -6,6 +6,7 @@ import { Board } from './Board';
 import { EndScreen } from './EndScreen';
 import { FoundToast } from './FoundToast';
 import type { GameViewState } from './state';
+import { useSlotsLayout } from './slotsLayout';
 import { useCountdownTick } from './useCountdownTick';
 import { useNow } from './useNow';
 import styles from './GameStage.module.css';
@@ -27,6 +28,7 @@ export type GameStageProps = {
  */
 export function GameStage({ game, socketStatus, onToastDone, onCountdownTick }: GameStageProps) {
   const now = useNow();
+  const layout = useSlotsLayout();
   // After `restarting` the round on screen is gone with the old server (§12): no board, no
   // countdown, until the new server's snapshot arrives.
   const restarting = game.chat === 'restarting';
@@ -41,6 +43,7 @@ export function GameStage({ game, socketStatus, onToastDone, onCountdownTick }: 
       aria-label={copy.game.label}
       data-phase={game.phase}
       data-status={socketStatus}
+      data-layout={layout}
     >
       {playing ? (
         <>

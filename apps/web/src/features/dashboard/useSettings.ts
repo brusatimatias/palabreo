@@ -30,11 +30,24 @@ function withoutLockedFields(patch: SettingsPatch): SettingsPatch {
   return rest;
 }
 
-const fetchSettings = (signal?: AbortSignal) =>
-  apiJson('/api/settings', settingsSchema, { signal });
+/** Where the settings are read and saved: the streamer's, or a room's (§13.6). */
+export type SettingsSource = {
+  load: (signal?: AbortSignal) => Promise<Settings>;
+  save: (patch: SettingsPatch) => Promise<Settings>;
+};
 
-/** `onUnauthorized` runs when the session is gone (a 401), to bring back the login screen. */
-export function useSettings(onUnauthorized: () => void) {
+/** The logged-in streamer's settings (§5.6). */
+export const streamerSettings: SettingsSource = {
+  load: (signal) => apiJson('/api/settings', settingsSchema, { signal }),
+  save: (patch) => apiJson('/api/settings', settingsSchema, { method: 'PATCH', body: patch }),
+};
+
+/**
+ * `onUnauthorized` runs when the session is gone (a 401), to bring back the login screen.
+ * `source` must keep its identity across renders (a module constant or a memoized object).
+ */
+export function useSettings(onUnauthorized: () => void, source: SettingsSource = streamerSettings) {
+  const fetchSettings = source.load;
   const [settings, setSettings] = useState<Settings | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [status, setStatus] = useState<SaveStatus>('idle');
@@ -60,7 +73,7 @@ export function useSettings(onUnauthorized: () => void) {
         pending.current = {};
         setStatus('saving');
         try {
-          show(await apiJson('/api/settings', settingsSchema, { method: 'PATCH', body: patch }));
+          show(await source.save(patch));
         } catch (error) {
           if (error instanceof ApiError && error.code === SETTINGS_LOCKED_ERROR) {
             // A game started meanwhile: the locked fields go back to their saved values and the
@@ -82,7 +95,7 @@ export function useSettings(onUnauthorized: () => void) {
     } finally {
       inFlight.current = false;
     }
-  }, [show, onUnauthorized]);
+  }, [show, onUnauthorized, source, fetchSettings]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -99,7 +112,7 @@ export function useSettings(onUnauthorized: () => void) {
         void flush();
       }
     };
-  }, [show, flush, onUnauthorized]);
+  }, [show, flush, onUnauthorized, fetchSettings]);
 
   /** Applies a change on screen at once and schedules its save. */
   const change = useCallback(
@@ -123,7 +136,7 @@ export function useSettings(onUnauthorized: () => void) {
       setLoadFailed(true);
       if (isUnauthorized(error)) onUnauthorized();
     });
-  }, [settings, flush, show, onUnauthorized]);
+  }, [settings, flush, show, onUnauthorized, fetchSettings]);
 
   return { settings, loadFailed, status, change, retry };
 }

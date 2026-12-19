@@ -3,6 +3,8 @@
 // teardown and expiry while in use.
 import {
   type RoomServerMessage,
+  ROOM_KICKED_CLOSE,
+  ROOM_REPLACED_CLOSE,
   SETTINGS_LOCKED_ERROR,
   createRoomResponseSchema,
   roomResponseSchema,
@@ -12,7 +14,6 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, expect, it, vi } from 'vitest';
 import { rooms } from '../../src/db/schema';
 import { IDLE_TEARDOWN_MS } from '../../src/realtime/channel-lifecycle';
-import { KICKED_CLOSE, REPLACED_CLOSE } from '../../src/routes/ws-room';
 import {
   ORIGIN,
   buildTestApp,
@@ -177,7 +178,7 @@ describeWithDb('room socket', (db) => {
 
     const closed = closeCode(guestPage.socket);
     send(hostPage.socket, { type: 'room.kick', playerId: guest.id });
-    expect(await closed).toBe(KICKED_CLOSE);
+    expect(await closed).toBe(ROOM_KICKED_CLOSE);
     expect(guestPage.page.messages.at(-1)).toEqual({ type: 'room.closed', reason: 'kicked' });
     const list = await hostPage.page.next('room.players', 2);
     expect(names(list)).toEqual(['Juli:on']);
@@ -199,7 +200,7 @@ describeWithDb('room socket', (db) => {
 
     const replacedCode = closeCode(guestPage.socket);
     const second = await open(app, code, guest.cookie);
-    expect(await replacedCode).toBe(REPLACED_CLOSE);
+    expect(await replacedCode).toBe(ROOM_REPLACED_CLOSE);
     // The old socket's close didn't take the player offline.
     await new Promise((resolve) => setImmediate(resolve));
     expect(names(hostPage.page.messages.findLast((m) => m.type === 'room.players')!)).toEqual([

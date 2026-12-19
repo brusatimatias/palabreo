@@ -1,0 +1,94 @@
+/* The room page (docs/SPEC.md §13.6): header, the game with the field under it, and a side
+   column; below 900 px the side column goes under the game, like the game page (§7.9). */
+.page {
+  display: grid;
+  grid-template-areas:
+    'header header'
+    'main side';
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 380px);
+  block-size: 100dvh;
+}
+
+/* Wide windows: header and main sit straight in the page grid. */
+.screen {
+  display: contents;
+}
+
+.screen > header {
+  grid-area: header;
+}
+
+.main {
+  display: grid;
+  grid-area: main;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-block-size: 0;
+  padding: var(--space-6);
+}
+
+.stage {
+  min-block-size: 0;
+}
+
+.side {
+  display: grid;
+  grid-area: side;
+  align-content: start;
+  gap: var(--space-6);
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: var(--space-6);
+  border-inline-start: 1px solid var(--navy-700);
+}
+
+/* Touch targets of at least 44 px everywhere in the room (§13.6). */
+.page button {
+  min-block-size: 44px;
+}
+
+/* Phones and narrow windows, mobile first from 320 px (§13.6): header and game fill the visible
+   height (the field stays above the virtual keyboard, see useVisibleHeight); the side column
+   follows under them and the page scrolls to it. */
+@media (max-width: 900px) {
+  .page {
+    display: block;
+    block-size: auto;
+  }
+
+  .screen {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    block-size: var(--room-visible-height, 100dvh);
+  }
+
+  /* The page grid's named areas don't exist here: plain rows instead. */
+  .screen > header,
+  .main {
+    grid-area: auto;
+  }
+
+  .main {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .side {
+    gap: var(--space-4);
+    overflow-y: visible;
+    padding: var(--space-3);
+    border-inline-start: none;
+    border-block-start: 1px solid var(--navy-700);
+  }
+}
+
+/* Landscape phones: every pixel of height goes to the game. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .main {
+    gap: var(--space-1);
+    padding-block: var(--space-1);
+  }
+}

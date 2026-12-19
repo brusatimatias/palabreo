@@ -164,7 +164,7 @@ describe('LockChip', () => {
 
   it('shows the player with the lock and an accessible label', () => {
     const { container } = render(<LockChip player="juli" progress={1} />);
-    screen.getByRole('img', { name: copy.locks.locked('juli') });
+    screen.getByRole('img', { name: copy.locks.locked('@juli') });
     expect(container.querySelector('.name')?.textContent).toBe(copy.locks.name('juli'));
     expect(container.textContent).toContain('🔒');
   });
