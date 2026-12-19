@@ -8,9 +8,9 @@ import { ChatService } from './adapters/chat-service';
 import { DevChatAdapter } from './adapters/dev/dev-adapter';
 import { createKickApi } from './adapters/kick/api';
 import { KickChatAdapter } from './adapters/kick/kick-adapter';
-import { RoomAdapter } from './adapters/room/room-adapter';
 import { KickTokens } from './adapters/kick/tokens';
 import { createKickSignatureVerifier } from './adapters/kick/webhook';
+import { RoomAdapter } from './adapters/room/room-adapter';
 import { createHelix } from './adapters/twitch/helix';
 import { TwitchTokens } from './adapters/twitch/tokens';
 import { TwitchChatAdapter } from './adapters/twitch/twitch-adapter';
@@ -297,10 +297,13 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       },
     });
     lifecycle = channelLifecycle;
-    // Graceful shutdown (§12), before the database closes: no more teardowns, the pages hear
-    // `restarting` and are closed, then the game timers stop and the writes in flight finish.
-    // index.ts bounds the whole close to 10 s. This hook must stay registered before
-    // @fastify/websocket, whose own preClose closes the sockets without the `restarting` notice.
+    // Graceful shutdown (§12), before the database closes: no more teardowns, the pages (game
+    // pages and room pages alike, both in the hub) hear `restarting` and are closed, then the
+    // game timers stop and the writes in flight finish. Rooms continue like a streamer's game:
+    // each player's cookie brings them back with the same id, so the saved ranking is still
+    // theirs, and the host gets "Continuar desde el nivel X" (§13.4). index.ts bounds the whole
+    // close to 10 s. This hook must stay registered before @fastify/websocket, whose own
+    // preClose closes the sockets without the `restarting` notice.
     app.addHook('preClose', async () => {
       channelLifecycle.stop();
       hub.announceRestart();

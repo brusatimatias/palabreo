@@ -121,7 +121,8 @@ export const roomWsRoutes: FastifyPluginCallback<RoomWsRoutesOptions> = (app, op
       previous?.close(REPLACED_CLOSE, 'replaced by a newer connection');
 
       registry.setOnline(roomId, playerId, true);
-      // The others hear it now; this socket gets the list in its snapshot.
+      // The others hear it now. This socket gets the list in its snapshot, composed when it
+      // joins the hub (after this update), so it already shows the player online.
       hub.broadcastRoomPlayers(roomId);
       hub.connect(roomId, socket, 'room').catch((error: unknown) => {
         request.log.error({ err: error, roomId }, 'room websocket snapshot failed');

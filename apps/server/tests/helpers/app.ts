@@ -56,25 +56,29 @@ export async function insertPlayableBoards(db: Database): Promise<void> {
   );
 }
 
-/** Every message a socket receives, parsed, with a way to wait for one. */
-export function listen(socket: WebSocket) {
-  const messages: ServerMessage[] = [];
-  socket.on('message', (data: Buffer) =>
-    messages.push(JSON.parse(data.toString()) as ServerMessage),
-  );
+/**
+ * Every message a socket receives, parsed, with a way to wait for one. `M` is what the socket
+ * carries: the game page's messages by default, `RoomServerMessage` on a room socket.
+ */
+export function listen<M extends { type: string } = ServerMessage>(socket: WebSocket) {
+  const messages: M[] = [];
+  socket.on('message', (data: Buffer) => messages.push(JSON.parse(data.toString()) as M));
   return {
     messages,
     types: () => messages.map((message) => message.type),
-    async next<T extends ServerMessage['type']>(type: T, count = 1) {
+    async next<T extends M['type']>(type: T, count = 1) {
       await vi.waitFor(() => {
         if (messages.filter((m) => m.type === type).length < count)
           throw new Error(`waiting for ${type}`);
       });
-      return messages.filter((m): m is Extract<ServerMessage, { type: T }> => m.type === type)[
-        count - 1
-      ]!;
+      return messages.filter((m): m is Extract<M, { type: T }> => m.type === type)[count - 1]!;
     },
   };
+}
+
+/** Resolves with the code a socket gets closed with. */
+export function closeCode(socket: WebSocket): Promise<number> {
+  return new Promise((resolve) => socket.on('close', (code: number) => resolve(code)));
 }
 
 export const send = (socket: WebSocket, message: unknown) => socket.send(JSON.stringify(message));
