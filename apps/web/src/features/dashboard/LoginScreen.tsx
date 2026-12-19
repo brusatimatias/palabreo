@@ -6,6 +6,7 @@ import { copy } from '../../copy';
 import { Button, buttonClassName } from '../../design/Button';
 import { Logo } from '../../design/Logo';
 import { Panel } from '../../design/Panel';
+import { PlatformLogo } from '../../design/PlatformLogo';
 import styles from './LoginScreen.module.css';
 
 export type LoginScreenProps = {
@@ -46,9 +47,11 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
         <div className={styles.actions}>
           {/* Plain navigations: the server sends the browser on to the platform. */}
           <a className={buttonClassName('primary', 'lg')} href="/auth/twitch/login">
+            <PlatformLogo platform="twitch" />
             {copy.dashboard.login.twitch}
           </a>
           <a className={buttonClassName('primary', 'lg')} href="/auth/kick/login">
+            <PlatformLogo platform="kick" />
             {copy.dashboard.login.kick}
           </a>
         </div>

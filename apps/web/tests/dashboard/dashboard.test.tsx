@@ -54,6 +54,15 @@ describe('/dashboard', () => {
     expect(screen.getByRole('link', { name: login.kick }).getAttribute('href')).toBe(
       '/auth/kick/login',
     );
+    // Each carries its platform's logo, hidden from the accessible name.
+    for (const [name, platform] of [
+      [login.twitch, 'twitch'],
+      [login.kick, 'kick'],
+    ] as const) {
+      const logo = screen.getByRole('link', { name }).querySelector('svg');
+      expect(logo?.dataset.platform).toBe(platform);
+      expect(logo?.getAttribute('aria-hidden')).toBe('true');
+    }
 
     fireEvent.click(screen.getByRole('button', { name: login.dev }));
     expect(await screen.findByRole('heading', { name: sections.controls })).toBeTruthy();
@@ -79,13 +88,14 @@ describe('/dashboard', () => {
     expect(document.querySelector('iframe')).toBeNull();
   });
 
-  it('goes back to the login screen after logging out', async () => {
+  it('goes back to the home page after logging out', async () => {
     const fetchMock = mockFetch((url) =>
       url === '/auth/logout' ? jsonResponse(undefined, 204) : jsonResponse(me),
     );
     renderAt('/dashboard');
     fireEvent.click(await screen.findByRole('button', { name: copy.dashboard.account.logOut }));
-    expect(await screen.findByRole('heading', { name: login.title })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: copy.landing.title })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: login.title })).toBeNull();
     expect(sentBodies(fetchMock, '/auth/logout', 'POST')).toHaveLength(1);
   });
 

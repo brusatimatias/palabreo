@@ -3,6 +3,7 @@ import { copy } from '../../copy';
 import { buttonClassName } from '../../design/Button';
 import { cx } from '../../design/cx';
 import { Panel } from '../../design/Panel';
+import { PlatformLogo } from '../../design/PlatformLogo';
 import { msUntil } from '../game/clock';
 import { formatClock } from '../game/layout';
 import type { ViewRound, GameViewState } from '../game/state';
@@ -41,6 +42,7 @@ export function GameStatus({ game, platform }: GameStatusProps) {
           className={cx(buttonClassName('primary'), styles.reconnect)}
           href={`/auth/${platform}/login`}
         >
+          <PlatformLogo platform={platform} />
           {text.reconnect(copy.dashboard.account.platform[platform])}
         </a>
       )}
