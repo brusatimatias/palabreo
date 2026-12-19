@@ -28,3 +28,22 @@
 .item {
   min-inline-size: 0;
 }
+
+/* Rooms only (§13.6): below 600 px of game area, the fitted tiles would go under 16 px. The
+   list flows in rows as wide columns allow, keeps 16–22 px tiles and scrolls inside its panel;
+   the HUD, letters and locks stay where they are. */
+@container (max-width: 599px) {
+  .slots[data-layout='scroll'] {
+    --tile-s: clamp(16px, 4cqi, 22px);
+
+    grid-template-rows: none;
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, calc(var(--longest) * (var(--tile-s) + var(--space-1)) + 5em)), 1fr)
+    );
+    grid-auto-flow: row;
+    gap: var(--space-2) var(--space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

@@ -59,7 +59,9 @@ export function RoomHeader({ code, soundOn, onSoundChange }: RoomHeaderProps) {
   return (
     <header className={styles.header}>
       <Link to="/" className={styles.brand} aria-label={copy.brand}>
-        <Logo size="clamp(20px, 5vw, 28px)" />
+        {/* The wordmark, or its "P" tile where the header must fit in one 320 px line. */}
+        <Logo size={24} className={styles.wordmark} />
+        <Logo variant="icon" size={32} className={styles.icon} />
       </Link>
       <p className={styles.code}>
         <span className={styles.codeLabel}>{text.code}</span>

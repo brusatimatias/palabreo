@@ -10,7 +10,12 @@
   block-size: 100dvh;
 }
 
-.page > header {
+/* Wide windows: header and main sit straight in the page grid. */
+.screen {
+  display: contents;
+}
+
+.screen > header {
   grid-area: header;
 }
 
@@ -38,26 +43,44 @@
   border-inline-start: 1px solid var(--navy-700);
 }
 
+/* Touch targets of at least 44 px everywhere in the room (§13.6). */
+.page button {
+  min-block-size: 44px;
+}
+
+/* Phones and narrow windows, mobile first from 320 px (§13.6): header and game fill the visible
+   height (the field stays above the virtual keyboard, see useVisibleHeight); the side column
+   follows under them and the page scrolls to it. */
 @media (max-width: 900px) {
   .page {
-    grid-template-areas:
-      'header'
-      'main'
-      'side';
-    grid-template-rows: auto auto auto;
-    grid-template-columns: minmax(0, 1fr);
+    display: block;
     block-size: auto;
   }
 
+  .screen {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    block-size: var(--room-visible-height, 100dvh);
+  }
+
   .main {
-    block-size: 85dvh;
-    padding: var(--space-3);
-    gap: var(--space-3);
+    gap: var(--space-2);
+    padding: var(--space-2);
   }
 
   .side {
+    gap: var(--space-4);
     overflow-y: visible;
-    border-inline-start: none;
     padding: var(--space-3);
+    border-inline-start: none;
+    border-block-start: 1px solid var(--navy-700);
+  }
+}
+
+/* Landscape phones: every pixel of height goes to the game. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .main {
+    gap: var(--space-1);
+    padding-block: var(--space-1);
   }
 }

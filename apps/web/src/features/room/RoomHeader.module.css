@@ -55,3 +55,41 @@
     padding: var(--space-3) var(--space-6);
   }
 }
+
+/* Scoped under .brand so they win over the Logo's own display. */
+.brand .icon {
+  display: none;
+}
+
+/* Phones: one line for the "P" tile, the code and the two buttons (§13.6). */
+@media (max-width: 480px) {
+  .header {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .brand .wordmark,
+  .codeLabel {
+    display: none;
+  }
+
+  .brand .icon {
+    display: inline-flex;
+  }
+
+  .actions > button {
+    padding-inline: var(--space-3);
+  }
+}
+
+/* Landscape phones: a slimmer header leaves the height to the game. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .header {
+    padding-block: var(--space-1);
+  }
+
+  .codeLabel {
+    display: none;
+  }
+}

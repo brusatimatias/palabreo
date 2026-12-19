@@ -5,6 +5,7 @@ import { PlayerNameFormat, roomName } from '../../design/playerName';
 import { Ranking } from '../dashboard/Ranking';
 import { SettingsPanel } from '../dashboard/SettingsSection';
 import { GameStage } from '../game/GameStage';
+import { SlotsLayoutContext } from '../game/slotsLayout';
 import type { GameViewState } from '../game/state';
 import type { SocketStatus } from '../../realtime/socket';
 import { AgainBar } from './AgainBar';
@@ -16,6 +17,7 @@ import { RoomClosed } from './RoomClosed';
 import { RoomHeader } from './RoomHeader';
 import { RoomLobby } from './RoomLobby';
 import { useRoomGame } from './useRoomGame';
+import { useVisibleHeight } from './useVisibleHeight';
 import styles from './RoomView.module.css';
 
 export type RoomViewProps = {
@@ -52,6 +54,7 @@ export function RoomView({ code, me, onRecheck }: RoomViewProps) {
   const { state, status, exit, send, playSound } = room;
   const game = state.page.game;
   const tick = useCallback(() => playSound('tick'), [playSound]);
+  useVisibleHeight();
 
   useEffect(() => {
     if (status === 'offline') onRecheck();
@@ -83,7 +86,10 @@ export function RoomView({ code, me, onRecheck }: RoomViewProps) {
 
   return (
     <PlayerNameFormat.Provider value={roomName}>
+      <SlotsLayoutContext.Provider value="scroll">
       <div className={styles.page}>
+        {/* On a phone, header and game take exactly the visible height, keyboard included. */}
+        <div className={styles.screen}>
         <RoomHeader code={code} soundOn={room.soundOn} onSoundChange={room.setSoundOn} />
         <main className={styles.main}>
           <div className={styles.stage}>
@@ -113,6 +119,7 @@ export function RoomView({ code, me, onRecheck }: RoomViewProps) {
             <GuessBar disabledReason={guessDisabledReason(game, status)} onGuess={guess} />
           )}
         </main>
+        </div>
         <aside className={styles.side}>
           {/* The host's controls first: on a phone the column is under the game (§13.6). */}
           {me.isHost && <RoomControls page={state.page} disabled={!open} onCommand={command} />}
@@ -132,6 +139,7 @@ export function RoomView({ code, me, onRecheck }: RoomViewProps) {
           )}
         </aside>
       </div>
+      </SlotsLayoutContext.Provider>
     </PlayerNameFormat.Provider>
   );
 }

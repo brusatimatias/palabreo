@@ -50,6 +50,15 @@ export function GuessBar({ disabledReason, onGuess }: GuessBarProps) {
         autoCapitalize="off"
         spellCheck={false}
         enterKeyHint="send"
+        // When the keyboard opens, keep the field in view once the page has its new height.
+        onFocus={(event) => {
+          const field = event.currentTarget;
+          window.visualViewport?.addEventListener(
+            'resize',
+            () => field.scrollIntoView({ block: 'nearest' }),
+            { once: true },
+          );
+        }}
         onChange={(event) => setValue(event.target.value)}
       />
       <Button type="submit" size="lg" disabled={disabled || value.trim() === ''}>
