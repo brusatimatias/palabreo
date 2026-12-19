@@ -2,7 +2,12 @@
 // player's room cookie and the same-origin check (§8). It gets the room's `state.snapshot` with
 // the player list on connect, then the game events and `room.players`. Any player sends
 // `guess` and `ping`; only the host's game commands and kicks are applied (§5.5).
-import { ROOM_NOT_FOUND_ERROR, roomClientMessageSchema } from '@palabreo/shared';
+import {
+  ROOM_KICKED_CLOSE,
+  ROOM_NOT_FOUND_ERROR,
+  ROOM_REPLACED_CLOSE,
+  roomClientMessageSchema,
+} from '@palabreo/shared';
 import type { WebSocket } from '@fastify/websocket';
 import type { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
 import type { RoomAdapter } from '../adapters/room/room-adapter';
@@ -33,11 +38,6 @@ export type RoomWsRoutesOptions = {
   now: () => number;
 };
 
-/** Close code for a socket the same player replaced with a newer one (another tab). */
-export const REPLACED_CLOSE = 4000;
-
-/** Close code right after `room.closed`: the host kicked the player out. */
-export const KICKED_CLOSE = 4001;
 
 type Seat = { roomId: string; playerId: string };
 
@@ -69,7 +69,7 @@ export const roomWsRoutes: FastifyPluginCallback<RoomWsRoutesOptions> = (app, op
     const socket = socketOf(roomId, playerId);
     if (socket && unseat(roomId, playerId, socket)) {
       hub.reply(socket, { type: 'room.closed', reason: 'kicked' });
-      socket.close(KICKED_CLOSE, 'kicked');
+      socket.close(ROOM_KICKED_CLOSE, 'kicked');
     }
     hub.broadcastRoomPlayers(roomId);
   }
@@ -109,7 +109,7 @@ export const roomWsRoutes: FastifyPluginCallback<RoomWsRoutesOptions> = (app, op
       const { roomId, playerId } = seat;
       // Kicked between the upgrade check and now.
       if (!registry.get(roomId, playerId)) {
-        socket.close(KICKED_CLOSE, 'kicked');
+        socket.close(ROOM_KICKED_CLOSE, 'kicked');
         return;
       }
 
@@ -118,7 +118,7 @@ export const roomWsRoutes: FastifyPluginCallback<RoomWsRoutesOptions> = (app, op
       const room = sockets.get(roomId) ?? new Map<string, WebSocket>();
       room.set(playerId, socket);
       sockets.set(roomId, room);
-      previous?.close(REPLACED_CLOSE, 'replaced by a newer connection');
+      previous?.close(ROOM_REPLACED_CLOSE, 'replaced by a newer connection');
 
       registry.setOnline(roomId, playerId, true);
       // The others hear it now. This socket gets the list in its snapshot, composed when it

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router';
 import { copy } from '../copy';
+import { sharedSoundPlayer } from '../features/game/sounds';
 import { createRoom } from '../features/room/api';
 import { roomErrorMessage } from '../features/room/errors';
 import { PlayerNameForm } from '../features/room/PlayerNameForm';
@@ -14,6 +15,8 @@ export function NewRoom() {
   const navigate = useNavigate();
 
   async function create(name: string): Promise<string | null> {
+    // Still inside the tap: browsers only let audio start from a gesture (§13.6).
+    sharedSoundPlayer().unlock();
     try {
       const code = await createRoom(name);
       void navigate(`/sala/${code}`);

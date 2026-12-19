@@ -1,0 +1,63 @@
+/* The room page (docs/SPEC.md §13.6): header, the game with the field under it, and a side
+   column; below 900 px the side column goes under the game, like the game page (§7.9). */
+.page {
+  display: grid;
+  grid-template-areas:
+    'header header'
+    'main side';
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 380px);
+  block-size: 100dvh;
+}
+
+.page > header {
+  grid-area: header;
+}
+
+.main {
+  display: grid;
+  grid-area: main;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  min-block-size: 0;
+  padding: var(--space-6);
+}
+
+.stage {
+  min-block-size: 0;
+}
+
+.side {
+  display: grid;
+  grid-area: side;
+  align-content: start;
+  gap: var(--space-6);
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: var(--space-6);
+  border-inline-start: 1px solid var(--navy-700);
+}
+
+@media (max-width: 900px) {
+  .page {
+    grid-template-areas:
+      'header'
+      'main'
+      'side';
+    grid-template-rows: auto auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    block-size: auto;
+  }
+
+  .main {
+    block-size: 85dvh;
+    padding: var(--space-3);
+    gap: var(--space-3);
+  }
+
+  .side {
+    overflow-y: visible;
+    border-inline-start: none;
+    padding: var(--space-3);
+  }
+}

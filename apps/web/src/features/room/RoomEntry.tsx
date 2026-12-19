@@ -1,5 +1,6 @@
 import type { RoomResponse } from '@palabreo/shared';
 import { copy } from '../../copy';
+import { sharedSoundPlayer } from '../game/sounds';
 import { joinRoom } from './api';
 import { isRoomGone, roomErrorMessage } from './errors';
 import { PlayerNameForm } from './PlayerNameForm';
@@ -22,6 +23,8 @@ export type RoomEntryProps = {
  */
 export function RoomEntry({ code, onJoined, onGone }: RoomEntryProps) {
   async function join(name: string): Promise<string | null> {
+    // Still inside the tap: browsers only let audio start from a gesture (§13.6).
+    sharedSoundPlayer().unlock();
     try {
       onJoined(await joinRoom(code, name));
       return null;

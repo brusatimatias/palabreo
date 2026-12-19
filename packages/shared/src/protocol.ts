@@ -385,6 +385,12 @@ export const roomPlayersEventSchema = z.object({
   players: z.array(roomPlayerStateSchema),
 });
 
+/** Close code of a room socket the same player replaced with a newer one (another tab). */
+export const ROOM_REPLACED_CLOSE = 4000;
+
+/** Close code of a room socket right after `room.closed`: the host kicked the player out. */
+export const ROOM_KICKED_CLOSE = 4001;
+
 export const ROOM_CLOSED_REASONS = ['kicked'] as const;
 
 /** Only to the kicked player, right before the server closes their socket (§13.3). */

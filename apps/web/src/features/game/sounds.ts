@@ -137,3 +137,14 @@ export class SoundPlayer {
     return this.context;
   }
 }
+
+let shared: SoundPlayer | null = null;
+
+/**
+ * The page's one sound player. The room screens unlock it on the tap that creates or enters a
+ * room (§13.6), before the room view and its sounds exist.
+ */
+export function sharedSoundPlayer(): SoundPlayer {
+  shared ??= new SoundPlayer();
+  return shared;
+}

@@ -1,5 +1,5 @@
 import { parseRoomCode, type RoomPlayer, type RoomResponse } from '@palabreo/shared';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { copy } from '../copy';
 import { fetchRoom } from '../features/room/api';
@@ -54,7 +54,19 @@ function RoomByCode({ code }: { code: string }) {
     return () => controller.abort();
   }, [code]);
 
-  if (view.kind === 'in') return <RoomView code={code} me={view.me} />;
+  // The room socket keeps failing: the room may be gone, or the cookie no longer valid (expired,
+  // or refused after a kick); a network failure leaves the room view reconnecting.
+  const recheck = useCallback(() => {
+    fetchRoom(code)
+      .then((room) => {
+        if (!room.me) setView({ kind: 'entry' });
+      })
+      .catch((error: unknown) => {
+        if (isRoomGone(error)) setView({ kind: 'gone' });
+      });
+  }, [code]);
+
+  if (view.kind === 'in') return <RoomView code={code} me={view.me} onRecheck={recheck} />;
   return (
     <RoomScreen>
       {view.kind === 'loading' && <p className={screen.lead}>{copy.room.loading}</p>}

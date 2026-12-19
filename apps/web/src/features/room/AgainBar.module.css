@@ -1,0 +1,14 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3) var(--space-4);
+  min-block-size: 52px;
+}
+
+.text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-weight: var(--weight-bold);
+}

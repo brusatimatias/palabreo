@@ -328,14 +328,18 @@ export const copy = {
   },
   locks: {
     name: (player: string) => `@${player}`,
-    locked: (player: string) => `@${player} tiene candado`,
+    /** `name` comes already shown: `@juli` on the game page, `juli` in a room (§7.5). */
+    locked: (name: string) => `${name} tiene candado`,
     more: (count: number) => `+${count}`,
     moreLabel: (count: number) => `${count} jugadores más con candado`,
     bar: 'Jugadores con candado',
   },
   toast: {
-    /** "¡@pepe encontró CANCIÓN! +18": the word goes in bold between lead and tail. */
-    lead: (player: string) => `¡@${player} encontró`,
+    /**
+     * "¡@pepe encontró CANCIÓN! +18": the word goes in bold between lead and tail. `name` comes
+     * already shown (`@pepe`, or `pepe` in a room, §7.5).
+     */
+    lead: (name: string) => `¡${name} encontró`,
     tail: (points: number) => `! +${points}`,
     fullWord: '¡PALABRA COMPLETA! ×2',
   },
@@ -395,7 +399,55 @@ export const copy = {
     failed: 'Algo salió mal. Probá de nuevo en un rato.',
     /** The room code as shown everywhere: `K7Q2-M9XD` (§13.2). */
     codeLabel: (code: string) => `Sala ${code}`,
-    hello: (name: string) => `¡Hola, ${name}!`,
+    /** The room page's header (§13.6). */
+    header: {
+      code: 'Código de la sala',
+      copyLink: 'Copiar link',
+      copied: '¡Copiado!',
+      copyFailed: 'No se pudo copiar',
+      share: 'Compartir',
+      shareTitle: 'Jugá a Palabreo conmigo',
+      shareText: (code: string) => `Entrá a mi sala de Palabreo con el código ${code}:`,
+      soundOn: 'Sonido activado',
+      soundOff: 'Sonido apagado',
+    },
+    /** The waiting room, in the game area before a game (§13.6). */
+    lobby: {
+      title: 'Sala de espera',
+      again: 'Esperando otra partida',
+      dictate: 'Entrá en palabreo y poné este código',
+      hostHint: 'Cuando estén todos, tocá Iniciar',
+      guestHint: 'Esperando que el anfitrión arranque la partida…',
+      start: 'Iniciar',
+      startAgain: 'Otra partida',
+      resume: (level: number) => `Continuar desde el nivel ${level}`,
+    },
+    /** The field to send words (§13.5). */
+    guess: {
+      label: 'Tu palabra',
+      placeholder: 'Escribí una palabra',
+      send: 'Mandar',
+      waiting: 'Esperando que arranque la partida',
+      paused: 'Pausa',
+      ended: 'Esperando el siguiente nivel',
+      offline: 'Sin conexión',
+    },
+    players: {
+      title: 'Jugadores',
+      host: 'Anfitrión',
+      online: 'Conectado',
+      offline: 'Desconectado',
+      you: '(vos)',
+    },
+    /** The room page left for good (§13.3, §13.6). */
+    closed: {
+      kickedTitle: 'Te sacaron de la sala',
+      kickedText: 'El anfitrión te sacó de esta sala. Si fue sin querer, pedile el código y entrá con otro nombre.',
+      replacedTitle: 'Abriste la sala en otro lado',
+      replacedText: 'Esta sala quedó abierta en otra pestaña o dispositivo, y se juega desde uno a la vez.',
+      playHere: 'Jugar acá',
+      home: 'Ir al inicio',
+    },
   },
   gameOver: {
     title: 'Fin de la partida',
