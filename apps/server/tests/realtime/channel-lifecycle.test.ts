@@ -61,12 +61,14 @@ function setup() {
     forgetChannel: vi.fn(),
   };
   const errors: unknown[] = [];
+  const tornDown: ConnectedChannel[] = [];
   const lifecycle = new ChannelLifecycle({
     chat,
     engine,
     hub,
     channelEvents,
     onError: (_channelId, error) => errors.push(error),
+    onTeardown: (channel) => tornDown.push(channel),
     setTimer: (callback, delayMs) => {
       const timer = { at: now + delayMs, callback, active: true };
       timers.push(timer);
@@ -80,6 +82,7 @@ function setup() {
     engine,
     hub,
     errors,
+    tornDown,
     /** The page's socket joined the hub. */
     join: () => (clients += 1),
     /** A socket closed; the hub reports the channel emptied when it was the last. */
@@ -124,6 +127,7 @@ describe('ChannelLifecycle: on-demand subscription (§12)', () => {
     expect(ctx.chat.disconnect).toHaveBeenCalledWith(CHANNEL.channelId, 'kick');
     expect(ctx.engine.release).toHaveBeenCalledWith(CHANNEL.channelId);
     expect(ctx.hub.forgetChannel).toHaveBeenCalledWith(CHANNEL.channelId);
+    expect(ctx.tornDown).toEqual([CHANNEL]);
     expect(ctx.lifecycle.isTracked(CHANNEL.channelId)).toBe(false);
   });
 
@@ -141,6 +145,8 @@ describe('ChannelLifecycle: on-demand subscription (§12)', () => {
     ctx.leave();
     await advance(3 * IDLE_TEARDOWN_MS);
     expect(ctx.chat.disconnect).not.toHaveBeenCalled();
+    // A room's players stay in memory while its game runs (the expiry sweep relies on it).
+    expect(ctx.tornDown).toEqual([]);
 
     ctx.game('gameOver');
     await advance(IDLE_TEARDOWN_MS - 1);

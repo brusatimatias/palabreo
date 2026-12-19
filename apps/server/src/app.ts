@@ -10,6 +10,7 @@ import { createKickApi } from './adapters/kick/api';
 import { KickChatAdapter } from './adapters/kick/kick-adapter';
 import { KickTokens } from './adapters/kick/tokens';
 import { createKickSignatureVerifier } from './adapters/kick/webhook';
+import { RoomAdapter } from './adapters/room/room-adapter';
 import { createHelix } from './adapters/twitch/helix';
 import { TwitchTokens } from './adapters/twitch/tokens';
 import { TwitchChatAdapter } from './adapters/twitch/twitch-adapter';
@@ -42,6 +43,7 @@ import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
 import { regionsRoutes } from './routes/regions';
 import { roomRoutes } from './routes/rooms';
+import { roomWsRoutes } from './routes/ws-room';
 import { settingsRoutes } from './routes/settings';
 import { kickWebhookRoutes } from './routes/webhooks-kick';
 import { wsRoutes } from './routes/ws';
@@ -179,9 +181,22 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       emit: (channelId, events) => channelEvents.publishEvents(channelId, events),
       onError: (channelId, error) => app.log.error({ err: error, channelId }, 'game engine error'),
     });
+    // Online rooms (§13): players in memory, each one's identity in their room cookie.
+    const roomRegistry = new RoomRegistry(randomUUID);
+    const roomCookies = createRoomCookies({
+      secret: env.SESSION_SECRET,
+      secure: env.NODE_ENV === 'production',
+    });
     const hub = new RealtimeHub({
       channelEvents,
       getState: (channelId) => engine.getState(channelId),
+      roomPlayers: (roomId) =>
+        roomRegistry.players(roomId).map(({ id, name, isHost, online }) => ({
+          id,
+          name,
+          isHost,
+          online,
+        })),
       // Read on connect and on settings changes or game resets: never per chat message (§12).
       loadContext: async (channelId, state) => {
         const settings = await getSettings(db, channelId);
@@ -197,7 +212,9 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
     hub.startHeartbeat();
 
     const devChat = new DevChatAdapter();
-    const adapters: ChatAdapter[] = devTools ? [devChat] : [];
+    // Rooms have no platform behind them, so their adapter runs everywhere, production included.
+    const roomChat = new RoomAdapter();
+    const adapters: ChatAdapter[] = devTools ? [devChat, roomChat] : [roomChat];
     if (twitchOAuth && cipher && env.TWITCH_CLIENT_ID) {
       const logChatError = (channelId: string, error: unknown) =>
         app.log.warn({ err: error, channelId }, 'twitch chat');
@@ -274,12 +291,19 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       hub,
       channelEvents,
       onError: (channelId, error) => app.log.warn({ err: error, channelId }, 'chat unsubscribe'),
+      // An idle room's players leave memory; the room stays in the database until it expires.
+      onTeardown: (channel) => {
+        if (channel.platform === 'room') roomRegistry.release(channel.channelId);
+      },
     });
     lifecycle = channelLifecycle;
-    // Graceful shutdown (§12), before the database closes: no more teardowns, the pages hear
-    // `restarting` and are closed, then the game timers stop and the writes in flight finish.
-    // index.ts bounds the whole close to 10 s. This hook must stay registered before
-    // @fastify/websocket, whose own preClose closes the sockets without the `restarting` notice.
+    // Graceful shutdown (§12), before the database closes: no more teardowns, the pages (game
+    // pages and room pages alike, both in the hub) hear `restarting` and are closed, then the
+    // game timers stop and the writes in flight finish. Rooms continue like a streamer's game:
+    // each player's cookie brings them back with the same id, so the saved ranking is still
+    // theirs, and the host gets "Continuar desde el nivel X" (§13.4). index.ts bounds the whole
+    // close to 10 s. This hook must stay registered before @fastify/websocket, whose own
+    // preClose closes the sockets without the `restarting` notice.
     app.addHook('preClose', async () => {
       channelLifecycle.stop();
       hub.announceRestart();
@@ -305,18 +329,26 @@ export async function buildApp(env: Env, options: AppOptions = {}): Promise<Fast
       publicBaseUrl: env.PUBLIC_BASE_URL,
       rateLimit: rateLimits.upgrade,
     });
+    await app.register(roomWsRoutes, {
+      db,
+      registry: roomRegistry,
+      cookies: roomCookies,
+      engine,
+      hub,
+      channelEvents,
+      lifecycle: channelLifecycle,
+      roomChat,
+      publicBaseUrl: env.PUBLIC_BASE_URL,
+      rateLimit: rateLimits.upgrade,
+      now: Date.now,
+    });
 
     await app.register(settingsRoutes, { db, engine, channelEvents });
 
-    // Online rooms (§13): players in memory, each one's identity in their room cookie.
-    const roomRegistry = new RoomRegistry(randomUUID);
     await app.register(roomRoutes, {
       db,
       registry: roomRegistry,
-      cookies: createRoomCookies({
-        secret: env.SESSION_SECRET,
-        secure: env.NODE_ENV === 'production',
-      }),
+      cookies: roomCookies,
       engine,
       rateLimits: { create: rateLimits.roomCreate, join: rateLimits.roomJoin },
       randomBytes,

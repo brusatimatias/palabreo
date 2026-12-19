@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  GUESS_MAX_LENGTH,
   chatMessageSchema,
   commandSchema,
   dashboardClientMessageSchema,
   GAME_PHASES,
+  roomClientMessageSchema,
+  roomServerMessageSchema,
   isRunningPhase,
   serverEventSchema,
   serverMessageSchema,
@@ -200,5 +203,73 @@ describe('chatMessageSchema', () => {
 
   it('rejects unknown platforms', () => {
     expect(chatMessageSchema.safeParse({ ...message, platform: 'youtube' }).success).toBe(false);
+  });
+});
+
+describe('room socket messages (§5.4, §5.5, §13)', () => {
+  const players = [
+    { id: '3f0c8b5e-2a4d-4c7e-9a1b-5d6e7f8a9b0c', name: 'Juli', isHost: true, online: true },
+    { id: '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', name: 'Tomi', isHost: false, online: false },
+  ];
+  const snapshot = events[0] as Extract<ServerEvent, { type: 'state.snapshot' }>;
+  const withoutSound: Partial<typeof snapshot> = { ...snapshot };
+  delete withoutSound.soundEnabled;
+  const roomSnapshot = { ...withoutSound, players };
+
+  it('takes the room snapshot: no sound, with the players', () => {
+    expect(roomServerMessageSchema.parse(roomSnapshot)).toEqual(roomSnapshot);
+    // The game page's snapshot has no player list: it isn't a room's.
+    expect(roomServerMessageSchema.safeParse(snapshot).success).toBe(false);
+    expect(roomServerMessageSchema.parse({ ...roomSnapshot, soundEnabled: true })).toEqual(
+      roomSnapshot,
+    );
+    expect(roomServerMessageSchema.safeParse(withoutSound).success).toBe(false);
+  });
+
+  it('takes every incremental event, the player list, the kick notice and pong', () => {
+    for (const event of events.slice(1)) {
+      expect(roomServerMessageSchema.safeParse(event).success).toBe(true);
+    }
+    const messages = [
+      { type: 'room.players', players },
+      { type: 'room.closed', reason: 'kicked' },
+      { type: 'pong', serverNow: now },
+      { type: 'command.rejected', command: 'game.start', reason: 'noSavedGame' },
+    ];
+    for (const message of messages) {
+      expect(roomServerMessageSchema.parse(message)).toEqual(message);
+    }
+    expect(
+      roomServerMessageSchema.safeParse({ type: 'room.closed', reason: 'bored' }).success,
+    ).toBe(false);
+  });
+
+  it('accepts guesses up to 30 characters, kicks by player id, commands and ping', () => {
+    const accepted = [
+      { type: 'guess', text: 'canción' },
+      { type: 'guess', text: 'x'.repeat(GUESS_MAX_LENGTH) },
+      { type: 'room.kick', playerId: players[1]!.id },
+      { type: 'game.start', from: 'new' },
+      { type: 'ping' },
+    ];
+    for (const message of accepted) {
+      expect(roomClientMessageSchema.parse(message)).toEqual(message);
+    }
+    const refused = [
+      { type: 'guess', text: '' },
+      { type: 'guess', text: 'x'.repeat(GUESS_MAX_LENGTH + 1) },
+      { type: 'guess', text: 'sol', player: 'Juli' },
+      { type: 'room.kick', playerId: 'Tomi' },
+      { type: 'room.players', players },
+    ];
+    for (const message of refused) {
+      expect(roomClientMessageSchema.safeParse(message).success).toBe(false);
+    }
+  });
+
+  it('keeps guesses and kicks off the dashboard socket', () => {
+    expect(dashboardClientMessageSchema.safeParse({ type: 'guess', text: 'sol' }).success).toBe(
+      false,
+    );
   });
 });

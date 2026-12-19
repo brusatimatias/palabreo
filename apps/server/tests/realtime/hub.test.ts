@@ -1,7 +1,7 @@
 // RealtimeHub with fake sockets: per-channel cap, heartbeat, closes during the snapshot, slow readers.
 import { EventEmitter } from 'node:events';
 import type { WebSocket } from '@fastify/websocket';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ChannelEvents } from '../../src/realtime/channel-events';
 import { MAX_CLIENTS, RealtimeHub, TOO_MANY_CONNECTIONS_CLOSE } from '../../src/realtime/hub';
 
@@ -33,6 +33,7 @@ class FakeSocket extends EventEmitter {
 
 function setup() {
   const channelEvents = new ChannelEvents();
+  const players = [{ id: 'p1', name: 'Juli', isHost: true, online: true }];
   let releaseContext: () => void = () => {};
   let holdContext = false;
   const errors: unknown[] = [];
@@ -45,11 +46,13 @@ function setup() {
         if (holdContext) releaseContext = () => resolve(context);
         else resolve(context);
       }),
+    roomPlayers: (channelId) => (channelId === 'room' ? players : []),
     now: () => 1000,
     onError: (_channel, error) => errors.push(error),
   });
   return {
     hub,
+    players,
     channelEvents,
     errors,
     hold: () => (holdContext = true),
@@ -167,5 +170,65 @@ describe('RealtimeHub', () => {
       expect(page.sent.at(-1)).toEqual({ type: 'connection.status', status: 'restarting' });
       expect(page.closedWith).toBe(1001);
     }
+  });
+
+  describe('room sockets (§13)', () => {
+    it('greets a room socket with the room snapshot: players, no sound', async () => {
+      const { hub, socket } = setup();
+      const player = socket();
+      await hub.connect('room', asWs(player), 'room');
+      expect(player.sent).toEqual([
+        expect.objectContaining({
+          type: 'state.snapshot',
+          connection: 'connected',
+          players: [{ id: 'p1', name: 'Juli', isHost: true, online: true }],
+        }),
+      ]);
+      expect(player.sent[0]).not.toHaveProperty('soundEnabled');
+    });
+
+    it('lets a room have more sockets than the game page cap', async () => {
+      const { hub, socket } = setup();
+      const players = Array.from({ length: MAX_CLIENTS + 3 }, () => socket());
+      for (const player of players) await hub.connect('room', asWs(player), 'room');
+      expect(hub.clientCount('room')).toBe(MAX_CLIENTS + 3);
+      expect(players.every((player) => player.closedWith === null)).toBe(true);
+    });
+
+    it('only tells a room about a restart, never the chat link', async () => {
+      const { hub, socket } = setup();
+      const player = socket();
+      await hub.connect('room', asWs(player), 'room');
+      hub.setConnectionStatus('room', 'connecting');
+      hub.setConnectionStatus('room', 'connected');
+      hub.setConnectionStatus('room', 'error');
+      expect(player.sent.map((m) => m.type)).toEqual(['state.snapshot']);
+
+      hub.announceRestart();
+      expect(player.sent.at(-1)).toEqual({ type: 'connection.status', status: 'restarting' });
+    });
+
+    it('broadcasts the current player list', async () => {
+      const { hub, players, socket } = setup();
+      const player = socket();
+      await hub.connect('room', asWs(player), 'room');
+      players.push({ id: 'p2', name: 'Tomi', isHost: false, online: false });
+      hub.broadcastRoomPlayers('room');
+      expect(player.sent.at(-1)).toEqual({ type: 'room.players', players });
+    });
+
+    it('pushes each kind of page its own snapshot on a reset', async () => {
+      const { hub, channelEvents, socket } = setup();
+      const page = socket();
+      const player = socket();
+      await hub.connect('room', asWs(page));
+      await hub.connect('room', asWs(player), 'room');
+      channelEvents.notify('room', { type: 'game.reset' });
+      await vi.waitFor(() => expect(player.sent).toHaveLength(2));
+      expect(page.sent.at(-1)).toMatchObject({ type: 'state.snapshot', soundEnabled: true });
+      expect(page.sent.at(-1)).not.toHaveProperty('players');
+      expect(player.sent.at(-1)).toHaveProperty('players');
+      expect(player.sent.at(-1)).not.toHaveProperty('soundEnabled');
+    });
   });
 });

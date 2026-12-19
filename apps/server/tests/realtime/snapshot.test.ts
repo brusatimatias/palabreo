@@ -1,7 +1,11 @@
 // state.snapshot (§5.3, §5.4): what a client sees of the game, answers hidden until the end.
 import { describe, expect, it } from 'vitest';
 import { applyGuess, pauseGame, tick } from '../../src/engine';
-import { buildSnapshot, type SnapshotContext } from '../../src/realtime/snapshot';
+import {
+  buildRoomSnapshot,
+  buildSnapshot,
+  type SnapshotContext,
+} from '../../src/realtime/snapshot';
 import { CAMINO, SECOND, T0, guess, playing } from '../engine/fixtures';
 
 const context: SnapshotContext = {
@@ -74,5 +78,42 @@ describe('buildSnapshot', () => {
     );
     expect(snapshot.levelEnd).toMatchObject({ result: 'failed', stars: 0 });
     expect(snapshot.gameOver).toMatchObject({ reason: 'goalMissed', level: 1 });
+  });
+});
+
+describe('buildRoomSnapshot (§5.3, §13.6)', () => {
+  const players = [{ id: 'p1', name: 'Juli', isHost: true, online: true }];
+
+  it('carries the same game, the players, no sound and always a connected link', () => {
+    const state = applyGuess(playing(), guess('ana', 'mano'), T0 + SECOND).state;
+    const page = buildSnapshot(state, { ...context, connection: 'connecting' });
+    const room = buildRoomSnapshot(
+      state,
+      { resumable: null, serverNow: context.serverNow },
+      players,
+    );
+
+    expect(room).not.toHaveProperty('soundEnabled');
+    expect(room.connection).toBe('connected');
+    expect(room.players).toEqual(players);
+    const { soundEnabled, connection, ...game } = page;
+    expect(soundEnabled).toBe(true);
+    expect(connection).toBe('connecting');
+    expect(room).toEqual({ ...game, connection: 'connected', players });
+  });
+
+  it('shows an idle room with its saved level', () => {
+    expect(buildRoomSnapshot(undefined, { resumable: { level: 3 }, serverNow: 1 }, [])).toEqual({
+      type: 'state.snapshot',
+      serverNow: 1,
+      phase: 'idle',
+      connection: 'connected',
+      round: null,
+      levelEnd: null,
+      gameOver: null,
+      ranking: [],
+      resumable: { level: 3 },
+      players: [],
+    });
   });
 });

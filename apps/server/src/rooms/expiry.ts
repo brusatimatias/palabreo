@@ -26,8 +26,8 @@ export function isRoomInUse(
 
 /**
  * The rooms in memory that are in use: the sweep leaves them alone. It walks the registry
- * only, so a room's game must never run without its players in the registry (the room socket,
- * step 18, keeps them while a game runs).
+ * only, so a room's game must never run without its players in the registry: only the channel
+ * lifecycle's teardown releases them, and it never runs while a game does.
  */
 export function roomsInUse(registry: RoomRegistry, engine: Pick<GameEngine, 'getState'>): string[] {
   return registry.roomIds().filter((roomId) => isRoomInUse(roomId, registry, engine));
