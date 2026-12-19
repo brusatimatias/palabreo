@@ -54,6 +54,15 @@ describe('/dashboard', () => {
     expect(screen.getByRole('link', { name: login.kick }).getAttribute('href')).toBe(
       '/auth/kick/login',
     );
+    // Each carries its platform's logo, hidden from the accessible name.
+    for (const [name, platform] of [
+      [login.twitch, 'twitch'],
+      [login.kick, 'kick'],
+    ] as const) {
+      const logo = screen.getByRole('link', { name }).querySelector('svg');
+      expect(logo?.dataset.platform).toBe(platform);
+      expect(logo?.getAttribute('aria-hidden')).toBe('true');
+    }
 
     fireEvent.click(screen.getByRole('button', { name: login.dev }));
     expect(await screen.findByRole('heading', { name: sections.controls })).toBeTruthy();

@@ -1,5 +1,6 @@
 import { copy } from '../../copy';
 import { buttonClassName } from '../../design/Button';
+import { PlatformLogo } from '../../design/PlatformLogo';
 import { type LoginPlatform, loginUrl } from './appUrl';
 import styles from './LoginButtons.module.css';
 
@@ -27,6 +28,7 @@ export function LoginButtons({ onLeave }: LoginButtonsProps) {
           href={loginUrl(platform)}
           onClick={onLeave}
         >
+          <PlatformLogo platform={platform} />
           {label}
         </a>
       ))}
