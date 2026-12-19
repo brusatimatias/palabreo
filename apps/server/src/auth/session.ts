@@ -2,7 +2,7 @@
 // so requests don't need a sessions table or a database query to know who is logged in.
 import secureSession from '@fastify/secure-session';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { Platform } from '@palabreo/shared';
+import type { StreamerPlatform } from '@palabreo/shared';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 declare module '@fastify/secure-session' {
@@ -12,7 +12,7 @@ declare module '@fastify/secure-session' {
      * An OAuth login in progress (§8): which platform, its `state`, the PKCE verifier (Kick's
      * OAuth 2.1 requires PKCE; Twitch ignores it) and when it started.
      */
-    oauth: { platform: Platform; state: string; codeVerifier: string; startedAt: number };
+    oauth: { platform: StreamerPlatform; state: string; codeVerifier: string; startedAt: number };
   }
 }
 
@@ -58,7 +58,7 @@ export type OAuthStart = { state: string; codeChallenge: string };
  */
 export function beginOAuth(
   request: FastifyRequest,
-  platform: Platform,
+  platform: StreamerPlatform,
   now = Date.now(),
 ): OAuthStart {
   const state = randomBytes(32).toString('base64url');
@@ -74,7 +74,7 @@ export function beginOAuth(
  */
 export function consumeOAuthState(
   request: FastifyRequest,
-  platform: Platform,
+  platform: StreamerPlatform,
   state: unknown,
   now = Date.now(),
 ): { codeVerifier: string } | null {

@@ -43,7 +43,7 @@ export const streamers = pgTable(
     login: text().notNull(),
     displayName: text().notNull(),
     avatarUrl: text(),
-    // OAuth tokens, encrypted with AES-256-GCM (§8). Null for the `dev` streamer.
+    // OAuth tokens, encrypted with AES-256-GCM (§8). Null for the `dev` streamer and rooms.
     accessToken: text(),
     refreshToken: text(),
     tokenExpiresAt: timestamp({ withTimezone: true }),
@@ -51,6 +51,26 @@ export const streamers = pgTable(
   },
   // Constraint names are explicit: drizzle-kit would build them from the camelCase keys.
   (t) => [unique('streamers_platform_user_unique').on(t.platform, t.platformUserId)],
+);
+
+/**
+ * Online rooms (§13): each one is a channel, with its row in `streamers` (`platform = 'room'`),
+ * so settings, games and played boards hang from it as for a streamer. Deleting that row takes
+ * the room and everything else of it (§13.7).
+ */
+export const rooms = pgTable(
+  'rooms',
+  {
+    streamerId: uuid()
+      .primaryKey()
+      .references(() => streamers.id, { onDelete: 'cascade' }),
+    /** Canonical code (`parseRoomCode`), also the streamer row's `platformUserId` and `login`. */
+    code: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** Creation, a player joining, a game starting and a level ending; expiry counts from it. */
+    lastActiveAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('rooms_code_unique').on(t.code), index().on(t.lastActiveAt)],
 );
 
 export const settings = pgTable(
