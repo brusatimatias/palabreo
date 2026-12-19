@@ -87,7 +87,12 @@ export const roomRoutes: FastifyPluginCallback<RoomRoutesOptions> = (app, option
     return null;
   }
 
-  /** Deletes the oldest expired rooms not in use (§13.7). A failure doesn't fail the request. */
+  /**
+   * Deletes the oldest expired rooms not in use (§13.7). A failure doesn't fail the request.
+   * The rooms in use are read before the DELETE runs: a game starting in an expired room in
+   * between could lose it, a window small enough to accept (the game's next write would then
+   * fail on the foreign key, and the players would get a 404 on reload).
+   */
   async function sweepExpiredRooms(request: FastifyRequest): Promise<void> {
     try {
       const deleted = await deleteExpiredRooms(db, {

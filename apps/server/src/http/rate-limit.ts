@@ -1,7 +1,7 @@
 // IP rate limiting (§8) for what an anonymous client can hammer before any session is known:
-// the login routes, the WebSocket upgrade attempts, and creating and joining rooms (§13). Chat messages already have their own
-// per-user and per-channel limits (adapters/rate-limit.ts); /health and /webhooks/* stay out
-// (Render's health check, and Kick's signed deliveries).
+// the login routes, the WebSocket upgrade attempts, and creating and joining rooms (§13). Chat
+// messages already have their own per-user and per-channel limits (adapters/rate-limit.ts);
+// /health and /webhooks/* stay out (Render's health check, and Kick's signed deliveries).
 //
 // The key is `request.ip`. Behind Render's proxy that is only the client's address when Fastify
 // trusts the right number of proxy hops (TRUST_PROXY_HOPS): trusting more would let a client
