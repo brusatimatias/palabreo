@@ -438,6 +438,11 @@ export const copy = {
       online: 'Conectado',
       offline: 'Desconectado',
       you: '(vos)',
+      kick: 'Sacar',
+      kickLabel: (name: string) => `Sacar a ${name} de la sala`,
+      kickAsk: (name: string) => `¿Sacar a ${name}?`,
+      kickYes: 'Sí, sacar',
+      kickNo: 'No',
     },
     /** The room page left for good (§13.3, §13.6). */
     closed: {

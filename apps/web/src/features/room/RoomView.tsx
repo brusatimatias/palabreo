@@ -1,14 +1,17 @@
-import type { RoomPlayer } from '@palabreo/shared';
-import { useCallback, useEffect } from 'react';
+import { type Command, isRunningPhase, type RoomPlayer } from '@palabreo/shared';
+import { useCallback, useEffect, useMemo } from 'react';
 import { copy } from '../../copy';
 import { PlayerNameFormat, roomName } from '../../design/playerName';
 import { Ranking } from '../dashboard/Ranking';
+import { SettingsPanel } from '../dashboard/SettingsSection';
 import { GameStage } from '../game/GameStage';
 import type { GameViewState } from '../game/state';
 import type { SocketStatus } from '../../realtime/socket';
 import { AgainBar } from './AgainBar';
+import { roomSettings } from './api';
 import { GuessBar } from './GuessBar';
 import { PlayersPanel } from './PlayersPanel';
+import { RoomControls } from './RoomControls';
 import { RoomClosed } from './RoomClosed';
 import { RoomHeader } from './RoomHeader';
 import { RoomLobby } from './RoomLobby';
@@ -39,7 +42,8 @@ function guessDisabledReason(game: GameViewState, status: SocketStatus): string 
 }
 
 /**
- * The room once inside (§13.6): one view for everyone, the host with the controls besides. The
+ * The room once inside (§13.6): one view for everyone; the host also gets the game controls,
+ * the settings and the kick. The
  * game area is the game page's, with names without `@`; the waiting room takes its place before
  * a game, and the field to send words sits under it.
  */
@@ -58,6 +62,17 @@ export function RoomView({ code, me, onRecheck }: RoomViewProps) {
     (from: 'new' | 'saved') => void send({ type: 'game.start', from }),
     [send],
   );
+  const { dismissRejection } = room;
+  const command = useCallback(
+    (next: Command) => {
+      dismissRejection();
+      send(next);
+    },
+    [dismissRejection, send],
+  );
+  const kick = useCallback((playerId: string) => void send({ type: 'room.kick', playerId }), [send]);
+  // Kept across renders: the settings form loads once per source.
+  const settingsSource = useMemo(() => roomSettings(code), [code]);
 
   if (exit) return <RoomClosed exit={exit} onPlayHere={room.reconnect} />;
 
@@ -90,14 +105,31 @@ export function RoomView({ code, me, onRecheck }: RoomViewProps) {
             )}
           </div>
           {over ? (
-            <AgainBar isHost={me.isHost} onStart={open ? () => start('new') : null} />
+            <AgainBar
+              isHost={me.isHost}
+              onStart={open ? () => command({ type: 'game.restart' }) : null}
+            />
           ) : (
             <GuessBar disabledReason={guessDisabledReason(game, status)} onGuess={guess} />
           )}
         </main>
         <aside className={styles.side}>
-          <PlayersPanel players={state.players} meId={me.id} />
+          {/* The host's controls first: on a phone the column is under the game (§13.6). */}
+          {me.isHost && <RoomControls page={state.page} disabled={!open} onCommand={command} />}
+          <PlayersPanel
+            players={state.players}
+            meId={me.id}
+            onKick={me.isHost ? kick : undefined}
+          />
           <Ranking ranking={state.page.ranking} />
+          {me.isHost && (
+            <SettingsPanel
+              running={game.synced && isRunningPhase(game.phase)}
+              onUnauthorized={onRecheck}
+              source={settingsSource}
+              withSound={false}
+            />
+          )}
         </aside>
       </div>
     </PlayerNameFormat.Provider>

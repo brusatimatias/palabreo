@@ -6,7 +6,7 @@ const text = copy.room.lobby;
 
 export type AgainBarProps = {
   isHost: boolean;
-  /** Host only; null while the socket isn't open. */
+  /** Host only (`game.restart`, from level 1); null while the socket isn't open. */
   onStart: (() => void) | null;
 };
 
