@@ -2,7 +2,7 @@
 // settings, games and played boards hang from, and deleting it deletes all of the room (§13.7).
 import { and, asc, eq, inArray, lt, notInArray } from 'drizzle-orm';
 import type { Database } from '../client';
-import { rooms, settings, streamers } from '../schema';
+import { gameSessions, rooms, settings, streamers } from '../schema';
 
 export type Room = typeof rooms.$inferSelect;
 
@@ -51,6 +51,29 @@ export async function touchRoom(db: Database, streamerId: string, now: Date): Pr
   await db.update(rooms).set({ lastActiveAt: now }).where(eq(rooms.streamerId, streamerId));
 }
 
+/**
+ * Records activity from the room's game: its start and each level's end (§13.7). Does nothing
+ * for a streamer's game, which has no room row.
+ */
+export async function touchRoomOfGameSession(
+  db: Database,
+  sessionId: number,
+  now: Date,
+): Promise<void> {
+  await db
+    .update(rooms)
+    .set({ lastActiveAt: now })
+    .where(
+      inArray(
+        rooms.streamerId,
+        db
+          .select({ id: gameSessions.streamerId })
+          .from(gameSessions)
+          .where(eq(gameSessions.id, sessionId)),
+      ),
+    );
+}
+
 /** Deletes a room and, by cascade, everything of it. */
 export async function deleteRoom(db: Database, streamerId: string): Promise<void> {
   await db
@@ -60,12 +83,12 @@ export async function deleteRoom(db: Database, streamerId: string): Promise<void
 
 /**
  * Deletes up to `limit` rooms inactive since before `before`, oldest first, except those in
- * `keep` (rooms with a game or pages in memory, §13.7). Returns how many it deleted.
+ * `keep` (rooms with a game or pages in memory, §13.7). Returns the deleted rooms' ids.
  */
 export async function deleteExpiredRooms(
   db: Database,
   { before, keep, limit }: { before: Date; keep: readonly string[]; limit: number },
-): Promise<number> {
+): Promise<string[]> {
   const expired = db
     .select({ id: rooms.streamerId })
     .from(rooms)
@@ -80,5 +103,5 @@ export async function deleteExpiredRooms(
     .delete(streamers)
     .where(and(inArray(streamers.id, expired), eq(streamers.platform, 'room')))
     .returning({ id: streamers.id });
-  return deleted.length;
+  return deleted.map(({ id }) => id);
 }

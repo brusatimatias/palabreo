@@ -94,14 +94,15 @@ export class RoomRegistry {
     return true;
   }
 
-  /**
-   * Rooms with a page connected: the expiry sweep never deletes these (§13.7). Rooms whose
-   * players are all offline don't count, so a room nobody opened can still expire.
-   */
-  connectedRoomIds(): string[] {
-    return [...this.rooms]
-      .filter(([, entry]) => [...entry.players.values()].some((player) => player.online))
-      .map(([roomId]) => roomId);
+  /** Rooms with players in memory, online or not. */
+  roomIds(): string[] {
+    return [...this.rooms.keys()];
+  }
+
+  /** Whether any player of the room has a page connected. */
+  isConnected(roomId: string): boolean {
+    const players = this.rooms.get(roomId)?.players.values();
+    return [...(players ?? [])].some((player) => player.online);
   }
 
   /** Forgets a room's players and kicks, when it goes idle or is deleted. */

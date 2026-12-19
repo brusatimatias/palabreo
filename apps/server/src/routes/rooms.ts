@@ -4,6 +4,7 @@ import {
   NAME_TAKEN_ERROR,
   ROOM_FULL_ERROR,
   ROOM_NOT_FOUND_ERROR,
+  ROOM_TTL_MS,
   type CreateRoomResponse,
   type RoomPlayer,
   type RoomResponse,
@@ -16,11 +17,18 @@ import type { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastif
 import { z } from 'zod';
 import type { RoomCookies, RoomIdentity } from '../auth/room-cookie';
 import type { Database } from '../db/client';
-import { type Room, createRoom, findRoomByCode, touchRoom } from '../db/repositories/rooms';
+import {
+  type Room,
+  createRoom,
+  deleteExpiredRooms,
+  deleteRoom,
+  findRoomByCode,
+  touchRoom,
+} from '../db/repositories/rooms';
 import { getSettings, updateSettings } from '../db/repositories/settings';
 import type { GameEngine } from '../engine';
 import type { RateLimitHook } from '../http/rate-limit';
-import { isRoomExpired } from '../rooms/expiry';
+import { ROOM_SWEEP_LIMIT, isRoomExpired, isRoomInUse, roomsInUse } from '../rooms/expiry';
 import type { RegisteredPlayer, RoomRegistry } from '../rooms/registry';
 import { settingsLockedByGame, settingsLockedError } from './settings';
 
@@ -28,7 +36,7 @@ export type RoomRoutesOptions = {
   db: Database;
   registry: RoomRegistry;
   cookies: RoomCookies;
-  engine: Pick<GameEngine, 'getState' | 'updateSettings'>;
+  engine: Pick<GameEngine, 'getState' | 'updateSettings' | 'release'>;
   rateLimits: { create: RateLimitHook; join: RateLimitHook };
   randomBytes: (size: number) => Uint8Array;
   now: () => number;
@@ -54,12 +62,44 @@ export const roomRoutes: FastifyPluginCallback<RoomRoutesOptions> = (app, option
     return reply.code(404).send({ error: ROOM_NOT_FOUND_ERROR });
   }
 
-  /** The live room a `:code` names: null for a malformed code, an unknown or an expired room. */
+  /** Forgets a deleted room's players and idle game. */
+  function forget(roomId: string): void {
+    registry.release(roomId);
+    engine.release(roomId);
+  }
+
+  /**
+   * The live room a `:code` names: null for a malformed code or an unknown room. An expired one
+   * is deleted on the spot and is null too (§13.7), unless it's in use: then it counts as active.
+   */
   async function findLiveRoom(param: string): Promise<Room | null> {
     const code = parseRoomCode(param);
     if (!code) return null;
     const room = await findRoomByCode(db, code);
-    return room && !isRoomExpired(room, now()) ? room : null;
+    if (!room || !isRoomExpired(room, now())) return room;
+    if (isRoomInUse(room.streamerId, registry, engine)) {
+      const lastActiveAt = new Date(now());
+      await touchRoom(db, room.streamerId, lastActiveAt);
+      return { ...room, lastActiveAt };
+    }
+    await deleteRoom(db, room.streamerId);
+    forget(room.streamerId);
+    return null;
+  }
+
+  /** Deletes the oldest expired rooms not in use (§13.7). A failure doesn't fail the request. */
+  async function sweepExpiredRooms(request: FastifyRequest): Promise<void> {
+    try {
+      const deleted = await deleteExpiredRooms(db, {
+        before: new Date(now() - ROOM_TTL_MS),
+        keep: roomsInUse(registry, engine),
+        limit: ROOM_SWEEP_LIMIT,
+      });
+      deleted.forEach(forget);
+      if (deleted.length > 0) request.log.info({ count: deleted.length }, 'expired rooms deleted');
+    } catch (error) {
+      request.log.warn({ err: error }, 'expired rooms sweep failed');
+    }
   }
 
   /**
@@ -115,6 +155,7 @@ export const roomRoutes: FastifyPluginCallback<RoomRoutesOptions> = (app, option
       isHost: true,
     };
     cookies.set(reply, room.code, identity, now());
+    await sweepExpiredRooms(request);
     const body: CreateRoomResponse = { code: room.code };
     return reply.code(201).send(body);
   });
