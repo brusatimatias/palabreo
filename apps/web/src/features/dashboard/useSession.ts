@@ -40,7 +40,5 @@ export function useSession() {
     if (change) setSession(change);
   }, []);
 
-  const clear = useCallback(() => setSession({ status: 'anonymous' }), []);
-
-  return { session, refresh, clear };
+  return { session, refresh };
 }

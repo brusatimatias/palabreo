@@ -17,7 +17,7 @@ export function AccountBar() {
     setBusy(true);
     setFailed(false);
     try {
-      // On success the page unmounts and shows the login screen.
+      // On success the page unmounts: logging out goes back to the home page.
       await logOut();
     } catch {
       setFailed(true);

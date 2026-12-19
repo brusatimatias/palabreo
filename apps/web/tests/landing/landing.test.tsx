@@ -39,6 +39,14 @@ describe('Landing (§7.10)', () => {
     const friends = screen.getByRole('group', { name: copy.landing.ways.friends });
     expect(within(stream).getByRole('link', { name: copy.landing.loginTwitch })).toBeTruthy();
     expect(within(stream).getByRole('link', { name: copy.landing.loginKick })).toBeTruthy();
+    expect(
+      within(stream).getByRole('link', { name: copy.landing.loginTwitch }).querySelector('svg')
+        ?.dataset.platform,
+    ).toBe('twitch');
+    expect(
+      within(stream).getByRole('link', { name: copy.landing.loginKick }).querySelector('svg')
+        ?.dataset.platform,
+    ).toBe('kick');
     expect(within(friends).getByRole('link', { name: copy.landing.ways.createRoom })).toBeTruthy();
     expect(within(friends).getByLabelText(copy.room.join.label)).toBeTruthy();
 
