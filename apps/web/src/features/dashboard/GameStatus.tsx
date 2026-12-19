@@ -1,4 +1,4 @@
-import type { ConnectionStatus, Platform } from '@palabreo/shared';
+import type { ConnectionStatus, StreamerPlatform } from '@palabreo/shared';
 import { copy } from '../../copy';
 import { buttonClassName } from '../../design/Button';
 import { cx } from '../../design/cx';
@@ -21,7 +21,7 @@ function dotClass(chat: ConnectionStatus): string | undefined {
 export type GameStatusProps = {
   game: GameViewState;
   /** The streamer's platform: where "Reconectar" logs in again after an `authError`. */
-  platform: Platform;
+  platform: StreamerPlatform;
 };
 
 /** Chat connection status and where the game is: phase, level, progress and time left. */

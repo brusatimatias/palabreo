@@ -29,6 +29,13 @@
       "when": 1797551903078,
       "tag": "0003_drop_overlay",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797661869532,
+      "tag": "0004_rooms",
+      "breakpoints": true
     }
   ]
 }
