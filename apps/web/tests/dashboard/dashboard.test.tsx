@@ -88,13 +88,14 @@ describe('/dashboard', () => {
     expect(document.querySelector('iframe')).toBeNull();
   });
 
-  it('goes back to the login screen after logging out', async () => {
+  it('goes back to the home page after logging out', async () => {
     const fetchMock = mockFetch((url) =>
       url === '/auth/logout' ? jsonResponse(undefined, 204) : jsonResponse(me),
     );
     renderAt('/dashboard');
     fireEvent.click(await screen.findByRole('button', { name: copy.dashboard.account.logOut }));
-    expect(await screen.findByRole('heading', { name: login.title })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: copy.landing.title })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: login.title })).toBeNull();
     expect(sentBodies(fetchMock, '/auth/logout', 'POST')).toHaveLength(1);
   });
 

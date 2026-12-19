@@ -1,5 +1,6 @@
 import type { MeResponse } from '@palabreo/shared';
 import { useCallback, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router';
 import { apiSend, isUnauthorized } from '../api';
 import { copy } from '../copy';
 import { Button } from '../design/Button';
@@ -23,7 +24,7 @@ import styles from './Dashboard.module.css';
  * captures this window in OBS, so everything here is on stream: never secrets.
  */
 export function Dashboard() {
-  const { session, refresh, clear } = useSession();
+  const { session, refresh } = useSession();
   const reload = useCallback(() => refresh(), [refresh]);
 
   switch (session.status) {
@@ -45,17 +46,17 @@ export function Dashboard() {
     case 'anonymous':
       return <LoginScreen onLoggedIn={reload} />;
     case 'ready':
-      return <DashboardShell me={session.me} refresh={reload} clear={clear} />;
+      return <DashboardShell me={session.me} refresh={reload} />;
   }
 }
 
 type DashboardShellProps = {
   me: MeResponse;
   refresh: () => Promise<void>;
-  clear: () => void;
 };
 
-function DashboardShell({ me, refresh, clear }: DashboardShellProps) {
+function DashboardShell({ me, refresh }: DashboardShellProps) {
+  const navigate = useNavigate();
   const { state, status, send, dismissRejection, dismissToast, playSound } = useDashboardGame();
   const tick = useCallback(() => playSound('tick'), [playSound]);
 
@@ -72,8 +73,9 @@ function DashboardShell({ me, refresh, clear }: DashboardShellProps) {
       // Already logged out: nothing left to end.
       if (!isUnauthorized(error)) throw error;
     }
-    clear();
-  }, [clear]);
+    // Back to the home page, where both ways to play start (§7.13).
+    void navigate('/', { replace: true });
+  }, [navigate]);
 
   const checkSession = useCallback(() => void refresh(), [refresh]);
 

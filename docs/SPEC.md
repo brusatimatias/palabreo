@@ -486,7 +486,7 @@ Lo que acompaña a la zona del juego (§7.6) en la página del juego (§7.13). H
 - **Sin sesión**, `/dashboard` muestra la pantalla de ingreso: los botones de Twitch y Kick (cada uno avisa "no disponible" si el servidor no tiene configurada esa app) y, solo en desarrollo, el login de desarrollo (decidido el 2026-12-17).
 - Los botones de login (acá, en la landing y "Reconectar <plataforma>") llevan el logo de su plataforma en un solo color, el del texto del botón (decidido el 2026-12-19).
 - **Layout**: encabezado `--navy-800` arriba; abajo, la zona del juego y una columna lateral de 300–420 px que scrollea sola. En ventanas de menos de 900 px de ancho, el juego va arriba y el resto debajo. Las URLs viejas de secciones (`/dashboard/configuracion`, etc.) redirigen a `/dashboard`.
-- **Encabezado**: logo y, a la derecha, la cuenta en formato compacto: avatar, nombre, plataforma y "Cerrar sesión".
+- **Encabezado**: logo y, a la derecha, la cuenta en formato compacto: avatar, nombre, plataforma y "Cerrar sesión", que lleva a la página de inicio (`/`), donde arrancan las dos maneras de jugar (decidido el 2026-12-19).
 - **Partida**: estado de la conexión con el chat (punto mostaza = conectado, coral = error, con texto; con `authError`, el botón "Reconectar <plataforma>", §8), fase, nivel, progreso y tiempo, y botones grandes Iniciar / Pausar / Reanudar / Mezclar / Saltar nivel / Terminar.
 - **Ranking de la partida**.
 - **Configuración**:
