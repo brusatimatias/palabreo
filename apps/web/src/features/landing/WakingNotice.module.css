@@ -1,0 +1,33 @@
+.notice {
+  margin: 0;
+  min-height: calc(var(--text-16) * 1.5 * 2);
+  max-width: 32ch;
+  color: var(--mustard-200);
+  font-size: var(--text-16);
+  font-weight: var(--weight-semibold);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.notice:not(:empty) {
+  animation: notice-in 300ms var(--ease-bounce) both;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice:not(:empty) {
+    animation: notice-fade 150ms ease-out both;
+  }
+
+  @keyframes notice-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

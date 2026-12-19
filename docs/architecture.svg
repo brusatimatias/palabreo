@@ -111,23 +111,23 @@
   <!-- Fastify server -->
   <rect x="420" y="310" width="760" height="510" rx="16" fill="#fff" stroke="#111" stroke-width="4"/>
   <text x="800" y="342" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">Fastify 5 on Render — one Node process</text>
-  <text x="800" y="364" text-anchor="middle" font-size="14" fill="#444">API · WebSocket · webhooks · the web build · same-origin CSP · ordered graceful shutdown</text>
+  <text x="800" y="364" text-anchor="middle" font-size="14" fill="#444">API · WebSockets · webhooks · the web build · same-origin CSP · ordered graceful shutdown</text>
 
   <!-- Chat adapters -->
   <rect x="445" y="378" width="330" height="128" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="610" y="402" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">Chat adapters · ChatService</text>
+  <text x="610" y="402" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">Chat adapters → ChatMessage</text>
   <text x="610" y="426" text-anchor="middle" font-size="14" fill="#444">Twitch: one EventSub WebSocket per channel</text>
   <text x="610" y="448" text-anchor="middle" font-size="14" fill="#444">Kick: subscribes, checks them every 10 min</text>
-  <text x="610" y="470" text-anchor="middle" font-size="14" fill="#444">dev: chat simulator (development only)</text>
-  <text x="610" y="492" text-anchor="middle" font-size="14" fill="#444">all of them emit a normalized ChatMessage</text>
+  <text x="610" y="470" text-anchor="middle" font-size="14" fill="#444">room: a player's words from the room socket</text>
+  <text x="610" y="492" text-anchor="middle" font-size="14" fill="#444">dev: chat simulator (development only)</text>
 
   <!-- Auth -->
   <rect x="445" y="520" width="330" height="128" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="610" y="544" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">/auth/*</text>
+  <text x="610" y="544" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">/auth/* · /api/rooms</text>
   <text x="610" y="568" text-anchor="middle" font-size="14" fill="#444">login with Twitch or Kick · state + PKCE</text>
-  <text x="610" y="590" text-anchor="middle" font-size="14" fill="#444">tokens stored encrypted (AES-256-GCM)</text>
-  <text x="610" y="612" text-anchor="middle" font-size="14" fill="#444">the cookie holds only the streamer id</text>
-  <text x="610" y="634" text-anchor="middle" font-size="14" fill="#444">IP rate limit, shared with /ws upgrades</text>
+  <text x="610" y="590" text-anchor="middle" font-size="14" fill="#444">tokens encrypted · cookie = streamer id</text>
+  <text x="610" y="612" text-anchor="middle" font-size="14" fill="#444">rooms: create, join · a cookie per room</text>
+  <text x="610" y="634" text-anchor="middle" font-size="14" fill="#444">IP rate limits: auth + /ws, rooms</text>
 
   <!-- Kick webhooks -->
   <rect x="445" y="662" width="330" height="136" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
@@ -142,11 +142,11 @@
 
   <!-- WebSocket hub -->
   <rect x="825" y="378" width="330" height="128" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="990" y="402" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">/ws/dashboard · hub</text>
-  <text x="990" y="426" text-anchor="middle" font-size="14" fill="#444">session cookie + same-origin check</text>
-  <text x="990" y="448" text-anchor="middle" font-size="14" fill="#444">Zod-parsed commands from shared</text>
-  <text x="990" y="470" text-anchor="middle" font-size="14" fill="#444">broadcasts to the channel's sockets</text>
-  <text x="990" y="492" text-anchor="middle" font-size="14" fill="#444">up to 5 per channel · 30 s heartbeat</text>
+  <text x="990" y="402" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">/ws/dashboard · /ws/room · hub</text>
+  <text x="990" y="426" text-anchor="middle" font-size="14" fill="#444">its cookie + same-origin check</text>
+  <text x="990" y="448" text-anchor="middle" font-size="14" fill="#444">Zod-parsed messages from shared</text>
+  <text x="990" y="470" text-anchor="middle" font-size="14" fill="#444">room: one socket per player, host commands</text>
+  <text x="990" y="492" text-anchor="middle" font-size="14" fill="#444">game page: up to 5 tabs · 30 s heartbeat</text>
 
   <!-- Game engine -->
   <rect x="825" y="520" width="330" height="128" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
@@ -160,8 +160,8 @@
   <rect x="825" y="662" width="330" height="136" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
   <text x="990" y="686" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">channel-lifecycle</text>
   <text x="990" y="710" text-anchor="middle" font-size="14" fill="#444">the only one that connects a chat:</text>
-  <text x="990" y="732" text-anchor="middle" font-size="14" fill="#444">when the page opens or a game starts</text>
-  <text x="990" y="754" text-anchor="middle" font-size="14" fill="#444">5 min idle → unsubscribe, drop the game</text>
+  <text x="990" y="732" text-anchor="middle" font-size="14" fill="#444">when a page opens or a game starts</text>
+  <text x="990" y="754" text-anchor="middle" font-size="14" fill="#444">5 min idle → drop the game, room players</text>
   <text x="990" y="776" text-anchor="middle" font-size="14" fill="#444">retries a failed chat: 5, 15, 30, 60 s</text>
 
   <!-- Adapters -> engine -->
@@ -192,7 +192,8 @@
   <text x="1440" y="656" text-anchor="middle" font-size="14" fill="#444">/privacidad · /terminos</text>
 
   <line x1="1296" y1="590" x2="1184" y2="590" stroke="#1a73e8" stroke-width="2.5" marker-end="url(#arrow-blue)"/>
-  <text x="1240" y="580" text-anchor="middle" font-size="13" fill="#1a73e8">login links</text>
+  <text x="1240" y="580" text-anchor="middle" font-size="13" fill="#1a73e8">login and</text>
+  <text x="1240" y="610" text-anchor="middle" font-size="13" fill="#1a73e8">room links</text>
 
   <!-- Dictionary pipeline -->
   <rect x="1300" y="710" width="280" height="200" rx="16" fill="#fff" stroke="#ea580c" stroke-width="4"/>
@@ -210,8 +211,8 @@
   <!-- Server -> PostgreSQL -->
   <line x1="800" y1="822" x2="800" y2="906" stroke="#336791" stroke-width="2.5" marker-end="url(#arrow-db)"/>
   <text x="815" y="852" font-size="15" font-weight="bold" fill="#336791">Drizzle · postgres.js · pooled</text>
-  <text x="815" y="874" font-size="13" fill="#336791">login, settings, game start / level end / game end:</text>
-  <text x="815" y="892" font-size="13" fill="#336791">never per chat message</text>
+  <text x="815" y="874" font-size="13" fill="#336791">login, settings, rooms, game start / level end / end:</text>
+  <text x="815" y="892" font-size="13" fill="#336791">never per chat message or guess</text>
 
   <!-- PostgreSQL -->
   <path d="M745,925 L745,1020 A55,14 0 0 0 855,1020 L855,925" fill="#336791"/>
@@ -221,5 +222,21 @@
   <text x="725" y="920" text-anchor="end" font-size="14" fill="#444">streamers (tokens encrypted) · settings</text>
   <text x="725" y="944" text-anchor="end" font-size="14" fill="#444">words · boards (built offline, read-only for the app)</text>
   <text x="725" y="968" text-anchor="end" font-size="14" fill="#444">game_sessions (level snapshot, to resume a game)</text>
-  <text x="725" y="992" text-anchor="end" font-size="14" fill="#444">played_boards (no repeats per streamer)</text>
+  <text x="725" y="992" text-anchor="end" font-size="14" fill="#444">played_boards (no repeats per channel)</text>
+  <text x="725" y="1016" text-anchor="end" font-size="14" fill="#444">rooms (code, last activity: gone 24 h after)</text>
+
+  <!-- Friends: the room page -->
+  <rect x="40" y="860" width="270" height="190" rx="16" fill="#fff" stroke="#0891b2" stroke-width="4"/>
+  <text x="175" y="896" text-anchor="middle" font-size="22" font-weight="bold" fill="#111">Friends' browsers</text>
+  <text x="175" y="924" text-anchor="middle" font-size="17" fill="#0891b2">room page · /sala/:code</text>
+  <text x="175" y="954" text-anchor="middle" font-size="14" fill="#444">no account: a name and</text>
+  <text x="175" y="976" text-anchor="middle" font-size="14" fill="#444">an encrypted cookie per room</text>
+  <text x="175" y="1000" text-anchor="middle" font-size="14" fill="#444">type words · the host runs it</text>
+  <text x="175" y="1024" text-anchor="middle" font-size="14" fill="#444">phones first</text>
+
+  <!-- Room page <-> server -->
+  <path d="M312,880 H520 V826" fill="none" stroke="#111" stroke-width="2.5" marker-end="url(#arrow-black)"/>
+  <text x="330" y="900" font-size="13" font-weight="bold" fill="#111">/api/rooms · /ws/room: guess, commands</text>
+  <path d="M450,824 V856 H316" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#arrow-red)"/>
+  <text x="326" y="848" font-size="13" font-weight="bold" fill="#dc2626">snapshot · events</text>
 </svg>

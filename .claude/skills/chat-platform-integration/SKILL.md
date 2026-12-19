@@ -41,11 +41,12 @@ Platform APIs change. Before writing or changing integration code, run the `plat
 
 ## 5. On-demand lifecycle (§12)
 
-- Subscribe when the streamer opens the dashboard or starts a game; unsubscribe after 5 min with no game in progress **and** no dashboard connected. Keep this logic in one place (a per-channel subscription manager), not spread across routes.
+- Subscribe when the streamer opens the dashboard or starts a game; unsubscribe after 5 min with no game in progress **and** no dashboard connected. Keep this logic in one place (`realtime/channel-lifecycle.ts`), not spread across routes. Rooms go through the same lifecycle with their `room` adapter.
 
-## 6. Dev adapter
+## 6. Dev and room adapters
 
 - `platform: 'dev'`, exists only with `NODE_ENV=development`, fed from the dashboard's chat simulator. It is the default way to test the game end to end without platforms.
+- `platform: 'room'` (§13) is not a platform integration: no OAuth, tokens or subscriptions; its `connect`/`disconnect` only mark the room as listening, and players' guesses come from the room socket. It's registered in every environment. `room` never logs in: `StreamerPlatform` excludes it.
 
 ## 7. Tests
 

@@ -1,6 +1,6 @@
 ---
 name: palabreo-reviewer
-description: Reviews recent palabreo changes against docs/SPEC.md and the project's conventions. Use it PROACTIVELY after modifying the game engine, packages/shared (normalize, scoring, regions, event/command schemas), the WebSocket protocol, auth/OAuth, chat adapters or webhooks, the Drizzle schema, the dictionary pipeline, or the game page (apps/web), before considering a task done.
+description: Reviews recent palabreo changes against docs/SPEC.md and the project's conventions. Use it PROACTIVELY after modifying the game engine, packages/shared (normalize, scoring, regions, event/command schemas), the WebSocket protocol, auth/OAuth, chat adapters or webhooks, rooms (REST routes, room cookie, registry, expiry, room socket), the Drizzle schema, the dictionary pipeline, the game page or the room page (apps/web), before considering a task done.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -36,31 +36,39 @@ Your job is ONLY to review and report: do not edit files.
 
 **Realtime and API (§5.3–5.6)**
 
-- The only game socket is `/ws/dashboard`, authorized by session cookie and Origin; there are no public or read-only links to a channel's game (§7.13).
-- The game page is on stream: it never renders tokens, cookies, private URLs or anything that grants access (§7.13, §8).
-- Dashboard commands are accepted only from the authenticated owner of the channel, and are Zod-validated.
+- Two game sockets: `/ws/dashboard`, authorized by the session cookie and Origin, and `/ws/room/:code`, authorized by the player's room cookie and Origin (§5.3, §13.4); there are no public or read-only links to a streamer's game (§7.13).
+- The game page is on stream: it never renders tokens, cookies, private URLs or anything that grants access (§7.13, §8). The room page isn't captured and shows the invite link on purpose, but never a cookie.
+- Game commands are accepted only from the authenticated owner of the channel or, in a room, from the host's socket (§5.5); `room.kick` only from the host and never against the host; `guess` from any player. All Zod-validated.
 - New clients get a full `state.snapshot` first, then incremental events. The timer is sent as `endsAt` + `serverNow`, never as a countdown the client owns.
-- Mutating REST routes have CSRF protection; the session cookie is `httpOnly`, `secure`, `sameSite=lax` (§8).
+- Mutating REST routes have CSRF protection; the session cookie and the room cookies are `httpOnly`, `secure`, `sameSite=lax` (§8, §13.4).
+
+**Rooms (§13)**
+
+- A room is one more channel (`streamers` row with `platform = 'room'` + `rooms` row): the engine, rules and the streamer's flows stay untouched by room features.
+- Room codes and player names go through the shared helpers (`parseRoomCode`, `playerNameSchema`, `playerNameKey`); the cap is 20 players; names are unique without case or accents.
+- Players live in memory only; a room's players are never released from the registry while its game runs (the expiry sweep relies on it), and a room in use is never deleted (§13.7).
+- Expiry has no timers: deleted when opened expired, swept on room creation; `last_active_at` touched on join, game start and level end.
+- One socket per player; kicks close with `room.closed` first; room pages show names without `@` (§7.5).
 
 **Chat platforms (§5.1, §8, §12)**
 
 - Adapters only produce `ChatMessage` objects; no game logic in adapters.
 - Kick webhooks: signature verified with Kick's public key **before** anything else, invalid requests rejected, events deduplicated by message id.
 - Twitch EventSub WebSocket: keepalive, reconnection and `session_reconnect` are handled.
-- Subscriptions are on demand (subscribe when the dashboard opens or a game starts; unsubscribe after 5 min with no game and no dashboard), and orphan Kick subscriptions are cleaned on boot.
+- Subscriptions are on demand (subscribe when a game or room page opens or a game starts; unsubscribe after 5 min with no game and no page), and orphan Kick subscriptions are cleaned on boot.
 - OAuth tokens are encrypted (AES-256-GCM) at rest, refreshed before expiry, and a failed refresh surfaces "reconnect your account" in the dashboard.
 - Per-user (5 msg/s) and per-channel rate limits are applied before the engine.
 
 **Data and performance (§6, §12)**
 
-- No DB query per chat message: guesses are validated in memory against the round's answer set, which is fixed when the round starts.
+- No DB query per chat message or room guess: guesses are validated in memory against the round's answer set, which is fixed when the round starts.
 - `GET /health` doesn't touch the DB.
 - Drizzle schema changes come with a generated migration in `apps/server/drizzle/`. Destructive changes (drop/rename) are flagged: production deploys run `db:migrate` before the new code is live.
 - Dictionary pipeline: no content blacklist (§6.3.7); seeds only from the `general` profile; answers stored with their bitmask.
 
 **Security and logging (§8)**
 
-- All external input (webhooks, Twitch events, commands, settings, env) goes through Zod.
+- All external input (webhooks, Twitch events, commands, room messages, room codes and names, settings, env) goes through Zod.
 - Nothing logs tokens, cookies, secrets or full webhook bodies containing them.
 
 **Web, design and copy (§7)**
@@ -68,7 +76,8 @@ Your job is ONLY to review and report: do not edit files.
 - Colors, fonts, spacing, radii and shadows come from `tokens.css` custom properties; no hardcoded hex values or Tailwind.
 - Coral is never used for successes and mustard never for errors; coral text on navy only at ≥ 18 px or bold.
 - Every animation has a `prefers-reduced-motion` alternative (150 ms fade).
-- The game area (§7.6) is fluid (container units with caps, `--game-*` tokens), reads well captured at 1920×1080 and 1280×720, and never scrolls.
+- The game area (§7.6) is fluid (container units with caps, `--game-*` tokens), reads well captured at 1920×1080 and 1280×720, and never scrolls on the streamer's page. Room-only layout (scrolling slots, compact HUD) is scoped with `data-layout='scroll'` (§13.6), and the room page works from 320 px with 44 px touch targets.
+- Copy shared by both ways to play (rules, landing, legal) doesn't assume a stream (§7.12).
 - UI text comes from `apps/web/src/copy.ts`, in rioplatense Spanish.
 
 **Tests (§10)**

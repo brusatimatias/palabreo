@@ -3,19 +3,26 @@
 export const copy = {
   brand: 'Palabreo',
   landing: {
-    title: 'Jugá con tu chat a encontrar palabras',
-    subtitle: 'Un juego cooperativo de anagramas para tu stream de Twitch o Kick.',
+    title: 'Jugá a encontrar palabras con tu chat o con tus amigos',
+    subtitle:
+      'Un juego cooperativo de anagramas para tu stream de Twitch o Kick, o para jugar online con quien quieras.',
     loginTwitch: 'Entrar con Twitch',
     loginKick: 'Entrar con Kick',
+    /** The two ways to play, side by side with the same weight (§1, §7.10). */
+    ways: {
+      stream: 'En tu stream',
+      friends: 'Con amigos',
+      createRoom: 'Crear una sala',
+    },
     wakingServer: 'Estamos despertando el servidor, puede tardar hasta un minuto 😴',
     /** "Cómo se juega": one block per idea, each with a real piece of the game (§7.10). */
     howTo: {
       title: 'Cómo se juega',
-      lead: 'Vos ponés el juego en tu stream; tu chat juega escribiendo palabras.',
+      lead: 'Las mismas reglas en tu stream o en una sala: todos escriben palabras y juegan juntos.',
       steps: {
         letters: {
           title: 'Letras',
-          text: 'Aparecen unas letras mezcladas. Tu chat escribe palabras de 3 letras o más que se puedan armar con ellas.',
+          text: 'Aparecen unas letras mezcladas. Los jugadores escriben palabras de 3 letras o más que se puedan armar con ellas.',
         },
         hidden: {
           title: 'Palabras escondidas',
@@ -23,7 +30,7 @@ export const copy = {
         },
         locks: {
           title: 'Candados',
-          text: 'Quien acierta descansa unos segundos, o hasta que acierten otros dos. Así juega todo el chat, no solo el más rápido.',
+          text: 'Quien acierta descansa unos segundos, o hasta que acierten otros dos. Así juegan todos, no solo el más rápido.',
         },
         levels: {
           title: 'Niveles',
@@ -41,19 +48,39 @@ export const copy = {
       profiles: ['General', 'Rioplatense', 'España', 'México', 'Todo el español'],
       countries: '+ 21 países',
     },
-    streamers: {
-      title: 'Para streamers',
-      steps: [
-        {
-          title: 'Conectá tu cuenta',
-          text: 'Entrá con Twitch o Kick. No hay nada que instalar ni bots que sumar a tu chat.',
-        },
-        {
-          title: 'Capturá la ventana y arrancá',
-          text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tu chat juega escribiendo en el chat.',
-        },
-      ],
-      cta: '¿Arrancamos?',
+    /** "Cómo arrancar" (§7.10): the two ways, in two columns of the same size. */
+    start: {
+      title: 'Cómo arrancar',
+      stream: {
+        title: 'En tu stream',
+        steps: [
+          {
+            title: 'Conectá tu cuenta',
+            text: 'Entrá con Twitch o Kick. No hay nada que instalar ni bots que sumar a tu chat.',
+          },
+          {
+            title: 'Capturá la ventana y arrancá',
+            text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tu chat juega escribiendo en el chat.',
+          },
+        ],
+      },
+      friends: {
+        title: 'Con amigos',
+        steps: [
+          {
+            title: 'Creá la sala',
+            text: 'Poné tu nombre y listo: sin cuentas ni nada que instalar.',
+          },
+          {
+            title: 'Pasales el link o el código',
+            text: 'Mandá el link por donde quieras o dictá el código de 8 letras y números.',
+          },
+          {
+            title: 'Cada uno pone su nombre y arrancás',
+            text: 'Desde la compu o el celular. Cuando estén todos, tocá Iniciar y a escribir palabras.',
+          },
+        ],
+      },
     },
     footer: {
       nav: 'Enlaces',
@@ -90,12 +117,12 @@ export const copy = {
    * paragraph becomes a link to the contact email.
    */
   legal: {
-    updated: 'Última actualización: 18 de diciembre de 2026',
+    updated: 'Última actualización: 19 de diciembre de 2026',
     back: 'Volver al inicio',
     privacy: {
       title: 'Privacidad',
       intro:
-        'Palabreo es un juego gratuito para streams. Acá te contamos qué datos usa, para qué y cómo pedir que los borremos. Es corta porque guardamos poco.',
+        'Palabreo es un juego gratuito para jugar en tu stream o con amigos en una sala. Acá te contamos qué datos usa, para qué y cómo pedir que los borremos. Es corta porque guardamos poco.',
       sections: [
         {
           title: 'Si sos streamer',
@@ -114,9 +141,19 @@ export const copy = {
           ],
         },
         {
+          title: 'Si jugás en una sala',
+          paragraphs: [
+            'Para jugar con amigos no hace falta cuenta: no te pedimos email ni ningún otro dato, solo un nombre para la sala.',
+            'De cada sala guardamos su código, el nombre de quien la creó y las estadísticas y el ranking de sus partidas, con los nombres de los jugadores y sus puntos. Las palabras que escribís no se guardan.',
+            'Todo eso se borra solo cuando la sala vence, 24 horas después de la última vez que se usó.',
+          ],
+        },
+        {
           title: 'Cookies y registros',
           paragraphs: [
-            'Usamos una sola cookie: la de tu sesión, que se crea cuando tocás "Entrar con Twitch" o "Entrar con Kick" y dura 30 días. No usamos cookies de publicidad ni de analítica, ni herramientas de seguimiento.',
+            'Si sos streamer, usamos una cookie de sesión, que se crea cuando tocás "Entrar con Twitch" o "Entrar con Kick" y dura 30 días.',
+            'Si jugás en una sala, usamos una cookie por sala, cifrada, que recuerda quién sos en ella (tu nombre y si sos quien la creó) para que puedas volver con el mismo nombre. Dura 24 horas.',
+            'No usamos cookies de publicidad ni de analítica, ni herramientas de seguimiento.',
             'El servidor anota registros técnicos de cada pedido (por ejemplo, la dirección IP) para funcionar y protegerse de abusos. Nunca anota tus tokens ni tus cookies.',
           ],
         },
@@ -130,6 +167,7 @@ export const copy = {
           title: 'Borrar tus datos',
           paragraphs: [
             'Escribinos a {email} y borramos tu cuenta con todo lo asociado. Si jugaste desde el chat y querés que saquemos tu nombre de los rankings, también.',
+            'Las salas no hace falta pedirlas: se borran solas cuando vencen. Si querés que borremos una antes, escribinos con su código.',
             'Podés quitarle el acceso a Palabreo cuando quieras desde las conexiones de tu cuenta de Twitch o Kick.',
           ],
         },
@@ -156,6 +194,12 @@ export const copy = {
           ],
         },
         {
+          title: 'Tu sala',
+          paragraphs: [
+            'Si creás una sala, vos elegís a quién invitar con el link o el código, y podés sacar a quien moleste. Cada jugador elige su nombre: no los revisamos, así que usá el sentido común.',
+          ],
+        },
+        {
           title: 'Las palabras',
           paragraphs: [
             'Las palabras salen de diccionarios abiertos del español (RLA-ES) y de listas de frecuencia de uso (FrequencyWords). Puede aparecer alguna que no te guste: es un diccionario, no una opinión.',
@@ -170,7 +214,7 @@ export const copy = {
         {
           title: 'Responsabilidad',
           paragraphs: [
-            'En la medida en que la ley lo permita, no nos hacemos responsables por daños que surjan del uso del juego, incluidos los cortes durante un stream.',
+            'En la medida en que la ley lo permita, no nos hacemos responsables por daños que surjan del uso del juego, incluidos los cortes durante un stream o una partida en una sala.',
           ],
         },
         {

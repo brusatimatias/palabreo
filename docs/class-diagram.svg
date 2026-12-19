@@ -19,8 +19,8 @@
   <rect width="1440" height="920" fill="#ffffff"/>
 
   <rect class="zone" x="20" y="20" width="1400" height="500" rx="14"/>
-  <text class="zone-title" x="40" y="48">Per streamer</text>
-  <text class="zone-note" x="150" y="48">written by the app: at login, on settings changes and at game start, level end and game end</text>
+  <text class="zone-title" x="40" y="48">Per channel: a streamer or a room</text>
+  <text class="zone-note" x="330" y="48">written by the app: at login, on settings changes, rooms created or joined, game start, level end, game end</text>
   <rect class="zone" x="20" y="550" width="1400" height="250" rx="14"/>
   <text class="zone-title" x="40" y="578">Dictionary</text>
   <text class="zone-note" x="135" y="578">built offline by packages/dictionary, read only for the app</text>
@@ -31,11 +31,11 @@
   <text class="title" x="225" y="120" text-anchor="middle">streamers</text>
   <text class="field" x="60" y="148">id: uuid (random: session cookie,</text>
   <text class="field" x="74" y="166">channel id everywhere)</text>
-  <text class="field" x="60" y="184">platform: twitch | kick | dev</text>
+  <text class="field" x="60" y="184">platform: twitch | kick | dev | room</text>
   <text class="field" x="60" y="202">platform_user_id</text>
   <text class="field" x="60" y="220">login · display_name · avatar_url</text>
   <text class="field" x="60" y="238">access_token · refresh_token</text>
-  <text class="field" x="74" y="256">(AES-256-GCM, null for dev)</text>
+  <text class="field" x="74" y="256">(AES-256-GCM, null for dev and room)</text>
   <text class="field" x="60" y="274">token_expires_at · created_at</text>
   <text class="constraint" x="60" y="298">⊘ unique (platform, platform_user_id)</text>
   <text class="note" x="60" y="322">deleting it cascades to every table here</text>
@@ -66,6 +66,16 @@
   <text class="field" x="1070" y="220">dictionary_region (text, Zod-checked)</text>
   <text class="field" x="1070" y="238">sound_enabled</text>
   <text class="constraint" x="1070" y="262">⊘ check: 60–300 s · 30–100 % · 0–60 s</text>
+
+  <!-- rooms -->
+  <rect class="box" x="1060" y="380" width="330" height="126"/>
+  <rect class="head" x="1060" y="380" width="330" height="30"/>
+  <text class="title" x="1225" y="400" text-anchor="middle">rooms</text>
+  <text class="field" x="1070" y="428">streamer_id (primary key)</text>
+  <text class="field" x="1070" y="446">code (Crockford Base32, 8 chars)</text>
+  <text class="field" x="1070" y="464">created_at · last_active_at (indexed)</text>
+  <text class="constraint" x="1070" y="482">⊘ unique (code)</text>
+  <text class="note" x="1070" y="498">expires 24 h after its last activity</text>
 
   <!-- played_boards -->
   <rect class="box" x="50" y="390" width="350" height="104"/>
@@ -114,6 +124,12 @@
   <text class="mult" x="1233" y="92">0..1</text>
   <text class="label" x="760" y="64" text-anchor="middle">created with the defaults on first read</text>
 
+  <!-- streamers 1 — 0..1 rooms (under game_sessions) -->
+  <path class="rel" d="M380,338 V362 H1225 V380"/>
+  <text class="mult" x="388" y="356">1</text>
+  <text class="mult" x="1233" y="376">0..1</text>
+  <text class="label" x="760" y="356" text-anchor="middle">a room is a streamers row with platform = room</text>
+
   <!-- streamers 1 — * played_boards -->
   <line class="rel" x1="225" y1="338" x2="225" y2="390"/>
   <text class="mult" x="233" y="354">1</text>
@@ -131,6 +147,6 @@
 
   <!-- Legend -->
   <text class="legend" x="40" y="840">—— association (multiplicity at each end)   - - - reference across zones, or copied data without a foreign key   <tspan fill="#b45309">⊘ constraint enforced by the database</tspan></text>
-  <text class="legend" x="40" y="864">No table holds chat messages or guesses: a game lives in the server's memory, and only its level snapshot and totals are saved.</text>
+  <text class="legend" x="40" y="864">No table holds chat messages, guesses or room players: a game lives in the server's memory, and only its level snapshot and totals are saved.</text>
   <text class="legend" x="40" y="888">Column names are snake_case (Drizzle casing); instants are timestamptz; game_sessions, words and boards use identity ids.</text>
 </svg>
