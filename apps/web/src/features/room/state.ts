@@ -6,11 +6,7 @@ import type {
   RoomSnapshotEvent,
   ServerEventOf,
 } from '@palabreo/shared';
-import {
-  type DashboardState,
-  dashboardReducer,
-  initialDashboardState,
-} from '../dashboard/state';
+import { type DashboardState, dashboardReducer, initialDashboardState } from '../dashboard/state';
 
 export type RoomState = {
   page: DashboardState;
@@ -68,6 +64,9 @@ export function roomReducer(state: RoomState, action: RoomAction): RoomState {
       // The page leaves the room view; the socket closes right after.
       return state;
     default:
-      return { ...state, page: dashboardReducer(state.page, { type: 'message', message, receivedAt }) };
+      return {
+        ...state,
+        page: dashboardReducer(state.page, { type: 'message', message, receivedAt }),
+      };
   }
 }

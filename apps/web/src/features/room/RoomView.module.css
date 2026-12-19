@@ -23,6 +23,7 @@
   display: grid;
   grid-area: main;
   grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   min-block-size: 0;
   padding: var(--space-6);
@@ -60,7 +61,14 @@
   .screen {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     block-size: var(--room-visible-height, 100dvh);
+  }
+
+  /* The page grid's named areas don't exist here: plain rows instead. */
+  .screen > header,
+  .main {
+    grid-area: auto;
   }
 
   .main {

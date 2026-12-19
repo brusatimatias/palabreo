@@ -148,3 +148,8 @@ export function sharedSoundPlayer(): SoundPlayer {
   shared ??= new SoundPlayer();
   return shared;
 }
+
+/** Forgets the shared player, so the next one starts on a fresh AudioContext (tests). */
+export function resetSharedSoundPlayer(): void {
+  shared = null;
+}

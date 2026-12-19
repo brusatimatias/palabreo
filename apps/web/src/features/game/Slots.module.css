@@ -29,10 +29,10 @@
   min-inline-size: 0;
 }
 
-/* Rooms only (§13.6): below 600 px of game area, the fitted tiles would go under 16 px. The
-   list flows in rows as wide columns allow, keeps 16–22 px tiles and scrolls inside its panel;
-   the HUD, letters and locks stay where they are. */
-@container (max-width: 599px) {
+/* Rooms only (§13.6): in a game area under 600 px wide or 420 px tall (a phone, upright or
+   on its side), the fitted tiles would go under 16 px. The list flows in rows as wide columns
+   allow, keeps 16–22 px tiles and scrolls inside its panel; the HUD, letters and locks stay. */
+@container (max-width: 599px) or (max-height: 419px) {
   .slots[data-layout='scroll'] {
     --tile-s: clamp(16px, 4cqi, 22px);
 

@@ -36,8 +36,8 @@
 }
 
 .input:focus-visible {
-  border-color: var(--mustard-400);
-  outline: none;
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
 }
 
 .input:disabled {

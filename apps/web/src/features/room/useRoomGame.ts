@@ -36,7 +36,6 @@ export function useRoomGame(code: string) {
   // `attempt` restarts the socket: "Jugar acá" after the room was opened in another tab.
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    setExit(null);
     const socket = new GameSocket<RoomServerMessage, RoomClientMessage>({
       url: roomSocketUrl(code, window.location),
       schema: roomServerMessageSchema,
@@ -70,7 +69,10 @@ export function useRoomGame(code: string) {
     (message: RoomClientMessage) => socketRef.current?.send(message) ?? false,
     [],
   );
-  const reconnect = useCallback(() => setAttempt((value) => value + 1), []);
+  const reconnect = useCallback(() => {
+    setExit(null);
+    setAttempt((value) => value + 1);
+  }, []);
   const dismissRejection = useCallback(() => dispatch({ type: 'rejection.dismissed' }), []);
   const dismissToast = useCallback((id: number) => dispatch({ type: 'toast.dismissed', id }), []);
 

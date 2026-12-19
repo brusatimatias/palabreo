@@ -53,10 +53,10 @@ test('a round played through the dev chat shows up on the game page', async ({ p
   await expect(
     game.getByRole('group', { name: copy.slots.found(first!.display, 'juli') }),
   ).toBeVisible();
-  await expect(game.getByRole('status').filter({ hasText: copy.toast.lead('juli') })).toContainText(
-    first!.display.toLocaleUpperCase('es'),
-  );
-  await expect(game.getByRole('img', { name: copy.locks.locked('juli') })).toBeVisible();
+  await expect(
+    game.getByRole('status').filter({ hasText: copy.toast.lead('@juli') }),
+  ).toContainText(first!.display.toLocaleUpperCase('es'));
+  await expect(game.getByRole('img', { name: copy.locks.locked('@juli') })).toBeVisible();
   await expect(game.getByText(copy.hud.progress(1, board.answers.length))).toBeVisible();
   await expect(page.getByRole('row', { name: /@juli/ })).toBeVisible();
 

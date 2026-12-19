@@ -38,11 +38,24 @@ export function roomSettings(code: string): SettingsSource {
   return {
     load: async (signal) => {
       const { settings } = await fetchRoom(code, signal);
-      // Only a host is shown the settings; anyone else reading them is refused like the PATCH.
-      if (!settings) throw new ApiError(403, 'NOT_ROOM_HOST');
+      // Only the host's cookie gets the settings: without them this page lost its host cookie,
+      // which the form reports as a 401 so the room page reads the room again.
+      if (!settings) throw new ApiError(401, 'UNAUTHORIZED');
       return settings;
     },
-    save: (patch) =>
-      apiJson(`/api/rooms/${code}/settings`, settingsSchema, { method: 'PATCH', body: patch }),
+    save: async (patch) => {
+      try {
+        return await apiJson(`/api/rooms/${code}/settings`, settingsSchema, {
+          method: 'PATCH',
+          body: patch,
+        });
+      } catch (error) {
+        // Not the host anymore (a lost or replaced cookie): the same as a 401 for the form.
+        if (error instanceof ApiError && error.status === 403) {
+          throw new ApiError(401, 'UNAUTHORIZED');
+        }
+        throw error;
+      }
+    },
   };
 }

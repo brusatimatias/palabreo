@@ -1,5 +1,5 @@
 import { GUESS_MAX_LENGTH } from '@palabreo/shared';
-import { type FormEvent, useId, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { copy } from '../../copy';
 import { Button } from '../../design/Button';
 import styles from './GuessBar.module.css';
@@ -23,6 +23,13 @@ export function GuessBar({ disabledReason, onGuess }: GuessBarProps) {
   const input = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState('');
   const disabled = disabledReason !== null;
+
+  // One listener, the same function every time: adding it twice is a no-op.
+  const keepInView = useCallback(() => input.current?.scrollIntoView({ block: 'nearest' }), []);
+  useEffect(
+    () => () => window.visualViewport?.removeEventListener('resize', keepInView),
+    [keepInView],
+  );
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,14 +58,8 @@ export function GuessBar({ disabledReason, onGuess }: GuessBarProps) {
         spellCheck={false}
         enterKeyHint="send"
         // When the keyboard opens, keep the field in view once the page has its new height.
-        onFocus={(event) => {
-          const field = event.currentTarget;
-          window.visualViewport?.addEventListener(
-            'resize',
-            () => field.scrollIntoView({ block: 'nearest' }),
-            { once: true },
-          );
-        }}
+        onFocus={() => window.visualViewport?.addEventListener('resize', keepInView)}
+        onBlur={() => window.visualViewport?.removeEventListener('resize', keepInView)}
         onChange={(event) => setValue(event.target.value)}
       />
       <Button type="submit" size="lg" disabled={disabled || value.trim() === ''}>

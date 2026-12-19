@@ -21,7 +21,11 @@ export function LockChip({ player, progress, className }: LockChipProps) {
   const remaining = Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0;
 
   return (
-    <span role="img" aria-label={copy.locks.locked(showName(player))} className={cx(styles.chip, className)}>
+    <span
+      role="img"
+      aria-label={copy.locks.locked(showName(player))}
+      className={cx(styles.chip, className)}
+    >
       <svg className={styles.ring} viewBox="0 0 20 20" aria-hidden="true">
         <circle className={styles.track} cx="10" cy="10" r="8" />
         <circle

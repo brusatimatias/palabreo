@@ -54,3 +54,11 @@
   color: var(--coral-400);
   font-weight: var(--weight-extrabold);
 }
+
+/* Rooms only (`data-layout='scroll'`, §13.6), a phone on its side: the toast band reserves
+   no height, so the board keeps it for the answers. */
+@container (max-height: 419px) {
+  .stage[data-layout='scroll'] .below {
+    min-block-size: 0;
+  }
+}

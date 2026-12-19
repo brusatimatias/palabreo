@@ -26,3 +26,11 @@
   font-size: var(--game-veil);
   font-weight: var(--weight-bold);
 }
+
+/* Rooms only (`data-layout='scroll'`, §13.6), on a phone: less padding, more room for tiles. */
+@container (max-width: 479px) or (max-height: 419px) {
+  [data-layout='scroll'] .board {
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+}

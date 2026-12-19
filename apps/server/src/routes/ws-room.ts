@@ -38,7 +38,6 @@ export type RoomWsRoutesOptions = {
   now: () => number;
 };
 
-
 type Seat = { roomId: string; playerId: string };
 
 export const roomWsRoutes: FastifyPluginCallback<RoomWsRoutesOptions> = (app, options, done) => {

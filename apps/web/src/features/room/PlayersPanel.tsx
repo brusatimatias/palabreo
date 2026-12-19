@@ -39,7 +39,11 @@ export function PlayersPanel({ players, meId, onKick }: PlayersPanelProps) {
             ) : (
               onKick &&
               (confirming === player.id ? (
-                <span className={styles.confirm} role="group" aria-label={text.kickAsk(player.name)}>
+                <span
+                  className={styles.confirm}
+                  role="group"
+                  aria-label={text.kickAsk(player.name)}
+                >
                   <span className={styles.ask}>{text.kickAsk(player.name)}</span>
                   <Button
                     variant="danger"

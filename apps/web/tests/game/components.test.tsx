@@ -145,7 +145,7 @@ describe('LocksBar', () => {
 
   it('has no +N when everything fits', () => {
     render(<LocksBar locks={[lock(1)]} now={0} clockOffset={0} />);
-    expect(screen.getByRole('img', { name: copy.locks.locked('jugador1') })).toBeTruthy();
+    expect(screen.getByRole('img', { name: copy.locks.locked('@jugador1') })).toBeTruthy();
     expect(screen.queryByText(/^\+/)).toBeNull();
   });
 });
@@ -165,7 +165,7 @@ describe('FoundToast', () => {
     const onDone = vi.fn();
     render(<FoundToast toasts={[toast(1), toast(2)]} onDone={onDone} />);
     const shown = screen.getByRole('status');
-    expect(shown.textContent).toBe(`${copy.toast.lead('pepe')} CANCIÓN${copy.toast.tail(18)}`);
+    expect(shown.textContent).toBe(`${copy.toast.lead('@pepe')} CANCIÓN${copy.toast.tail(18)}`);
     expect(screen.getAllByRole('status')).toHaveLength(1);
 
     act(() => {

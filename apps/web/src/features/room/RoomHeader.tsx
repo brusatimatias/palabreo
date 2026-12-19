@@ -20,9 +20,7 @@ export type RoomHeaderProps = {
 
 /** Whether the system share sheet is the better way: phones and tablets that have one. */
 function canShare(): boolean {
-  return (
-    typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches
-  );
+  return typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
 }
 
 /**
@@ -81,7 +79,7 @@ export function RoomHeader({ code, soundOn, onSoundChange }: RoomHeaderProps) {
           variant="secondary"
           className={styles.sound}
           aria-pressed={soundOn}
-          aria-label={soundOn ? text.soundOn : text.soundOff}
+          aria-label={text.sound}
           title={soundOn ? text.soundOn : text.soundOff}
           onClick={() => onSoundChange(!soundOn)}
         >

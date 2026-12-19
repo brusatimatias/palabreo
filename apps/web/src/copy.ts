@@ -408,6 +408,7 @@ export const copy = {
       share: 'Compartir',
       shareTitle: 'Jugá a Palabreo conmigo',
       shareText: (code: string) => `Entrá a mi sala de Palabreo con el código ${code}:`,
+      sound: 'Sonido',
       soundOn: 'Sonido activado',
       soundOff: 'Sonido apagado',
     },
@@ -447,9 +448,11 @@ export const copy = {
     /** The room page left for good (§13.3, §13.6). */
     closed: {
       kickedTitle: 'Te sacaron de la sala',
-      kickedText: 'El anfitrión te sacó de esta sala. Si fue sin querer, pedile el código y entrá con otro nombre.',
+      kickedText:
+        'El anfitrión te sacó de esta sala. Si fue sin querer, pedile el código y entrá con otro nombre.',
       replacedTitle: 'Abriste la sala en otro lado',
-      replacedText: 'Esta sala quedó abierta en otra pestaña o dispositivo, y se juega desde uno a la vez.',
+      replacedText:
+        'Esta sala quedó abierta en otra pestaña o dispositivo, y se juega desde uno a la vez.',
       playHere: 'Jugar acá',
       home: 'Ir al inicio',
     },

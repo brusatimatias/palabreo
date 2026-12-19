@@ -20,6 +20,9 @@ import { useRoomGame } from './useRoomGame';
 import { useVisibleHeight } from './useVisibleHeight';
 import styles from './RoomView.module.css';
 
+/** How often a room whose socket is offline is read again. */
+export const RECHECK_EVERY_MS = 30_000;
+
 export type RoomViewProps = {
   code: string;
   me: RoomPlayer;
@@ -56,8 +59,13 @@ export function RoomView({ code, me, onRecheck }: RoomViewProps) {
   const tick = useCallback(() => playSound('tick'), [playSound]);
   useVisibleHeight();
 
+  // While the socket can't get back, read the room again now and then: it may have expired, or
+  // the cookie may be gone, and then reconnecting would never work (§13.7).
   useEffect(() => {
-    if (status === 'offline') onRecheck();
+    if (status !== 'offline') return;
+    onRecheck();
+    const timer = setInterval(onRecheck, RECHECK_EVERY_MS);
+    return () => clearInterval(timer);
   }, [status, onRecheck]);
 
   const guess = useCallback((text: string) => send({ type: 'guess', text }), [send]);
@@ -73,7 +81,10 @@ export function RoomView({ code, me, onRecheck }: RoomViewProps) {
     },
     [dismissRejection, send],
   );
-  const kick = useCallback((playerId: string) => void send({ type: 'room.kick', playerId }), [send]);
+  const kick = useCallback(
+    (playerId: string) => void send({ type: 'room.kick', playerId }),
+    [send],
+  );
   // Kept across renders: the settings form loads once per source.
   const settingsSource = useMemo(() => roomSettings(code), [code]);
 
@@ -87,58 +98,58 @@ export function RoomView({ code, me, onRecheck }: RoomViewProps) {
   return (
     <PlayerNameFormat.Provider value={roomName}>
       <SlotsLayoutContext.Provider value="scroll">
-      <div className={styles.page}>
-        {/* On a phone, header and game take exactly the visible height, keyboard included. */}
-        <div className={styles.screen}>
-        <RoomHeader code={code} soundOn={room.soundOn} onSoundChange={room.setSoundOn} />
-        <main className={styles.main}>
-          <div className={styles.stage}>
-            {lobby ? (
-              <RoomLobby
-                code={code}
-                players={state.players}
-                isHost={me.isHost}
-                resumable={state.page.resumable}
-                onStart={open ? start : null}
-              />
-            ) : (
-              <GameStage
-                game={game}
-                socketStatus={status}
-                onToastDone={room.dismissToast}
-                onCountdownTick={tick}
+        <div className={styles.page}>
+          {/* On a phone, header and game take exactly the visible height, keyboard included. */}
+          <div className={styles.screen}>
+            <RoomHeader code={code} soundOn={room.soundOn} onSoundChange={room.setSoundOn} />
+            <main className={styles.main}>
+              <div className={styles.stage}>
+                {lobby ? (
+                  <RoomLobby
+                    code={code}
+                    players={state.players}
+                    isHost={me.isHost}
+                    resumable={state.page.resumable}
+                    onStart={open ? start : null}
+                  />
+                ) : (
+                  <GameStage
+                    game={game}
+                    socketStatus={status}
+                    onToastDone={room.dismissToast}
+                    onCountdownTick={tick}
+                  />
+                )}
+              </div>
+              {over ? (
+                <AgainBar
+                  isHost={me.isHost}
+                  onStart={open ? () => command({ type: 'game.restart' }) : null}
+                />
+              ) : (
+                <GuessBar disabledReason={guessDisabledReason(game, status)} onGuess={guess} />
+              )}
+            </main>
+          </div>
+          <aside className={styles.side}>
+            {/* The host's controls first: on a phone the column is under the game (§13.6). */}
+            {me.isHost && <RoomControls page={state.page} disabled={!open} onCommand={command} />}
+            <PlayersPanel
+              players={state.players}
+              meId={me.id}
+              onKick={me.isHost ? kick : undefined}
+            />
+            <Ranking ranking={state.page.ranking} />
+            {me.isHost && (
+              <SettingsPanel
+                running={game.synced && isRunningPhase(game.phase)}
+                onUnauthorized={onRecheck}
+                source={settingsSource}
+                withSound={false}
               />
             )}
-          </div>
-          {over ? (
-            <AgainBar
-              isHost={me.isHost}
-              onStart={open ? () => command({ type: 'game.restart' }) : null}
-            />
-          ) : (
-            <GuessBar disabledReason={guessDisabledReason(game, status)} onGuess={guess} />
-          )}
-        </main>
+          </aside>
         </div>
-        <aside className={styles.side}>
-          {/* The host's controls first: on a phone the column is under the game (§13.6). */}
-          {me.isHost && <RoomControls page={state.page} disabled={!open} onCommand={command} />}
-          <PlayersPanel
-            players={state.players}
-            meId={me.id}
-            onKick={me.isHost ? kick : undefined}
-          />
-          <Ranking ranking={state.page.ranking} />
-          {me.isHost && (
-            <SettingsPanel
-              running={game.synced && isRunningPhase(game.phase)}
-              onUnauthorized={onRecheck}
-              source={settingsSource}
-              withSound={false}
-            />
-          )}
-        </aside>
-      </div>
       </SlotsLayoutContext.Provider>
     </PlayerNameFormat.Provider>
   );
