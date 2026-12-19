@@ -1,5 +1,6 @@
 .form {
   display: grid;
+  min-inline-size: 0;
   gap: var(--space-2);
   text-align: start;
 }
@@ -16,8 +17,11 @@
 }
 
 /* Fredoka with tabular digits: the code reads like the tiles, easy to dictate (§13.2). */
+/* Zero base width: an input's own minimum (about 20 characters) would stretch the columns it
+   sits in past a 320 px screen; it grows to fill the row instead. */
 .input {
-  flex: 1;
+  flex: 1 1 0;
+  inline-size: 0;
   min-width: 0;
   min-height: 44px;
   padding: var(--space-2) var(--space-3);

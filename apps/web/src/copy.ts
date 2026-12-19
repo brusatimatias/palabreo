@@ -13,7 +13,6 @@ export const copy = {
       stream: 'En tu stream',
       friends: 'Con amigos',
       createRoom: 'Crear una sala',
-      joinPrompt: '¿Te pasaron un código?',
     },
     wakingServer: 'Estamos despertando el servidor, puede tardar hasta un minuto 😴',
     /** "Cómo se juega": one block per idea, each with a real piece of the game (§7.10). */
