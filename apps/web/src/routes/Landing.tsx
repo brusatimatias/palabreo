@@ -2,7 +2,7 @@ import { Footer } from '../features/landing/Footer';
 import { Hero } from '../features/landing/Hero';
 import { HowToPlay } from '../features/landing/HowToPlay';
 import { RegionSection } from '../features/landing/RegionSection';
-import { StreamerSteps } from '../features/landing/StreamerSteps';
+import { GettingStarted } from '../features/landing/GettingStarted';
 
 /** The public landing (§7.10); the same page is the landing-only static build (§12). */
 export function Landing() {
@@ -12,7 +12,7 @@ export function Landing() {
         <Hero />
         <HowToPlay />
         <RegionSection />
-        <StreamerSteps />
+        <GettingStarted />
       </main>
       <Footer />
     </>

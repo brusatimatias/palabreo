@@ -26,7 +26,7 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 17 | Rooms: core and REST | `rooms-core` | ✅ |
 | 18 | Rooms: realtime | `rooms-realtime` | ✅ |
 | 19 | Room page | `room-page` | ✅ |
-| 20 | Both ways to play: landing, legal and docs | `mixed-landing` | ⬜ |
+| 20 | Both ways to play: landing, legal and docs | `mixed-landing` | 🟨 |
 
 Order rationale: rules and data first, because everything depends on them. The engine is tested with fixture boards, so it doesn't wait for the real dictionary. With the dev adapter (step 6) the game is playable end to end without platforms, so Twitch and Kick come once the game works. Step 12 was added on 2026-12-17, after the overlay and dashboard (steps 8–9) were built: the OBS overlay is replaced by a single game page the streamer captures from the browser (SPEC §7.13).
 
@@ -254,3 +254,5 @@ Spec: §1, §7.10, §7.12, §12.
 - Docs with mixed framing: README (intro, architecture, data model, design decisions), `docs/architecture.svg` and `docs/class-diagram.svg` (`room` adapter and socket, `rooms` table), CLAUDE.md, the `palabreo-reviewer` agent and the `ui-conventions` / `new-game-event` / `chat-platform-integration` skills where they assume a stream.
 - Check the static landing at 320, 360, 768, 1024 and 1920.
 - Tests: landing CTAs and URLs (including the code field navigation and its inline error), sections, legal pages.
+- Progress (2026-12-19), by sub-step:
+  1. Landing: hero with the title and subtitle naming both ways and `PlayChoices`, two groups of the same size ("En tu stream": `LoginButtons`; "Con amigos": `RoomButtons`, "Crear una sala" to the app's `/sala/nueva` and step 19's `RoomCodeField`, which on a well-formed code goes to the app's `/sala/<CÓDIGO>`), side by side from 720 px; `newRoomUrl`/`roomUrl` next to `loginUrl` in `appUrl.ts`. The waking notice is now `useWaking` + `WakingNotice`, shown by any button of the group. "Cómo se juega" talks about "los jugadores"/"todos". "Para streamers" (`StreamerSteps`) is replaced by "Cómo arrancar" (`GettingStarted`): two columns of the same size, "En tu stream" (2 steps, Twitch and Kick) and "Con amigos" (3 steps, "Crear una sala" and the code field), side by side from 768 px.

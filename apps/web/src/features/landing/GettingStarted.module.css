@@ -1,17 +1,46 @@
-.steps {
+/* Mobile first: one column over the other; side by side, the same width, from 768 px. */
+.columns {
   display: grid;
   gap: var(--space-4);
-  max-width: 880px;
+  max-width: 960px;
   width: 100%;
   margin: 0 auto;
-  padding: 0;
-  list-style: none;
 }
 
 @media (min-width: 768px) {
-  .steps {
-    grid-template-columns: repeat(2, 1fr);
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* The buttons sit at the bottom of each column, aligned across both. */
+.column {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-4);
+}
+
+@media (min-width: 480px) {
+  .column {
+    padding: var(--space-6);
+  }
+}
+
+.columnTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-32);
+}
+
+.steps {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .step {
@@ -19,8 +48,6 @@
   grid-template-columns: auto 1fr;
   align-items: start;
   gap: var(--space-4);
-  height: 100%;
-  padding: var(--space-6);
 }
 
 /* The step number on a mustard tile, like the game's level badge. */
@@ -47,7 +74,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--weight-bold);
-  font-size: var(--text-24);
+  font-size: var(--text-20);
 }
 
 .stepText {
@@ -56,16 +83,8 @@
   line-height: 1.5;
 }
 
-.cta {
+.notice {
   display: grid;
   justify-items: center;
-  gap: var(--space-4);
-  margin-top: var(--space-6);
-}
-
-.ctaTitle {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--weight-bold);
-  font-size: var(--text-24);
+  margin-top: var(--space-4);
 }

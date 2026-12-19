@@ -3,19 +3,27 @@
 export const copy = {
   brand: 'Palabreo',
   landing: {
-    title: 'Jugá con tu chat a encontrar palabras',
-    subtitle: 'Un juego cooperativo de anagramas para tu stream de Twitch o Kick.',
+    title: 'Jugá a encontrar palabras con tu chat o con tus amigos',
+    subtitle:
+      'Un juego cooperativo de anagramas para tu stream de Twitch o Kick, o para jugar online con quien quieras.',
     loginTwitch: 'Entrar con Twitch',
     loginKick: 'Entrar con Kick',
+    /** The two ways to play, side by side with the same weight (§1, §7.10). */
+    ways: {
+      stream: 'En tu stream',
+      friends: 'Con amigos',
+      createRoom: 'Crear una sala',
+      joinPrompt: '¿Te pasaron un código?',
+    },
     wakingServer: 'Estamos despertando el servidor, puede tardar hasta un minuto 😴',
     /** "Cómo se juega": one block per idea, each with a real piece of the game (§7.10). */
     howTo: {
       title: 'Cómo se juega',
-      lead: 'Vos ponés el juego en tu stream; tu chat juega escribiendo palabras.',
+      lead: 'Las mismas reglas en tu stream o en una sala: todos escriben palabras y juegan juntos.',
       steps: {
         letters: {
           title: 'Letras',
-          text: 'Aparecen unas letras mezcladas. Tu chat escribe palabras de 3 letras o más que se puedan armar con ellas.',
+          text: 'Aparecen unas letras mezcladas. Los jugadores escriben palabras de 3 letras o más que se puedan armar con ellas.',
         },
         hidden: {
           title: 'Palabras escondidas',
@@ -23,7 +31,7 @@ export const copy = {
         },
         locks: {
           title: 'Candados',
-          text: 'Quien acierta descansa unos segundos, o hasta que acierten otros dos. Así juega todo el chat, no solo el más rápido.',
+          text: 'Quien acierta descansa unos segundos, o hasta que acierten otros dos. Así juegan todos, no solo el más rápido.',
         },
         levels: {
           title: 'Niveles',
@@ -41,19 +49,39 @@ export const copy = {
       profiles: ['General', 'Rioplatense', 'España', 'México', 'Todo el español'],
       countries: '+ 21 países',
     },
-    streamers: {
-      title: 'Para streamers',
-      steps: [
-        {
-          title: 'Conectá tu cuenta',
-          text: 'Entrá con Twitch o Kick. No hay nada que instalar ni bots que sumar a tu chat.',
-        },
-        {
-          title: 'Capturá la ventana y arrancá',
-          text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tu chat juega escribiendo en el chat.',
-        },
-      ],
-      cta: '¿Arrancamos?',
+    /** "Cómo arrancar" (§7.10): the two ways, in two columns of the same size. */
+    start: {
+      title: 'Cómo arrancar',
+      stream: {
+        title: 'En tu stream',
+        steps: [
+          {
+            title: 'Conectá tu cuenta',
+            text: 'Entrá con Twitch o Kick. No hay nada que instalar ni bots que sumar a tu chat.',
+          },
+          {
+            title: 'Capturá la ventana y arrancá',
+            text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tu chat juega escribiendo en el chat.',
+          },
+        ],
+      },
+      friends: {
+        title: 'Con amigos',
+        steps: [
+          {
+            title: 'Creá la sala',
+            text: 'Poné tu nombre y listo: sin cuentas ni nada que instalar.',
+          },
+          {
+            title: 'Pasales el link o el código',
+            text: 'Mandá el link por donde quieras o dictá el código de 8 letras y números.',
+          },
+          {
+            title: 'Cada uno pone su nombre y arrancás',
+            text: 'Desde la compu o el celular. Cuando estén todos, tocá Iniciar y a escribir palabras.',
+          },
+        ],
+      },
     },
     footer: {
       nav: 'Enlaces',
