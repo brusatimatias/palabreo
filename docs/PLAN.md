@@ -23,8 +23,14 @@ Status: ⬜ pending · 🟨 in progress · ✅ done
 | 14 | Landing | `landing` | ✅ |
 | 15 | Deploy and acceptance | `deploy` | ⬜ |
 | 16 | Architecture documentation | `architecture-docs` | ✅ |
+| 17 | Rooms: core and REST | `rooms-core` | ⬜ |
+| 18 | Rooms: realtime | `rooms-realtime` | ⬜ |
+| 19 | Room page | `room-page` | ⬜ |
+| 20 | Both ways to play: landing, legal and docs | `mixed-landing` | ⬜ |
 
 Order rationale: rules and data first, because everything depends on them. The engine is tested with fixture boards, so it doesn't wait for the real dictionary. With the dev adapter (step 6) the game is playable end to end without platforms, so Twitch and Kick come once the game works. Step 12 was added on 2026-12-17, after the overlay and dashboard (steps 8–9) were built: the OBS overlay is replaced by a single game page the streamer captures from the browser (SPEC §7.13).
+
+Steps 17–20 were added on 2026-12-19 for the online rooms mode (SPEC §13): play with friends through an invite link or a room code, with the stream and friends modes presented with equal weight everywhere (§1, §7.10). A room is one more channel for the engine (a `streamers` row with `platform = 'room'` and a no-op `room` adapter), so the engine, rules, dictionary, OAuth, webhooks and the streamer's game page stay untouched. Server first (REST, then realtime, so each step is testable on its own), then the room page, then the landing and docs, once the product they describe exists. They don't depend on step 15: deploy can happen before, between or after them.
 
 ---
 
@@ -189,3 +195,41 @@ Spec: §5, §6.1, §12. Added on 2026-12-18, in the style of the user's other pr
   1. `docs/architecture.svg`: viewers, Twitch and Kick, the streamer's game page and OBS, the Fastify process with its modules (chat adapters, `/auth/*`, `/webhooks/kick`, WebSocket hub, `GameEngine`, `channel-lifecycle`), Render, the static landing, the offline dictionary pipeline and Neon.
   2. `docs/class-diagram.svg`: the per-streamer tables and the dictionary tables, with relations, constraints and notes; keep it in sync with `apps/server/src/db/schema.ts`.
   3. README: `Architecture`, `Data model` and `Design decisions` (zero cost, restarts, Kick webhooks, security, dictionary and regions).
+
+## 17. Rooms: core and REST — `packages/shared`, `apps/server/src/db`, `apps/server/src/rooms`, `routes/`
+Spec: §13.1–§13.4, §13.7, §5.6, §6.1, §8.
+- `shared`: `'room'` in `PLATFORMS`; room code generation alphabet, normalization and validation (Crockford Base32, 8 chars, case-insensitive, dashes/spaces, O → 0, I/L → 1, a pasted link) and its display format (`K7Q2-M9XD`); the player name schema (2–16 chars, allowed characters, collapsed spaces) and the comparison key for uniqueness (no case, no accents); REST request/response schemas.
+- Migration: the `room` value of the `platform` enum and the `rooms` table (`streamer_id` PK with cascade, unique `code`, `created_at`, `last_active_at`). Postgres can't use a new enum value in the transaction that adds it: keep the enum change in its own migration if the migrator wraps them in one transaction. Expand-only, safe for a single deploy.
+- Room cookie: one encrypted cookie per room (`SESSION_SECRET`, `httpOnly`, `secure`, `sameSite=lax`, 24 h, renewed on load) with the room's streamer id, player id, name and host flag.
+- In-memory room registry (`rooms/`): players `{ id, name, isHost, online }` per room, 20-player cap, unique names, kicked ids; a player coming back with a valid cookie is re-added (also after a restart), keeping the cookie's name.
+- Routes: `POST /api/rooms` (one transaction: `streamers` row, `rooms` row, default `settings`; host cookie; code collisions retried; deletes up to 100 expired rooms), `GET /api/rooms/:code` (room + who the cookie says the player is, settings for the host), `POST /api/rooms/:code/players` (`404`, `409 room_full`, `409 name_taken`, `400`; updates `last_active_at`), `PATCH /api/rooms/:code/settings` (host only, same rules as `/api/settings`, region and duration locked during a round). `Origin` check on every state-changing route; new IP rate-limit groups for creating (10/h) and joining (30/min) rooms.
+- Expiry: 24 h after `last_active_at` (also updated at game start and level end through the engine store); an expired room answers `404` and is deleted when opened; never delete a room with a game or pages in memory.
+- `palabreo-reviewer` pass (shared, schema, routes).
+- Tests: code and name helpers (unit), migration on the test database, every route and error case, the cookie (tampered, other room, expired), expiry and the cascade delete, rate limits.
+
+## 18. Rooms: realtime — `adapters/room`, `routes/`, `realtime/`
+Spec: §13.3–§13.5, §5.1, §5.3–§5.5, §12.
+- `RoomAdapter`: no-op `connect`/`disconnect`; `onMessage` emits players' guesses as `ChatMessage` (`platform: 'room'`, player id, name), with the same per-user and per-channel rate limits as the chat. Registered in production too.
+- `wss://…/ws/room/:code`: cookie + `Origin` check, IP rate-limit `upgrade` group; one socket per player (a new one closes the old); snapshot with the player list on connect; counts as an open page for `channel-lifecycle` (teardown after 5 min idle drops the room's players from memory, the room stays in the database).
+- Protocol in `shared`: `room.players` (full list on every join, connect, disconnect, kick), `room.closed` (`kicked`, only to that player), client messages `guess` (`{ text }`, up to 30 chars, any player) and `room.kick` (host only); the existing game commands accepted from the host's socket only. No sound flag in the room snapshot. `connection.status` only ever `restarting` in a room.
+- Graceful shutdown: room sockets get `restarting` and close like the game page's; "Continuar desde el nivel X" works for rooms from the saved snapshot.
+- `palabreo-reviewer` pass (protocol, realtime, adapter).
+- Tests: integration room socket → `RoomAdapter` → engine → every player's socket; host-only commands rejected for guests; kick; one socket per player; reconnect with the cookie after a restart (same name, ranking kept); lifecycle teardown of an idle room.
+
+## 19. Room page — `apps/web/src/features/room`, `src/router.tsx`, `src/copy.ts`
+Spec: §13.2, §13.5, §13.6, §7.5, §7.8.
+- Routes `/sala/nueva` (create with your name; below it, "¿Te pasaron un código?" with the join-by-code field) and `/sala/:code`.
+- Entry screen without a valid cookie: "Te invitaron a jugar a Palabreo", a three-line how-to, name field, inline errors (full room, taken or invalid name), and "Esta sala no existe o ya venció" with "Crear una sala".
+- Room view reusing `GameStage` and the §7.5 components: header with the code (`K7Q2-M9XD`), "Copiar link" (system share sheet on phones when available) and a per-device sound toggle (`localStorage`); waiting room (players, big code, link, the host's Iniciar right there); the guess input bar (Enter or "Mandar", clears and keeps focus, no autocorrect/autocapitalize, `enterkeyhint="send"`, disabled with a reason outside a running round); side column with players (host badge, online dot, kick with confirmation for the host), ranking and, for the host only, the game controls and settings (no sound, no chat status); "Te sacaron de la sala" after `room.closed`. Names without `@`.
+- Mobile first from 320 px portrait: the input bar stays above the virtual keyboard (`visualViewport`), the game zone takes the remaining height; rooms-only exception: the slots list scrolls inside its panel if the S tile would go under 16 px. 44 px touch targets. Check at 360×740, 390×844, landscape phone, 1280×720 and 1920×1080.
+- A shared join-by-code field component, reused by the landing in step 20.
+- `palabreo-reviewer` pass (web).
+- Tests: create and join flows and their errors, the code field (normalization, pasted link, inline error), host vs guest views, input behavior, kicked state, sound preference; Playwright smoke test `e2e/room.spec.ts` with two browser contexts (host creates, guest joins with the code, host starts, guest's word shows up with their name on both pages), run in the existing E2E CI job.
+
+## 20. Both ways to play: landing, legal and docs
+Spec: §1, §7.10, §7.12, §12.
+- Landing: hero naming both ways with two equal CTA groups ("En tu stream": Twitch and Kick; "Con amigos": "Crear una sala" and the join-by-code field, which validates in the browser and navigates to the app's `/sala/<CÓDIGO>`), the waking notice on every CTA; "Cómo se juega" copy about "los jugadores", not "tu chat"; "Para streamers" replaced by "Cómo arrancar" with two equal columns. Keep the current explanation style and real mini components.
+- Privacy and terms: what a room stores (code, host name, game stats and ranking with player names), deleted when the room expires; no account, email or other data.
+- Docs with mixed framing: README (intro, architecture, data model, design decisions), `docs/architecture.svg` and `docs/class-diagram.svg` (`room` adapter and socket, `rooms` table), CLAUDE.md, the `palabreo-reviewer` agent and the `ui-conventions` / `new-game-event` / `chat-platform-integration` skills where they assume a stream.
+- Check the static landing at 320, 360, 768, 1024 and 1920.
+- Tests: landing CTAs and URLs (including the code field navigation and its inline error), sections, legal pages.
