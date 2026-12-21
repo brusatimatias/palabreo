@@ -496,7 +496,7 @@ Lo que acompaña a la zona del juego (§7.6) en la página del juego (§7.13). H
   - **Región del diccionario**: selector con los perfiles primero (General, Todo el español, Rioplatense, España, México) y después los países en orden alfabético, sin España ni México, que ya están como perfil (`es_ES` y `es_MX` siguen siendo valores válidos). Cada opción muestra una línea de ayuda (p. ej. "Solo palabras que se usan en todos los países").
   - Sonido (on/off).
   - Los cambios se guardan solos, con una confirmación visual ("Guardado ✓"). La región y la duración no se pueden cambiar con una ronda en curso: el control queda deshabilitado con el texto "Se aplica en la próxima partida".
-- **Cómo mostrarlo en el stream**: agregar en OBS una "Captura de ventana" de esta ventana, no minimizarla (taparla con otra está bien) y recordar que todo lo que se ve sale en el stream.
+- **Cómo mostrarlo en el stream**: capturar esta ventana en el programa de stream, sin nombrar ninguno en particular (OBS, Streamlabs u otro; decidido el 2026-12-21), no minimizarla (taparla con otra está bien) y recordar que todo lo que se ve sale en el stream.
 - **Simulador de chat** (solo en desarrollo): input para mandar mensajes como un usuario ficticio, con un selector de nombre.
 
 ### 7.10 Landing
@@ -506,7 +506,7 @@ Presenta las **dos maneras de jugar con el mismo peso** (§1): ninguna aparece c
 - **Cómo se juega**: 4 bloques (Letras, Palabras escondidas, Candados, Niveles), cada uno ilustrado con un componente real del juego en miniatura. Los textos hablan de "los jugadores" o "todos", no de "tu chat": las reglas valen igual en el chat y en una sala (p. ej. "Quien acierta descansa unos segundos, o hasta que acierten otros dos. Así juegan todos, no solo el más rápido").
 - **Tu español, tus palabras**: bloque que explica la selección de región.
 - **Cómo arrancar**: reemplaza a "Para streamers". Dos columnas del mismo tamaño (una arriba de la otra en celular):
-  - **En tu stream**: 2 pasos (conectá tu cuenta → capturá la ventana en OBS y arrancá) y los botones de Twitch y Kick.
+  - **En tu stream**: 2 pasos (conectá tu cuenta → capturá la ventana en tu programa de stream y arrancá) y los botones de Twitch y Kick.
   - **Con amigos**: 3 pasos (creá la sala con tu nombre → pasales el link o el código → cada uno pone su nombre y arrancás la partida), sin cuentas ni nada que instalar, el botón "Crear una sala" y el campo para unirse con un código.
 - **Footer**: contacto, privacidad, términos y créditos del diccionario (RLA-ES y FrequencyWords, con sus licencias).
   - Contacto: el email del autor, con un link `mailto:`. También dice que Palabreo no está afiliado a Twitch ni a Kick.
@@ -533,7 +533,7 @@ Reemplazó al overlay de OBS y al dashboard por secciones, siguiendo el modelo d
   - **Resultados**: los aciertos (toast y slot con el autor) y el ranking de la partida. No se muestran los intentos fallidos del chat.
   - **Cuenta**: avatar, nombre y plataforma, "Cerrar sesión" y el aviso de reconectar (§8), en formato compacto.
   - **Simulador de chat**: solo en desarrollo.
-  - **Ayuda breve** "Cómo mostrarlo en el stream": capturar la ventana del navegador en OBS y no minimizarla (el navegador deja de dibujar las ventanas minimizadas; el timer se resincroniza solo porque viaja como `endsAt`).
+  - **Ayuda breve** "Cómo mostrarlo en el stream": capturar la ventana del navegador en el programa de stream y no minimizarla (el navegador deja de dibujar las ventanas minimizadas; el timer se resincroniza solo porque viaja como `endsAt`).
 - **Tamaño**: funciona en una ventana normal de navegador de escritorio, con un layout fluido (no un lienzo fijo escalado), y se lee bien capturada en 1920×1080 y en 1280×720.
 - **Sonido**: suena en la propia página y sale por la salida de audio del navegador; llega al stream solo si el streamer captura ese audio. Se puede desactivar con `sound_enabled` (§7.8).
 - **Se descartó**, porque no había nada en producción: la ruta `/overlay/:token`, `/ws/overlay`, `POST /api/overlay-token/rotate`, los códigos de cierre `4001`/`4004`, el ajuste `overlay_layout`, la sección Overlay, la vista previa en iframe y la excepción de `frame-ancestors` para `/overlay/*` (pasa a `'none'` en todo el sitio). Las columnas `streamers.overlay_token` y `settings.overlay_layout` se eliminaron con una migración de Drizzle (`0003_drop_overlay`), sin vaciar la base de desarrollo.

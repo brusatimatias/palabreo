@@ -63,7 +63,7 @@ export const copy = {
           },
           {
             title: 'Capturá la ventana y arrancá',
-            text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tus viewers juegan escribiendo las palabras en tu chat.',
+            text: 'Capturá la ventana del juego en tu programa de stream y tocá Iniciar. Tus viewers juegan escribiendo las palabras en tu chat.',
           },
         ],
       },
@@ -237,7 +237,7 @@ export const copy = {
       help: 'Cómo mostrarlo en el stream',
     },
     help: [
-      'En OBS, agregá una fuente "Captura de ventana" y elegí esta ventana del navegador.',
+      'Capturá esta ventana del navegador en tu programa de stream.',
       'No la minimices: el navegador deja de dibujar las ventanas minimizadas. Taparla con otra está bien.',
       'Todo lo que ves acá sale en el stream: tu chat ve la configuración y puede pedirte cambios.',
     ],
