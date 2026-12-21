@@ -49,6 +49,12 @@ describe('Landing (§7.10)', () => {
     ).toBe('kick');
     expect(within(friends).getByRole('link', { name: copy.landing.ways.createRoom })).toBeTruthy();
     expect(within(friends).getByLabelText(copy.room.join.label)).toBeTruthy();
+    // Each group says who plays and how: only the streamer logs in, the chat just types (§7.10).
+    expect(within(stream).getByText(copy.landing.ways.streamNote)).toBeTruthy();
+    expect(within(friends).getByText(copy.landing.ways.friendsNote)).toBeTruthy();
+    expect(stream.getAttribute('aria-describedby')).toBe(
+      within(stream).getByText(copy.landing.ways.streamNote).id,
+    );
 
     // The hero and "Cómo arrancar" both carry every button.
     const twitch = screen.getAllByRole('link', { name: copy.landing.loginTwitch });

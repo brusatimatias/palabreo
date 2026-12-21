@@ -1,7 +1,8 @@
-// GET /api/me (§5.6): the logged-in streamer.
+// GET /api/me (§5.6): the logged-in streamer. The game page asks for it on every load (and when
+// its socket keeps failing), so every call renews the session (§8).
 import type { MeResponse } from '@palabreo/shared';
 import type { FastifyPluginCallback } from 'fastify';
-import { currentStreamerId, logOut, requireSession } from '../auth/session';
+import { currentStreamerId, logOut, renewSession, requireSession } from '../auth/session';
 import type { Database } from '../db/client';
 import { findStreamerById, type Streamer } from '../db/repositories/streamers';
 
@@ -33,6 +34,8 @@ export const meRoutes: FastifyPluginCallback<MeRoutesOptions> = (app, { db }, do
       logOut(request);
       return reply.code(401).send({ error: 'UNAUTHORIZED' });
     }
+    // Every call starts the 30 days again (§8): the cookie is issued anew.
+    renewSession(request);
     return toMeResponse(streamer);
   });
   done();
