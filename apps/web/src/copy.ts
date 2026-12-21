@@ -11,7 +11,10 @@ export const copy = {
     /** The two ways to play, side by side with the same weight (§1, §7.10). */
     ways: {
       stream: 'En tu stream',
+      /** Who logs in and how the chat plays: viewers never log in (§7.10). */
+      streamNote: 'Para streamers: tu chat juega escribiendo palabras, sin entrar a ningún lado.',
       friends: 'Con amigos',
+      friendsNote: 'Cada uno juega desde su navegador, sin cuentas.',
       createRoom: 'Crear una sala',
     },
     wakingServer: 'Estamos despertando el servidor, puede tardar hasta un minuto 😴',
@@ -60,7 +63,7 @@ export const copy = {
           },
           {
             title: 'Capturá la ventana y arrancá',
-            text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tu chat juega escribiendo en el chat.',
+            text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tus viewers juegan escribiendo las palabras en tu chat.',
           },
         ],
       },
@@ -240,7 +243,8 @@ export const copy = {
     ],
     login: {
       title: 'Entrá a tu dashboard',
-      subtitle: 'Conectá tu cuenta y jugá con tu chat.',
+      subtitle:
+        'Conectá tu cuenta de streamer: tu chat juega escribiendo palabras en el chat de tu canal.',
       twitch: 'Entrar con Twitch',
       kick: 'Entrar con Kick',
       dev: 'Entrar como streamer de prueba',
