@@ -2,7 +2,7 @@
 // and the dev chat simulator.
 import { meResponseSchema, regionsResponseSchema, SETTINGS_LOCKED_ERROR } from '@palabreo/shared';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { describeWithDb } from '../helpers/db';
 import { ORIGIN, buildTestApp, devLogin, insertPlayableBoards, listen, send } from '../helpers/app';
 
@@ -66,6 +66,35 @@ describeWithDb('REST API', (db) => {
     const cleared = logout.cookies[0];
     expect(cleared?.name).toBe('palabreo_session');
     expect(cleared?.value).toBe('');
+  });
+
+  it('renews the session on every /api/me, so it lasts 30 days from the last visit (§8)', async () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 11, 1) });
+    try {
+      const login = await devLogin(app);
+
+      vi.advanceTimersByTime(20 * DAY_MS);
+      const visit = await app.inject({ url: '/api/me', headers: { cookie: login } });
+      expect(visit.statusCode).toBe(200);
+      const renewed = visit.cookies.find((cookie) => cookie.name === 'palabreo_session');
+      if (!renewed) throw new Error('/api/me did not renew the session cookie');
+      expect(renewed.maxAge).toBe(30 * 24 * 60 * 60);
+      const cookie = `${renewed.name}=${encodeURIComponent(renewed.value)}`;
+
+      // 40 days after the login: the login's cookie expired, the renewed one is still good.
+      vi.advanceTimersByTime(20 * DAY_MS);
+      expect((await app.inject({ url: '/api/me', headers: { cookie: login } })).statusCode).toBe(
+        401,
+      );
+      expect((await app.inject({ url: '/api/me', headers: { cookie } })).statusCode).toBe(200);
+
+      // And it expires 30 days after the last visit.
+      vi.advanceTimersByTime(31 * DAY_MS);
+      expect((await app.inject({ url: '/api/me', headers: { cookie } })).statusCode).toBe(401);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rejects a tampered session cookie', async () => {

@@ -154,7 +154,7 @@ export const copy = {
         {
           title: 'Cookies y registros',
           paragraphs: [
-            'Si sos streamer, usamos una cookie de sesión, que se crea cuando tocás "Entrar con Twitch" o "Entrar con Kick" y dura 30 días.',
+            'Si sos streamer, usamos una cookie de sesión, que se crea cuando tocás "Entrar con Twitch" o "Entrar con Kick" y dura 30 días desde la última vez que abrís la página del juego.',
             'Si jugás en una sala, usamos una cookie por sala, cifrada, que recuerda quién sos en ella (tu nombre y si sos quien la creó) para que puedas volver con el mismo nombre. Dura 24 horas.',
             'No usamos cookies de publicidad ni de analítica, ni herramientas de seguimiento.',
             'El servidor anota registros técnicos de cada pedido (por ejemplo, la dirección IP) para funcionar y protegerse de abusos. Nunca anota tus tokens ni tus cookies.',

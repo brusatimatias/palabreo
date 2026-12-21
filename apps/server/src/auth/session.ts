@@ -94,6 +94,14 @@ export function logIn(request: FastifyRequest, streamerId: string): void {
   request.session.set('streamerId', streamerId);
 }
 
+/**
+ * Sends the session cookie again with a fresh timestamp, so it lasts SESSION_DAYS from now: the
+ * session expires 30 days after the last visit, not after the login (§8).
+ */
+export function renewSession(request: FastifyRequest): void {
+  request.session.touch();
+}
+
 export function logOut(request: FastifyRequest): void {
   request.session.delete();
 }
