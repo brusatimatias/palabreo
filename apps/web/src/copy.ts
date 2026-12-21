@@ -11,7 +11,10 @@ export const copy = {
     /** The two ways to play, side by side with the same weight (§1, §7.10). */
     ways: {
       stream: 'En tu stream',
+      /** Who logs in and how the chat plays: viewers never log in (§7.10). */
+      streamNote: 'Para streamers: tu chat juega escribiendo palabras, sin entrar a ningún lado.',
       friends: 'Con amigos',
+      friendsNote: 'Cada uno juega desde su navegador, sin cuentas.',
       createRoom: 'Crear una sala',
     },
     wakingServer: 'Estamos despertando el servidor, puede tardar hasta un minuto 😴',
@@ -60,7 +63,7 @@ export const copy = {
           },
           {
             title: 'Capturá la ventana y arrancá',
-            text: 'En OBS, agregá una "Captura de ventana" con la página del juego y tocá Iniciar. Tu chat juega escribiendo en el chat.',
+            text: 'Capturá la ventana del juego en tu programa de stream y tocá Iniciar. Tus viewers juegan escribiendo las palabras en tu chat.',
           },
         ],
       },
@@ -151,7 +154,7 @@ export const copy = {
         {
           title: 'Cookies y registros',
           paragraphs: [
-            'Si sos streamer, usamos una cookie de sesión, que se crea cuando tocás "Entrar con Twitch" o "Entrar con Kick" y dura 30 días.',
+            'Si sos streamer, usamos una cookie de sesión, que se crea cuando tocás "Entrar con Twitch" o "Entrar con Kick" y dura 30 días desde la última vez que abrís la página del juego.',
             'Si jugás en una sala, usamos una cookie por sala, cifrada, que recuerda quién sos en ella (tu nombre y si sos quien la creó) para que puedas volver con el mismo nombre. Dura 24 horas.',
             'No usamos cookies de publicidad ni de analítica, ni herramientas de seguimiento.',
             'El servidor anota registros técnicos de cada pedido (por ejemplo, la dirección IP) para funcionar y protegerse de abusos. Nunca anota tus tokens ni tus cookies.',
@@ -234,13 +237,14 @@ export const copy = {
       help: 'Cómo mostrarlo en el stream',
     },
     help: [
-      'En OBS, agregá una fuente "Captura de ventana" y elegí esta ventana del navegador.',
+      'Capturá esta ventana del navegador en tu programa de stream.',
       'No la minimices: el navegador deja de dibujar las ventanas minimizadas. Taparla con otra está bien.',
       'Todo lo que ves acá sale en el stream: tu chat ve la configuración y puede pedirte cambios.',
     ],
     login: {
       title: 'Entrá a tu dashboard',
-      subtitle: 'Conectá tu cuenta y jugá con tu chat.',
+      subtitle:
+        'Conectá tu cuenta de streamer: tu chat juega escribiendo palabras en el chat de tu canal.',
       twitch: 'Entrar con Twitch',
       kick: 'Entrar con Kick',
       dev: 'Entrar como streamer de prueba',
